@@ -3,7 +3,8 @@
 // Geprueft wird die ganze Kette: Admin Bereich speichert -> Datenbank ->
 // Startseite, Admin-Formular, Tabellenkoepfe, Suche-Tooltip, Barcode-Auswahl,
 // Verlauf, Live-Nachziehen bei anderen Sitzungen, Zeiten-Export (CSV),
-// Ausdruck, Fehlermeldung "nur mit Admin Level" und Zurueck auf Standardnamen.
+// Ausdruck, Fehlermeldung "nur mit Admin Level", Zurueck auf Standardnamen und
+// Pflichtfelder per Checkbox (Speichern, Import, Polling, Uebernahme alter DBs).
 const { app, BrowserWindow, ipcMain } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -213,6 +214,115 @@ app.whenReady().then(async () => {
         assert.ok(r.heads.every(h => /^Feld \d+$/.test(h)), r.heads.join('|'));
         assert.ok(settingsRows().every(x => x.custom_label === null));
         pass('Leere Eingabe: zurueck auf "Feld N" ueberall, Datenbank ohne Namen');
+
+        // --- 7b) Pflichtfelder per Checkbox (seit 3.47.0) ---
+        const requiredInDb = () => Object.fromEntries(settingsRows().map(x => [x.field_key, x.required]));
+        assert.deepEqual(requiredInDb(), { feld1: 1, feld10: 0, feld2: 0, feld3: 1, feld4: 1, feld5: 1, feld6: 0, feld7: 1, feld8: 0, feld9: 0 },
+            'neue Datenbank: bisherige Pflichtfelder als Standard');
+        r = await page(`
+            const boxes = [...document.querySelectorAll('.stammdaten-field-required-checkbox')];
+            return boxes.map(b => ({ key: b.dataset.fieldKeyRequired, checked: b.checked, disabled: b.disabled }));`);
+        assert.deepEqual(r.filter(b => b.checked).map(b => b.key).sort(), ['feld1', 'feld3', 'feld4', 'feld5', 'feld7']);
+        assert.deepEqual(r.filter(b => b.disabled).map(b => b.key), ['feld1'], 'nur Feld 1 ist gesperrt');
+        pass('Pflichtfelder: Checkboxen zeigen den Standard, Feld 1 ist immer Pflicht und gesperrt');
+
+        r = await page(`
+            const box = (key) => document.querySelector('.stammdaten-field-required-checkbox[data-field-key-required="' + key + '"]');
+            box('feld3').checked = false; box('feld2').checked = true; box('feld9').checked = true;
+            box('feld1').checked = false; // gesperrt - darf trotzdem nicht abgewaehlt werden
+            await saveStammdatenFieldSettings();
+            const keys = ['feld1','feld2','feld3','feld9'];
+            return { main: keys.map(k => document.getElementById('label_' + k).textContent),
+                     admin: keys.map(k => document.getElementById('label_admin_' + k).textContent) };`);
+        assert.deepEqual(requiredInDb(), { feld1: 1, feld10: 0, feld2: 1, feld3: 0, feld4: 1, feld5: 1, feld6: 0, feld7: 1, feld8: 0, feld9: 1 });
+        assert.deepEqual(r.main, ['Feld 1 *', 'Feld 2 *', 'Feld 3', 'Feld 9 *']);
+        assert.deepEqual(r.admin, r.main);
+        pass('Pflichtfelder umstellen: Datenbank und Sternchen an Startseite und Admin-Formular');
+
+        // Startseite: leeres Pflichtfeld blockiert, leeres Nicht-Pflichtfeld nicht.
+        r = await page(`
+            await performLoadDataset('L1');
+            await new Promise(res => setTimeout(res, 200));
+            window.__toasts = [];
+            document.getElementById('field_feld2').value = '';
+            document.getElementById('field_feld9').value = '';
+            await saveStammdaten();
+            const blocked = window.__toasts.slice();
+            window.__toasts = [];
+            document.getElementById('field_feld2').value = 'b2';
+            document.getElementById('field_feld9').value = 'b9';
+            document.getElementById('field_feld3').value = '';
+            await saveStammdaten();
+            return { blocked, after: window.__toasts.slice() };`);
+        assert.equal(r.blocked.length, 1);
+        assert.ok(r.blocked[0].startsWith('Bitte alle Pflichtfelder') && r.blocked[0].endsWith(': Feld 2, Feld 9'), r.blocked[0]);
+        const afterRequiredSave = db.prepare("SELECT feld2, feld3, feld9 FROM datasets WHERE barcode = 'L1'").get();
+        assert.deepEqual(afterRequiredSave, { feld2: 'b2', feld3: '', feld9: 'b9' }, 'Feld 3 ist kein Pflichtfeld mehr und darf leer sein');
+        pass('Startseite: Speichern nennt fehlende Pflichtfelder, Nicht-Pflichtfelder duerfen leer bleiben');
+
+        // Admin Bereich: Vorlagen-Import erst frei, wenn alle Pflichtfelder gefuellt
+        // sind; Feld 6 (Vorlagenname) zaehlt dort nie als fehlend.
+        r = await page(`
+            const box = (key) => document.querySelector('.stammdaten-field-required-checkbox[data-field-key-required="' + key + '"]');
+            box('feld6').checked = true;
+            await saveStammdatenFieldSettings();
+            document.getElementById('admin_barcode').value = 'NEU1';
+            ['feld1','feld2','feld3','feld4','feld5','feld6','feld7','feld8','feld9','feld10'].forEach(k => { document.getElementById('admin_' + k).value = ''; });
+            const locked = () => document.getElementById('admin_import_section').classList.contains('pointer-events-none');
+            const fill = (k, v) => { const el = document.getElementById('admin_' + k); el.value = v; el.dispatchEvent(new Event('input')); };
+            ['feld1','feld2','feld4','feld5','feld7'].forEach(k => fill(k, 'x'));
+            const lockedWithoutFeld9 = locked();
+            fill('feld9', 'x');
+            const lockedAfterFeld9 = locked();
+            window.__toasts = [];
+            pendingImport = null;
+            startImportFromText('Schritt;Text;;5', 'Vorlage Y.txt');
+            return { lockedWithoutFeld9, lockedAfterFeld9, pending: !!pendingImport, toasts: window.__toasts.slice() };`);
+        assert.deepEqual(r, { lockedWithoutFeld9: true, lockedAfterFeld9: false, pending: true, toasts: [] });
+        pass('Admin Bereich: Import erst mit allen Pflichtfeldern frei (auch Feld 9 nach Eingabe), Feld 6 kommt aus der Vorlage');
+
+        // Backend: Feld 1 bleibt Pflicht; ein aelteres Programm ohne "required"
+        // im Speicherauftrag aendert die Pflichtfelder nicht.
+        await dbFunctions.updateStammdatenFieldSettings(db, [{ field_key: 'feld1', requires_admin: 1, custom_label: '', required: 0 }]);
+        await dbFunctions.updateStammdatenFieldSettings(db, [{ field_key: 'feld2', requires_admin: 0, custom_label: 'Alt' }]);
+        const req = requiredInDb();
+        assert.equal(req.feld1, 1, 'Feld 1 laesst sich auch direkt nicht abwaehlen');
+        assert.equal(req.feld2, 1, 'Speichern ohne required laesst den Wert stehen');
+        db.prepare("UPDATE stammdaten_field_settings SET custom_label = NULL WHERE field_key = 'feld2'").run();
+        pass('Backend: Feld 1 immer Pflicht, Speichern ohne Pflicht-Angabe (aelteres Programm) aendert nichts');
+
+        // Andere Sitzung: Aenderung der Pflichtfelder kommt per Polling an.
+        db.prepare("UPDATE stammdaten_field_settings SET required = 1 WHERE field_key = 'feld10'").run();
+        r = await page(`
+            await refreshStammdatenFieldSettingsLive();
+            return [document.getElementById('label_feld10').textContent, document.getElementById('label_feld2').textContent];`);
+        assert.deepEqual(r, ['Feld 10 *', 'Feld 2 *']);
+        pass('Pflichtfeld-Aenderung eines anderen Admins erscheint per Polling ohne Neustart');
+
+        // Bestehende Datenbank ohne Spalte "required": einmalig die bisherigen
+        // Pflichtfelder uebernehmen, eigene Namen und Admin-Level bleiben.
+        const oldPath = path.join(tmpDir, 'old.sqlite');
+        let oldDb = dbFunctions.initDatabase(oldPath, 'f'.repeat(64));
+        oldDb.prepare("UPDATE stammdaten_field_settings SET custom_label = 'Mein Name', requires_admin = 0 WHERE field_key = 'feld8'").run();
+        oldDb.exec('ALTER TABLE stammdaten_field_settings DROP COLUMN required');
+        oldDb.close();
+        oldDb = dbFunctions.initDatabase(oldPath, 'f'.repeat(64));
+        const oldRows = Object.fromEntries(oldDb.prepare('SELECT * FROM stammdaten_field_settings').all().map(x => [x.field_key, x]));
+        assert.deepEqual(Object.keys(oldRows).filter(k => oldRows[k].required === 1).sort(), ['feld1', 'feld3', 'feld4', 'feld5', 'feld7']);
+        assert.equal(oldRows.feld8.custom_label, 'Mein Name');
+        assert.equal(oldRows.feld8.requires_admin, 0);
+        oldDb.prepare("UPDATE stammdaten_field_settings SET required = 0 WHERE field_key = 'feld3'").run();
+        oldDb.close();
+        oldDb = dbFunctions.initDatabase(oldPath, 'f'.repeat(64));
+        assert.equal(oldDb.prepare("SELECT required FROM stammdaten_field_settings WHERE field_key = 'feld3'").get().required, 0,
+            'zweiter Start setzt die Standardwerte nicht erneut');
+        oldDb.close();
+        pass('Bestehende Datenbank: bisherige Pflichtfelder einmalig uebernommen, eigene Einstellungen bleiben');
+
+        // Fuer die folgenden Pruefungen wieder der Standard.
+        db.prepare('UPDATE stammdaten_field_settings SET required = 0').run();
+        db.prepare("UPDATE stammdaten_field_settings SET required = 1 WHERE field_key IN ('feld1','feld3','feld4','feld5','feld7')").run();
+        await page('await loadStammdatenFieldSettings(); return true;');
 
         // --- 8) Besondere Zeichen werden nicht als HTML gedeutet ---
         r = await page(`

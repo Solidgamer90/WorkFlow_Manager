@@ -1,3 +1,10 @@
+Version 3.47.0
+
+Neu:
+- Admin Bereich, Stammdaten Felder: Per Checkbox „Pflichtfeld“ lässt sich jedes Feld außer Feld 1 (immer Pflicht) als Pflichtfeld festlegen.
+
+----------------------------------------
+
 Version 3.46.0
 
 Neu:

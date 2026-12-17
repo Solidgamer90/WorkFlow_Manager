@@ -19,6 +19,16 @@ const DEFAULT_FIELD_ADMIN_REQUIREMENT = {
     feld8: 0, feld9: 0, feld10: 0
 };
 
+// Pflichtfelder (seit 3.47.0 im Admin Bereich per Checkbox einstellbar).
+// Standard = die bis dahin fest verdrahteten Pflichtfelder. Feld 1 ist
+// immer Pflicht und laesst sich nicht abwaehlen.
+const DEFAULT_FIELD_REQUIRED = {
+    feld1: 1, feld2: 0, feld3: 1, feld4: 1, feld5: 1,
+    feld6: 0, feld7: 1,
+    feld8: 0, feld9: 0, feld10: 0
+};
+const ALWAYS_REQUIRED_FIELD_KEY = 'feld1';
+
 // ==========================================
 // MEHRBENUTZERBETRIEB AUF NETZLAUFWERK
 // ==========================================
@@ -839,7 +849,8 @@ function initDatabase(dbPath, dbKey) {
         CREATE TABLE IF NOT EXISTS stammdaten_field_settings (
             field_key TEXT PRIMARY KEY,
             requires_admin INTEGER NOT NULL DEFAULT 1,
-            custom_label TEXT
+            custom_label TEXT,
+            required INTEGER NOT NULL DEFAULT 0
         );
 
         -- ZEITERFASSUNG (Beta, seit 3.25.0)
@@ -1086,6 +1097,21 @@ function initDatabase(dbPath, dbKey) {
         db.exec('ALTER TABLE stammdaten_field_settings ADD COLUMN custom_label TEXT');
     }
 
+    // Migration (seit 3.47.0): Pflichtfeld pro Feld einstellbar. Beim
+    // Nachruesten der Spalte die bisher fest verdrahteten Pflichtfelder
+    // uebernehmen, damit sich fuer bestehende Datenbanken nichts aendert.
+    // Spalte und Standardwerte in EINER Transaktion: bricht es dazwischen ab,
+    // fehlt die Spalte noch und der naechste Start holt beides nach.
+    if (!stammdatenFieldSettingsColumns.includes('required')) {
+        db.transaction(() => {
+            db.exec('ALTER TABLE stammdaten_field_settings ADD COLUMN required INTEGER NOT NULL DEFAULT 0');
+            const markRequired = db.prepare('UPDATE stammdaten_field_settings SET required = 1 WHERE field_key = ?');
+            Object.entries(DEFAULT_FIELD_REQUIRED).forEach(([key, required]) => {
+                if (required) markRequired.run(key);
+            });
+        }).immediate();
+    }
+
     // Migration: bei bereits bestehenden Datenbanken (vor Einfuehrung der
     // Fortschritts-Anzeige "Erledigt" in der Uebersicht "Alle Datensaetze")
     // fehlen die beiden Flag-Spalten noch - nachruesten.
@@ -1161,10 +1187,10 @@ function initDatabase(dbPath, dbKey) {
     // Bereits vorhandene Zeilen (von einem Admin bereits angepasst) bleiben
     // dabei unangetastet - "INSERT OR IGNORE".
     const insertFieldSetting = db.prepare(
-        'INSERT OR IGNORE INTO stammdaten_field_settings (field_key, requires_admin) VALUES (?, ?)'
+        'INSERT OR IGNORE INTO stammdaten_field_settings (field_key, requires_admin, required) VALUES (?, ?, ?)'
     );
     Object.entries(DEFAULT_FIELD_ADMIN_REQUIREMENT).forEach(([key, requiresAdmin]) => {
-        insertFieldSetting.run(key, requiresAdmin);
+        insertFieldSetting.run(key, requiresAdmin, DEFAULT_FIELD_REQUIRED[key] ? 1 : 0);
     });
 
     // Beispiel-Datensatz nur beim allerersten Start anlegen (leere DB)
@@ -1871,19 +1897,28 @@ function importEntries(db, barcode, entries) {
 // ==========================================
 function getStammdatenFieldSettings(db) {
     return withRetry(() => {
-        return db.prepare('SELECT field_key, requires_admin, custom_label FROM stammdaten_field_settings').all();
+        return db.prepare('SELECT field_key, requires_admin, custom_label, required FROM stammdaten_field_settings').all();
     }, 'getStammdatenFieldSettings');
 }
 
 function updateStammdatenFieldSettings(db, settings) {
-    // settings: Array von { field_key, requires_admin (0/1), custom_label (string oder null) }
+    // settings: Array von { field_key, requires_admin (0/1), custom_label (string oder null),
+    // required (0/1, optional) }. Fehlt required (aelteres Programm), bleibt der
+    // gespeicherte Wert unveraendert. Feld 1 ist immer Pflicht.
     return withRetry(() => {
         const stmt = db.prepare('UPDATE stammdaten_field_settings SET requires_admin = ?, custom_label = ? WHERE field_key = ?');
+        const stmtWithRequired = db.prepare('UPDATE stammdaten_field_settings SET requires_admin = ?, custom_label = ?, required = ? WHERE field_key = ?');
         const txn = db.transaction((rows) => {
-            rows.forEach(({ field_key, requires_admin, custom_label }) => {
+            rows.forEach(({ field_key, requires_admin, custom_label, required }) => {
                 // Leerer/nur-Leerzeichen-Text wird als NULL gespeichert -> Standardname wird wieder verwendet
                 const trimmedLabel = (custom_label || '').trim();
-                stmt.run(requires_admin ? 1 : 0, trimmedLabel === '' ? null : trimmedLabel, field_key);
+                const label = trimmedLabel === '' ? null : trimmedLabel;
+                if (required === undefined) {
+                    stmt.run(requires_admin ? 1 : 0, label, field_key);
+                } else {
+                    const isRequired = field_key === ALWAYS_REQUIRED_FIELD_KEY || !!required;
+                    stmtWithRequired.run(requires_admin ? 1 : 0, label, isRequired ? 1 : 0, field_key);
+                }
             });
         });
         txn(settings);

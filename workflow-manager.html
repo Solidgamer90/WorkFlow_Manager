@@ -644,7 +644,7 @@
                             </div>
                             <div>
                                 <label id="label_admin_feld2" class="block text-xs text-gray-500 mb-1">Feld 2</label>
-                                <input type="text" id="admin_feld2" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                                <input type="text" id="admin_feld2" oninput="updateImportLockState()" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                             </div>
                             <div>
                                 <label id="label_admin_feld4" class="block text-xs text-gray-500 mb-1">Feld 4 *</label>
@@ -669,15 +669,15 @@
                             </div>
                             <div>
                                 <label id="label_admin_feld8" class="block text-xs text-gray-500 mb-1">Feld 8</label>
-                                <input type="text" id="admin_feld8" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                                <input type="text" id="admin_feld8" oninput="updateImportLockState()" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                             </div>
                             <div>
                                 <label id="label_admin_feld9" class="block text-xs text-gray-500 mb-1">Feld 9</label>
-                                <input type="text" id="admin_feld9" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                                <input type="text" id="admin_feld9" oninput="updateImportLockState()" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                             </div>
                             <div>
                                 <label id="label_admin_feld10" class="block text-xs text-gray-500 mb-1">Feld 10</label>
-                                <input type="text" id="admin_feld10" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                                <input type="text" id="admin_feld10" oninput="updateImportLockState()" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                             </div>
                         </div>
                         <!-- Seit 3.39.0 kein eigener "Speichern"-Button mehr: neue
@@ -1210,7 +1210,7 @@
                 </h3>
 
                 <div id="stammdatenFieldSettingsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. Felder mit dem Badge <span class="text-[10px] uppercase font-bold text-red-500 bg-red-50 border border-red-200 rounded px-2">Pflicht</span> müssen beim Anlegen eines neuen Barcodes im Admin Bereich zwingend ausgefüllt werden. Beide Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
+                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen eines neuen Barcodes im Admin Bereich ausgefüllt sein. Feld 1 ist immer ein Pflichtfeld. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
 
                 <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
                     <!-- Feld-Zeilen werden hier per JS eingefügt -->
@@ -2234,7 +2234,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.46.0";
+        const APP_VERSION = "3.47.0";
         // Beta-Kennzeichen: bewusst als eigenes Flag statt als Suffix in der
         // Versionsnummer selbst - compareVersions() in main.js rechnet die
         // durch Punkte getrennten Teile in Zahlen um, "3.25.0-beta.1" wuerde
@@ -6937,12 +6937,37 @@
             feld10: 'Feld 10'
         };
 
-        // Diese Felder sind beim Anlegen eines neuen Barcodes im Admin Bereich
-        // Pflichtfelder - deren Label bekommt dort weiterhin ein "*" angehaengt,
-        // auch wenn der Anzeigename selbst umbenannt wurde.
-        const STAMMDATEN_REQUIRED_KEYS = ['feld1', 'feld4', 'feld3', 'feld5', 'feld7'];
+        // Pflichtfelder legt ein Admin seit 3.47.0 pro Feld im Admin Bereich fest
+        // (stammdaten_field_settings.required). Feld 1 ist immer Pflicht. Das
+        // Label eines Pflichtfelds bekommt ein "*" angehaengt, auch wenn der
+        // Anzeigename selbst umbenannt wurde.
+        const ALWAYS_REQUIRED_FIELD_KEY = 'feld1';
 
-        // Zwischenspeicher: field_key -> { requiresAdmin, customLabel }. Wird beim
+        function isFieldRequired(key) {
+            if (key === ALWAYS_REQUIRED_FIELD_KEY) return true;
+            return !!(stammdatenFieldSettings[key] && stammdatenFieldSettings[key].required);
+        }
+
+        // Liefert die Anzeigenamen der Pflichtfelder, die in values leer sind
+        // (values: field_key -> Wert). skipKeys: Felder, die an dieser Stelle
+        // automatisch befuellt werden (z.B. feld6 beim Vorlagen-Import).
+        function getMissingRequiredFieldLabels(values, skipKeys = []) {
+            return STAMMDATEN_FIELD_MAP
+                .map(({ key }) => key)
+                .filter(key => isFieldRequired(key) && !skipKeys.includes(key) && !String(values[key] || '').trim())
+                .map(key => getFieldLabel(key));
+        }
+
+        function readStammdatenInputs(prefix) {
+            const values = {};
+            STAMMDATEN_FIELD_MAP.forEach(({ key }) => {
+                const el = document.getElementById(prefix + key);
+                values[key] = el ? el.value.trim() : '';
+            });
+            return values;
+        }
+
+        // Zwischenspeicher: field_key -> { requiresAdmin, customLabel, required }. Wird beim
         // Start per IPC aus der geteilten Tabelle stammdaten_field_settings geladen
         // und nach jedem Speichern im Admin Bereich neu geladen.
         let stammdatenFieldSettings = {};
@@ -6962,7 +6987,7 @@
         function applyStammdatenFieldLabels() {
             STAMMDATEN_FIELD_MAP.forEach(({ key }) => {
                 const label = getFieldLabel(key);
-                const required = STAMMDATEN_REQUIRED_KEYS.includes(key);
+                const required = isFieldRequired(key);
 
                 // Seit 3.37.2 auch auf der Startseite mit "*" fuer Pflichtfelder,
                 // einheitlich mit dem Admin Bereich.
@@ -7057,7 +7082,8 @@
             result.data.forEach(row => {
                 stammdatenFieldSettings[row.field_key] = {
                     requiresAdmin: !!row.requires_admin,
-                    customLabel: row.custom_label || null
+                    customLabel: row.custom_label || null,
+                    required: !!row.required
                 };
             });
             applyStammdatenFieldLabels();
@@ -7087,17 +7113,13 @@
             result.data.forEach(row => {
                 stammdatenFieldSettings[row.field_key] = {
                     requiresAdmin: !!row.requires_admin,
-                    customLabel: row.custom_label || null
+                    customLabel: row.custom_label || null,
+                    required: !!row.required
                 };
             });
             applyStammdatenFieldLabels();
             updateAdminLevelUI();
         }
-
-        // Diese Felder sind beim Anlegen eines neuen Barcodes im Admin Bereich
-        // Pflichtfelder - werden in dieser Liste zusaetzlich mit einem
-        // "Pflicht"-Badge gekennzeichnet, damit das auf einen Blick erkennbar ist.
-        const STAMMDATEN_REQUIRED_KEYS_FOR_BADGE = ['feld1', 'feld4', 'feld3', 'feld5', 'feld7'];
 
         function renderStammdatenFieldSettingsList() {
             const container = document.getElementById('stammdatenFieldSettingsList');
@@ -7109,10 +7131,11 @@
                 const settings = stammdatenFieldSettings[key] || {};
                 const checked = settings.requiresAdmin ? 'checked' : '';
                 const currentLabel = settings.customLabel || defaultLabel;
-                const isRequired = STAMMDATEN_REQUIRED_KEYS_FOR_BADGE.includes(key);
-                const requiredBadge = isRequired
-                    ? `<span class="text-[10px] uppercase font-bold text-red-500 bg-red-50 border border-red-200 rounded px-2 ml-2 flex-shrink-0">Pflicht</span>`
-                    : '';
+                const alwaysRequired = key === ALWAYS_REQUIRED_FIELD_KEY;
+                const requiredChecked = isFieldRequired(key) ? 'checked' : '';
+                const requiredTitle = alwaysRequired
+                    ? 'Dieses Feld ist immer ein Pflichtfeld'
+                    : 'Pflichtfeld: muss beim Speichern und Anlegen ausgefüllt sein';
 
                 const row = document.createElement('div');
                 row.className = 'flex items-center gap-4 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2';
@@ -7122,8 +7145,13 @@
                                class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-admin-checkbox">
                         <span class="text-xs text-gray-500">Admin Level</span>
                     </label>
+                    <label class="flex items-center gap-1.5 select-none flex-shrink-0 ${alwaysRequired ? 'cursor-not-allowed' : 'cursor-pointer'}" title="${requiredTitle}" style="width: 7rem;">
+                        <input type="checkbox" data-field-key-required="${key}" ${requiredChecked} ${alwaysRequired ? 'disabled' : ''}
+                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-required-checkbox">
+                        <span class="text-xs text-gray-500">Pflichtfeld</span>
+                    </label>
                     <div class="flex flex-col gap-1" style="width: 12rem;">
-                        <span style="white-space: nowrap;" class="text-xs text-gray-400">${defaultLabel}${requiredBadge}</span>
+                        <span style="white-space: nowrap;" class="text-xs text-gray-400">${defaultLabel}</span>
                         <input type="text" data-field-key-label="${key}" value="${escapeForAttribute(currentLabel)}"
                                title="Anzeigename dieses Feldes"
                                class="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500 outline-none stammdaten-field-label-input">
@@ -7142,10 +7170,13 @@
                 // leer speichern, damit das Feld auch spaeter den Standardnamen
                 // traegt und nicht als "benannt" gilt.
                 const typed = labelInput ? labelInput.value.trim() : '';
+                const requiredInput = document.querySelector(`.stammdaten-field-required-checkbox[data-field-key-required="${key}"]`);
+                const required = key === ALWAYS_REQUIRED_FIELD_KEY || !!(requiredInput && requiredInput.checked);
                 return {
                     field_key: key,
                     requires_admin: cb.checked ? 1 : 0,
-                    custom_label: typed === (STAMMDATEN_FIELD_LABELS[key] || key) ? '' : typed
+                    custom_label: typed === (STAMMDATEN_FIELD_LABELS[key] || key) ? '' : typed,
+                    required: required ? 1 : 0
                 };
             });
 
@@ -7159,6 +7190,8 @@
             // Sofort auf die gerade sichtbaren Stammdaten-Felder auf der Startseite
             // anwenden - ohne Neustart der App.
             updateAdminLevelUI();
+            // Geaenderte Pflichtfelder: Freigabe des Vorlagen-Imports neu bewerten.
+            updateImportLockState();
             showToast('Einstellungen gespeichert.');
         }
 
@@ -7369,8 +7402,9 @@
             // durchsetzen - sonst koennte ein Feld, das ein Admin ueber die
             // Stammdaten-Feld-Einstellungen fuer normale Nutzer freigegeben hat,
             // hier ohne jede Pruefung leergespeichert werden.
-            if (!feld1 || !feld4 || !feld3 || !feld5 || !feld7) {
-                showToast("Bitte alle Pflichtfelder (mit * gekennzeichnet) ausfüllen!");
+            const missingRequired = getMissingRequiredFieldLabels({ feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10 });
+            if (missingRequired.length) {
+                showToast(`Bitte alle Pflichtfelder (mit * gekennzeichnet) ausfüllen: ${missingRequired.join(', ')}`);
                 return;
             }
 
@@ -9623,19 +9657,15 @@
         }
 
         // Der Datei-Import (2b) setzt jetzt voraus, dass ALLE Pflichtfelder der
-        // Stammdaten ausgefüllt sind (STAMMDATEN_REQUIRED_KEYS). Den Namen der
-        // Vorlage uebernimmt feld6.
+        // Stammdaten ausgefüllt sind (isFieldRequired). Den Namen der Vorlage
+        // uebernimmt feld6 - es zaehlt hier deshalb nie als fehlend.
         // Läuft NACH updateAdminLockState(), damit die dortige Freischaltung durch
         // den Barcode hier bei Bedarf wieder eingeschränkt wird.
         function updateImportLockState() {
             const bc = document.getElementById('admin_barcode').value.trim();
-            const feld1 = document.getElementById('admin_feld1').value.trim();
-            const feld4 = document.getElementById('admin_feld4').value.trim();
-            const feld3 = document.getElementById('admin_feld3').value.trim();
-            const feld5 = document.getElementById('admin_feld5').value.trim();
-            const feld7 = document.getElementById('admin_feld7').value.trim();
+            const missingRequired = getMissingRequiredFieldLabels(readStammdatenInputs('admin_'), ['feld6']);
 
-            const unlocked = !!(bc && feld1 && feld4 && feld3 && feld5 && feld7);
+            const unlocked = !!bc && missingRequired.length === 0;
             const importSection = document.getElementById('admin_import_section');
             if (unlocked) {
                 importSection.classList.remove('opacity-50', 'pointer-events-none');
@@ -9960,8 +9990,10 @@
             const feld9 = document.getElementById('admin_feld9').value.trim();
             const feld10 = document.getElementById('admin_feld10').value.trim();
 
-            if (!targetBc || !feld1 || !feld4 || !feld3 || !feld5 || !feld7) {
-                showToast("Bitte alle Pflichtfelder (mit * gekennzeichnet) ausfüllen, bevor Arbeitsschritte importiert werden.");
+            const missingRequired = getMissingRequiredFieldLabels({ feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld10 }, ['feld6']);
+            if (!targetBc || missingRequired.length) {
+                showToast("Bitte alle Pflichtfelder (mit * gekennzeichnet) ausfüllen, bevor Arbeitsschritte importiert werden."
+                    + (missingRequired.length ? ` Es fehlt: ${missingRequired.join(', ')}` : ''));
                 return;
             }
 
