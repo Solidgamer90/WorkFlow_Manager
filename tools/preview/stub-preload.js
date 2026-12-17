@@ -95,6 +95,7 @@ const overrides = {
     setUiPref: (key, value) => { writePrefs({ ...readPrefs(), [key]: value }); return { success: true }; },
     getReleaseInfo: () => ({ builtAt: now, notes: readUpdateNotes() }),
     getThirdPartyNotices: () => readRootFile('THIRD-PARTY-NOTICES.txt'),
+    openSourceRepository: () => ({ success: true }),
     checkUpdateStatus: () => ({ success: true, data: { available: false } }),
     'db.ping': () => ({ success: true }),
     'db.getStatusOptions': () => ({ success: true, data: statusOptions }),

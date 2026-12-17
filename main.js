@@ -4273,6 +4273,19 @@ ipcMain.handle('app:getReleaseInfo', () => {
 // Beide Dateien liegen mit in der app.asar (siehe build.files), fs liest
 // daraus direkt. Fehlt eine Datei, wird sie ausgelassen; fehlen beide,
 // zeigt das Fenster einen Hinweis.
+// Fenster "Über": Link zum oeffentlichen Quellcode. Bewusst eine FESTE
+// Adresse im Main-Prozess - der Renderer kann so keine beliebigen Adressen
+// oder Programme oeffnen lassen. Geoeffnet wird im Standardbrowser.
+const SOURCE_REPOSITORY_URL = 'https://github.com/Solidgamer90/WorkFlow_Manager';
+ipcMain.handle('app:openSourceRepository', async () => {
+    try {
+        await shell.openExternal(SOURCE_REPOSITORY_URL);
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: 'Die Seite konnte nicht geöffnet werden.' };
+    }
+});
+
 ipcMain.handle('app:getThirdPartyNotices', () => {
     const readText = (name) => {
         try {

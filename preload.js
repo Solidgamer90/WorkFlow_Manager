@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     setUiPref: (key, value) => ipcRenderer.invoke('settings:setUiPref', { key, value }),
     getReleaseInfo: () => ipcRenderer.invoke('app:getReleaseInfo'),
     getThirdPartyNotices: () => ipcRenderer.invoke('app:getThirdPartyNotices'),
+    openSourceRepository: () => ipcRenderer.invoke('app:openSourceRepository'),
     checkUpdateStatus:() => ipcRenderer.invoke('update:checkStatus'),
     installUpdate: () => ipcRenderer.invoke('update:install'),
     exportPdf: (barcode, appVersion, appAuthor) => ipcRenderer.invoke('export:pdf', { barcode, appVersion, appAuthor }),

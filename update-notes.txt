@@ -1,5 +1,8 @@
 Version 3.48.0
 
+Neu:
+- Fenster „Über“: Link zum Quellcode auf GitHub.
+
 Geändert:
 - Die einmalige Umstellung der Feldnamen aus Version 3.46.0 wurde entfernt, sichtbar ändert sich nichts.
 

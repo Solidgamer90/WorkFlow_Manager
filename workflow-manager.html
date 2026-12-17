@@ -2096,6 +2096,13 @@
                             <p class="text-xs text-gray-500">© 2026 Kevin Lutter. Veröffentlicht unter der MIT-Lizenz.</p>
                             <button onclick="openLicenseModal()" class="text-xs px-2 py-1 rounded bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 transition">Lizenzen</button>
                         </div>
+                        <!-- Quellcode (seit 3.48.0): oeffnet die feste Adresse im Standardbrowser
+                             (app:openSourceRepository). Die Adresse steht auch als Text da, falls
+                             kein Internet verfuegbar ist. -->
+                        <p class="text-xs text-center text-gray-500 mb-3">
+                            Quellcode:
+                            <button id="aboutSourceLink" onclick="openSourceRepository()" title="Im Browser öffnen" class="text-indigo-600 hover:underline">github.com/Solidgamer90/WorkFlow_Manager</button>
+                        </p>
                         <button onclick="closeAboutModal()" class="w-full py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Schließen</button>
                         <button onclick="openTermsFromAbout()" class="w-full py-2 mt-2 rounded bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 transition font-medium">Nutzungsvereinbarung anzeigen</button>
                     </div>
@@ -4574,6 +4581,18 @@
         }
 
         // Fenster "Lizenzen" ueber dem "Über"-Fenster (siehe licenseModal).
+        async function openSourceRepository() {
+            let result = null;
+            try {
+                result = await window.electronAPI.openSourceRepository();
+            } catch (err) {
+                console.warn('Quellcode-Seite nicht geoeffnet:', err);
+            }
+            if (!result || !result.success) {
+                showToast((result && result.error) || 'Die Seite konnte nicht geöffnet werden.');
+            }
+        }
+
         async function openLicenseModal() {
             const textEl = document.getElementById('licenseText');
             textEl.textContent = 'Wird geladen ...';
