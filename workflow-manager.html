@@ -17,6 +17,8 @@
         }
         ::-webkit-scrollbar { width: 8px; }
         ::-webkit-scrollbar-track { background: #f1f1f1; }
+        /* Ecke, in der sich waagerechter und senkrechter Balken treffen. */
+        ::-webkit-scrollbar-corner { background: #f1f1f1; }
         ::-webkit-scrollbar-thumb { background: #c1c1c1; border-radius: 4px; }
         ::-webkit-scrollbar-thumb:hover { background: #a8a8a8; }
         
@@ -176,6 +178,7 @@
         body.dark input::placeholder, body.dark textarea::placeholder { color: #7c8aa0; }
 
         body.dark ::-webkit-scrollbar-track { background: #1e293b; }
+        body.dark ::-webkit-scrollbar-corner { background: #1e293b; }
         body.dark ::-webkit-scrollbar-thumb { background: #475569; }
         body.dark ::-webkit-scrollbar-thumb:hover { background: #64748b; }
 
@@ -2104,7 +2107,7 @@
     <!-- Lizenzen (seit 3.44.6): ueber den Button "Lizenzen" im "Über"-Fenster.
          Steht im DOM NACH aboutModal und liegt damit bei gleichem z-50 darueber;
          das "Über"-Fenster bleibt offen, Schliessen fuehrt dorthin zurueck.
-         Der Text kommt aus THIRD-PARTY-NOTICES.txt (app.asar, siehe
+         Der Text kommt aus LICENSE + THIRD-PARTY-NOTICES.txt (app.asar, siehe
          app:getThirdPartyNotices) und wird ohne Umbruch angezeigt, damit die
          Lizenztexte ihre Ausrichtung behalten. -->
     <div id="licenseModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
@@ -2119,8 +2122,8 @@
             </div>
             <div class="p-5 flex flex-col min-h-0 flex-1">
                 <p class="text-xs text-gray-600 mb-3">
-                    Workflow Manager – © 2026 Kevin Lutter, veröffentlicht unter der MIT-Lizenz.
-                    Die Software enthält Komponenten Dritter, die unter den folgenden Lizenzen stehen.
+                    Workflow Manager – © 2026 Kevin Lutter, veröffentlicht unter der MIT-Lizenz (Text unten).
+                    Die Software enthält Komponenten Dritter, deren Lizenzen darunter folgen.
                 </p>
                 <pre id="licenseText" class="bg-gray-50 border border-gray-200 rounded p-3 text-xs text-gray-700 font-mono whitespace-pre overflow-auto min-h-0 flex-1" style="max-height: 60vh;"></pre>
             </div>
@@ -2234,7 +2237,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.47.0";
+        const APP_VERSION = "3.48.0";
         // Beta-Kennzeichen: bewusst als eigenes Flag statt als Suffix in der
         // Versionsnummer selbst - compareVersions() in main.js rechnet die
         // durch Punkte getrennten Teile in Zahlen um, "3.25.0-beta.1" wuerde

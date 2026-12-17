@@ -1,11 +1,22 @@
+Version 3.48.0
+
+Geändert:
+- Die einmalige Umstellung der Feldnamen aus Version 3.46.0 wurde entfernt, sichtbar ändert sich nichts.
+
+----------------------------------------
+
 Version 3.47.0
 
 Neu:
 - Admin Bereich, Stammdaten Felder: Per Checkbox „Pflichtfeld“ lässt sich jedes Feld außer Feld 1 (immer Pflicht) als Pflichtfeld festlegen.
 
+Geändert:
+- Der Workflow Manager steht jetzt unter der MIT-Lizenz, der Text steht im Fenster „Über“ unter „Lizenzen“.
+
 ----------------------------------------
 
 Version 3.46.0
 
-Neu:
-- Erste öffentliche Version des Workflow Managers unter der MIT-Lizenz.
+Geändert:
+- Die Stammdaten-Felder heißen intern jetzt neutral „Feld 1“ bis „Feld 10“. Die bisherigen Namen werden beim ersten Start automatisch übernommen, sichtbar ändert sich nichts.
+- Tabellenköpfe, Hinweise und der Zeiten-Export zeigen jetzt überall die im Admin Bereich vergebenen Feldnamen.

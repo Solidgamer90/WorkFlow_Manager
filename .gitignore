@@ -11,3 +11,4 @@ update/
 .env
 update-package/
 build-info.json
+.vscode/

@@ -1,5 +1,6 @@
 Workflow Manager – Hinweise zu Komponenten Dritter
-Copyright © 2026 Kevin Lutter. Der Workflow Manager selbst steht unter der MIT-Lizenz (siehe LICENSE).
+Copyright © 2026 Kevin Lutter.
+Der Workflow Manager selbst steht unter der MIT-Lizenz (siehe LICENSE).
 
 Der Workflow Manager enthält bzw. nutzt die unten aufgeführten Komponenten
 Dritter. Sie stehen unter ihren jeweiligen Lizenzen, deren Copyright- und
@@ -86,7 +87,7 @@ SOFTWARE.
 
 
 ================================================================================
-SQLite3 Multiple Ciphers 2.3.5 (in better-sqlite3-multiple-ciphers einkompiliert)
+SQLite3 Multiple Ciphers 2.3.5 (Teil von better-sqlite3-multiple-ciphers)
 ================================================================================
 
 MIT License

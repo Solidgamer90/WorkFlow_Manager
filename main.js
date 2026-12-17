@@ -4268,15 +4268,21 @@ ipcMain.handle('app:getReleaseInfo', () => {
     }
 });
 
-// Lizenzhinweise Dritter fuers Fenster "Lizenzen" (aus dem "Über"-Fenster).
-// THIRD-PARTY-NOTICES.txt liegt mit in der app.asar (siehe build.files), fs
-// liest daraus direkt. Fehlt die Datei, zeigt das Fenster einen Hinweis.
+// Text fuers Fenster "Lizenzen" (aus dem "Über"-Fenster): zuerst die eigene
+// Lizenz (LICENSE, MIT), darunter die Hinweise zu Komponenten Dritter.
+// Beide Dateien liegen mit in der app.asar (siehe build.files), fs liest
+// daraus direkt. Fehlt eine Datei, wird sie ausgelassen; fehlen beide,
+// zeigt das Fenster einen Hinweis.
 ipcMain.handle('app:getThirdPartyNotices', () => {
-    try {
-        return fs.readFileSync(path.join(__dirname, 'THIRD-PARTY-NOTICES.txt'), 'utf-8');
-    } catch (err) {
-        return '';
-    }
+    const readText = (name) => {
+        try {
+            return fs.readFileSync(path.join(__dirname, name), 'utf-8').trim();
+        } catch (err) {
+            return '';
+        }
+    };
+    const separator = '\n\n' + '='.repeat(80) + '\n\n';
+    return [readText('LICENSE'), readText('THIRD-PARTY-NOTICES.txt')].filter(Boolean).join(separator);
 });
 
 ipcMain.handle('update:checkStatus', () => {
