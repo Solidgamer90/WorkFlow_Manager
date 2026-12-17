@@ -1,0 +1,485 @@
+/* ================================================================
+   PREFLIGHT (Tailwind-CSS-Reset, gekürzt auf das hier Benötigte)
+   Ohne diesen Reset behält der Browser seine eigenen Standard-Stile
+   für Buttons/Inputs/Box-Sizing bei, was zu Layout-Verschiebungen
+   führt (z.B. box-sizing: content-box statt border-box).
+   Tailwind CSS: MIT-Lizenz, Lizenztext siehe THIRD-PARTY-NOTICES.txt.
+   ================================================================ */
+*, *::before, *::after {
+    box-sizing: border-box;
+    border-width: 0;
+    border-style: solid;
+    border-color: var(--wm-default-border, #e5e7eb);
+    margin: 0;
+    padding: 0;
+}
+html {
+    line-height: 1.5;
+    -webkit-text-size-adjust: 100%;
+    tab-size: 4;
+}
+body {
+    margin: 0;
+    line-height: inherit;
+}
+h1, h2, h3, h4, h5, h6 {
+    font-size: inherit;
+    font-weight: inherit;
+}
+button, input, optgroup, select, textarea {
+    font-family: inherit;
+    font-size: 100%;
+    font-weight: inherit;
+    line-height: inherit;
+    color: inherit;
+    margin: 0;
+    padding: 0;
+}
+button, select {
+    text-transform: none;
+}
+button, [type="button"], [type="submit"] {
+    -webkit-appearance: button;
+    background-color: transparent;
+    background-image: none;
+    cursor: pointer;
+}
+:-moz-focusring {
+    outline: auto;
+}
+input::placeholder, textarea::placeholder {
+    opacity: 1;
+    color: #9ca3af;
+}
+button, [role="button"] {
+    cursor: pointer;
+}
+ul, ol {
+    list-style: none;
+}
+img, svg, video, canvas, audio, iframe, embed, object {
+    display: block;
+    vertical-align: middle;
+    max-width: 100%;
+    height: auto;
+}
+svg {
+    display: inline-block; /* Icons in dieser App sollen inline neben Text sitzen */
+}
+table {
+    border-collapse: collapse;
+    text-indent: 0;
+    border-color: inherit;
+}
+input, textarea, select {
+    background-color: transparent;
+    border: 1px solid;
+}
+/* ================================================================
+   ENDE PREFLIGHT - ab hier die eigentlichen Utility-Klassen
+   ================================================================ */
+
+.bg-blue-50 { background-color: #eff6ff; }
+.bg-blue-100 { background-color: #dbeafe; }
+.bg-blue-600 { background-color: #2563eb; }
+.bg-cyan-100 { background-color: #cffafe; }
+.bg-gray-100 { background-color: #f3f4f6; }
+.bg-gray-50 { background-color: #f9fafb; }
+.bg-gray-800 { background-color: #1f2937; }
+.bg-green-100 { background-color: #dcfce7; }
+.bg-green-500 { background-color: #22c55e; }
+.bg-green-600 { background-color: #16a34a; }
+.bg-indigo-100 { background-color: #e0e7ff; }
+.bg-indigo-50 { background-color: #eef2ff; }
+.bg-indigo-600 { background-color: #4f46e5; }
+.bg-orange-100 { background-color: #ffedd5; }
+.bg-orange-300 { background-color: #fdba74; }
+.bg-orange-500 { background-color: #f97316; }
+.bg-pink-100 { background-color: #fce7f3; }
+.bg-purple-100 { background-color: #f3e8ff; }
+.bg-red-100 { background-color: #fee2e2; }
+/* Slash-Notation (Farbe/Deckkraft): wird fuer Modal-Hintergruende verwendet */
+.bg-black\/70 { background-color: rgb(0 0 0 / 0.7); }
+.bg-green-50 { background-color: #f0fdf4; }
+.bg-red-50 { background-color: #fef2f2; }
+.bg-red-600 { background-color: #dc2626; }
+.bg-slate-800 { background-color: #1e293b; }
+.bg-teal-100 { background-color: #ccfbf1; }
+.bg-white { background-color: #ffffff; }
+.bg-yellow-100 { background-color: #fef9c3; }
+.border-blue-200 { border-color: #bfdbfe; }
+.border-blue-500 { border-color: #3b82f6; }
+.border-cyan-200 { border-color: #a5f3fc; }
+.border-gray-100 { border-color: #f3f4f6; }
+.border-gray-200 { border-color: #e5e7eb; }
+.border-gray-300 { border-color: #d1d5db; }
+.border-gray-400 { border-color: #9ca3af; }
+.border-green-200 { border-color: #bbf7d0; }
+.border-indigo-100 { border-color: #e0e7ff; }
+.border-indigo-200 { border-color: #c7d2fe; }
+.border-indigo-300 { border-color: #a5b4fc; }
+.border-orange-200 { border-color: #fed7aa; }
+.border-pink-200 { border-color: #fbcfe8; }
+.border-purple-200 { border-color: #e9d5ff; }
+.border-red-200 { border-color: #fecaca; }
+.border-green-300 { border-color: #86efac; }
+.border-teal-200 { border-color: #99f6e4; }
+.border-yellow-200 { border-color: #fef08a; }
+.text-blue-400 { color: #60a5fa; }
+.text-black { color: #000000; }
+.text-blue-500 { color: #3b82f6; }
+.text-blue-700 { color: #1d4ed8; }
+.text-blue-800 { color: #1e40af; }
+.text-cyan-800 { color: #155e75; }
+.text-gray-300 { color: #d1d5db; }
+.text-gray-400 { color: #9ca3af; }
+.text-blue-600 { color: #2563eb; }
+.hover\:text-gray-600:hover { color: #4b5563; }
+.hover\:bg-indigo-50:hover { background-color: #eef2ff; }
+.text-gray-500 { color: #6b7280; }
+.text-gray-600 { color: #4b5563; }
+.text-gray-700 { color: #374151; }
+.text-gray-800 { color: #1f2937; }
+.text-green-400 { color: #4ade80; }
+.text-green-500 { color: #22c55e; }
+.text-green-600 { color: #16a34a; }
+.text-green-700 { color: #15803d; }
+.text-green-800 { color: #166534; }
+.text-indigo-400 { color: #818cf8; }
+.text-indigo-500 { color: #6366f1; }
+.text-indigo-600 { color: #4f46e5; }
+.text-indigo-700 { color: #4338ca; }
+.text-indigo-800 { color: #3730a3; }
+.text-indigo-900 { color: #312e81; }
+.text-orange-600 { color: #ea580c; }
+.text-orange-700 { color: #c2410c; }
+.text-orange-800 { color: #9a3412; }
+.text-pink-800 { color: #9d174d; }
+.text-purple-800 { color: #6b21a8; }
+.text-red-400 { color: #f87171; }
+.text-red-500 { color: #ef4444; }
+.text-red-600 { color: #dc2626; }
+.text-red-700 { color: #b91c1c; }
+.text-red-800 { color: #991b1b; }
+.text-teal-800 { color: #115e59; }
+.text-white { color: #ffffff; }
+.text-yellow-300 { color: #fde047; }
+.text-yellow-700 { color: #a16207; }
+.text-yellow-800 { color: #854d0e; }
+.hover\:bg-blue-50:hover { background-color: #eff6ff; }
+.hover\:bg-blue-700:hover { background-color: #1d4ed8; }
+.hover\:bg-gray-100:hover { background-color: #f3f4f6; }
+.hover\:bg-gray-200:hover { background-color: #e5e7eb; }
+.hover\:bg-gray-50:hover { background-color: #f9fafb; }
+.hover\:bg-gray-700:hover { background-color: #374151; }
+.hover\:bg-green-200:hover { background-color: #bbf7d0; }
+.hover\:bg-green-700:hover { background-color: #15803d; }
+.hover\:bg-indigo-100:hover { background-color: #e0e7ff; }
+.hover\:bg-indigo-500:hover { background-color: #6366f1; }
+.hover\:bg-indigo-700:hover { background-color: #4338ca; }
+.hover\:bg-orange-600:hover { background-color: #ea580c; }
+.hover\:bg-red-100:hover { background-color: #fee2e2; }
+.hover\:bg-red-200:hover { background-color: #fecaca; }
+.hover\:bg-red-50:hover { background-color: #fef2f2; }
+.hover\:bg-red-700:hover { background-color: #b91c1c; }
+.hover\:border-blue-300:hover { border-color: #93c5fd; }
+.hover\:border-blue-400:hover { border-color: #60a5fa; }
+.border-blue-400 { border-color: #60a5fa; }
+.hover\:border-indigo-300:hover { border-color: #a5b4fc; }
+.hover\:border-indigo-500:hover { border-color: #6366f1; }
+.hover\:border-red-300:hover { border-color: #fca5a5; }
+.hover\:text-blue-600:hover { color: #2563eb; }
+.hover\:text-indigo-700:hover { color: #4338ca; }
+.hover\:text-indigo-800:hover { color: #3730a3; }
+.hover\:text-red-600:hover { color: #dc2626; }
+.hover\:text-gray-700:hover { color: #374151; }
+/* Ergaenzt in 3.24.7 fuer die Versionsnummer im (dunklen) Header - siehe
+   appVersionBadge im "Über"-Modal. Farbwert identisch zu .border-gray-200
+   weiter oben, damit es zum Rest der gray-200-Verwendung im Bundle passt. */
+.hover\:text-gray-200:hover { color: #e5e7eb; }
+.hover\:text-red-700:hover { color: #b91c1c; }
+/* Ergaenzt fuer den "Modus beenden"-Link im Reuse-Banner (Admin-Import,
+   "Speichern & weitere Anlage"). */
+.hover\:text-green-800:hover { color: #166534; }
+.focus\:ring-1:focus { box-shadow: 0 0 0 1px var(--tw-ring-color, #3b82f6); }
+.focus\:ring-2:focus { box-shadow: 0 0 0 2px var(--tw-ring-color, #3b82f6); }
+.focus\:ring-blue-500:focus { --tw-ring-color: #3b82f6; }
+.focus\:ring-indigo-500:focus { --tw-ring-color: #6366f1; }
+.focus\:ring-red-500:focus { --tw-ring-color: #ef4444; }
+.focus\:border-blue-500:focus { border-color: #3b82f6; }
+.focus\:border-indigo-500:focus { border-color: #6366f1; }
+.bg-black\/60 { background-color: rgba(0, 0, 0, 0.6); }
+.bg-gray-50\/95 { background-color: rgba(249, 250, 251, 0.95); }
+.bg-indigo-50\/50 { background-color: rgba(238, 242, 255, 0.5); }
+.block { display: block; }
+.flex { display: flex; }
+.inline-flex { display: inline-flex; }
+.grid { display: grid; }
+.hidden { display: none; }
+.inline-block { display: inline-block; }
+.relative { position: relative; }
+.header-relative { position: relative; }
+.header-center-text {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    max-width: 40%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+}
+.absolute { position: absolute; }
+.fixed { position: fixed; }
+.sticky { position: sticky; }
+.inset-0 { top: 0; right: 0; bottom: 0; left: 0; }
+.top-0 { top: 0; }
+.top-2\.5 { top: 0.625rem; }
+.top-3 { top: 0.75rem; }
+.left-3 { left: 0.75rem; }
+.right-4 { right: 1rem; }
+.right-1\.5 { right: 0.375rem; }
+.bottom-4 { bottom: 1rem; }
+.bottom-1\.5 { bottom: 0.375rem; }
+.z-10 { z-index: 10; }
+.z-20 { z-index: 20; }
+.z-50 { z-index: 50; }
+.flex-1 { flex: 1 1 0%; }
+.flex-col { flex-direction: column; }
+.flex-shrink-0 { flex-shrink: 0; }
+.items-center { align-items: center; }
+.items-start { align-items: flex-start; }
+.items-end { align-items: flex-end; }
+.justify-between { justify-content: space-between; }
+.justify-end { justify-content: flex-end; }
+.justify-center { justify-content: center; }
+.grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+.grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.col-span-1 { grid-column: span 1 / span 1; }
+.col-span-2 { grid-column: span 2 / span 2; }
+.overflow-hidden { overflow: hidden; }
+.overflow-y-auto { overflow-y: auto; }
+.overflow-x-auto { overflow-x: auto; }
+.min-h-0 { min-height: 0px; }
+.min-w-0 { min-width: 0px; }
+.h-screen { height: 100vh; }
+.w-full { width: 100%; }
+.h-full { height: 100%; }
+.max-w-md { max-width: 28rem; }
+.max-w-lg { max-width: 32rem; }
+.max-w-2xl { max-width: 42rem; }
+.max-w-sm { max-width: 24rem; }
+.max-w-xl { max-width: 36rem; }
+.max-h-40 { max-height: 10rem; }
+.max-h-64 { max-height: 16rem; }
+.max-h-80 { max-height: 20rem; }
+.mx-auto { margin-left: auto; margin-right: auto; }
+.mt-auto { margin-top: auto; }
+.font-sans { font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+.font-mono { font-family: ui-monospace, SFMono-Regular, monospace; }
+.font-normal { font-weight: 400; }
+.font-medium { font-weight: 500; }
+.font-semibold { font-weight: 600; }
+.font-bold { font-weight: 700; }
+.text-xs { font-size: 0.75rem; line-height: 1rem; }
+.text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+.text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+.text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+.text-2xl { font-size: 1.5rem; line-height: 2rem; }
+.text-[10px] { font-size: 10px; }
+.text-left { text-align: left; }
+.text-center { text-align: center; }
+.uppercase { text-transform: uppercase; }
+.italic { font-style: italic; }
+.tracking-widest { letter-spacing: 0.1em; }
+.truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.whitespace-pre { white-space: pre; }
+.whitespace-pre-wrap { white-space: pre-wrap; }
+.whitespace-nowrap { white-space: nowrap; }
+.underline { text-decoration-line: underline; }
+.border { border-width: 1px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); }
+.border-2 { border-width: 2px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); }
+.border-b { border-bottom-width: 1px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); }
+.border-t { border-top-width: 1px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); }
+/* divide-y: Trennlinie zwischen direkt aufeinanderfolgenden Kindelementen -
+   wird u.a. von der Anhaenge- und der Schreibrechte-Liste im Admin Bereich
+   genutzt und fehlte im Bundle bisher komplett. */
+.divide-y > * + * { border-top-width: 1px; border-top-style: solid; }
+.divide-gray-100 > * + * { border-top-color: #f3f4f6; }
+.border-l-4 { border-left-width: 4px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); }
+.border-l { border-left-width: 1px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); }
+.pl-4 { padding-left: 1rem; }
+.flex-wrap { flex-wrap: wrap; }
+.border-dashed { border-style: dashed; }
+.border-collapse { border-collapse: collapse; }
+.rounded { border-radius: 0.25rem; }
+.rounded-sm { border-radius: 0.125rem; }
+.rounded-lg { border-radius: 0.5rem; }
+.rounded-full { border-radius: 9999px; }
+.shadow { box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1); }
+.shadow-sm { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+.shadow-md { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); }
+.shadow-lg { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1); }
+.shadow-2xl { box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25); }
+.transition { transition-property: color, background-color, border-color, box-shadow, transform, opacity; transition-duration: 150ms; }
+.transition-all { transition-property: all; transition-duration: 150ms; }
+.transition-colors { transition-property: color, background-color, border-color; transition-duration: 150ms; }
+.transition-opacity { transition-property: opacity; transition-duration: 150ms; }
+.transition-transform { transition-property: transform; transition-duration: 150ms; }
+.duration-300 { transition-duration: 300ms; }
+.transform { transform: translate(var(--tw-translate-x,0), var(--tw-translate-y,0)); }
+.scale-100 { --tw-scale-x: 1; --tw-scale-y: 1; transform: scale(1); }
+.translate-y-20 { --tw-translate-y: 5rem; transform: translateY(5rem); }
+.opacity-0 { opacity: 0; }
+.opacity-30 { opacity: 0.3; }
+.opacity-50 { opacity: 0.5; }
+/* Einfache Einblend-Animation fuer die Hauptansicht beim Wechsel */
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.fade-in { animation: fade-in 0.15s ease-in; }
+.pointer-events-none { pointer-events: none; }
+[disabled] { cursor: not-allowed; }
+input[disabled], textarea[disabled] { background-color: #f9fafb; color: #9ca3af; }
+.cursor-pointer { cursor: pointer; }
+.outline-none { outline: 2px solid transparent; outline-offset: 2px; }
+.resize-none { resize: none; }
+.backdrop-blur-sm { backdrop-filter: blur(4px); }
+.align-top { vertical-align: top; }
+.p-1\.5 { padding: 0.375rem; }
+.p-1 { padding: 0.25rem; }
+.px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+.px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+.p-2 { padding: 0.5rem; }
+.p-2\.5 { padding: 0.625rem; }
+.py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+.pr-1 { padding-right: 0.25rem; }
+.p-3 { padding: 0.75rem; }
+.p-4 { padding: 1rem; }
+.p-5 { padding: 1.25rem; }
+.p-6 { padding: 1.5rem; }
+.pb-2 { padding-bottom: 0.5rem; }
+.pb-4 { padding-bottom: 1rem; }
+.pl-9 { padding-left: 2.25rem; }
+.pl-10 { padding-left: 2.5rem; }
+.pr-2 { padding-right: 0.5rem; }
+.pr-3 { padding-right: 0.75rem; }
+.pr-4 { padding-right: 1rem; }
+.pt-2 { padding-top: 0.5rem; }
+.pt-4 { padding-top: 1rem; }
+.px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+.px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+.px-4 { padding-left: 1rem; padding-right: 1rem; }
+.px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+.py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+.py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+.py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+.py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+.mb-1 { margin-bottom: 0.25rem; }
+.mb-2 { margin-bottom: 0.5rem; }
+.mb-3 { margin-bottom: 0.75rem; }
+.mb-4 { margin-bottom: 1rem; }
+.mb-6 { margin-bottom: 1.5rem; }
+.ml-1 { margin-left: 0.25rem; }
+.ml-2 { margin-left: 0.5rem; }
+.ml-4 { margin-left: 1rem; }
+.ml-auto { margin-left: auto; }
+.mt-0\.5 { margin-top: 0.125rem; }
+.mt-1 { margin-top: 0.25rem; }
+.mt-1\.5 { margin-top: 0.375rem; }
+.mr-1 { margin-right: 0.25rem; }
+.mt-4 { margin-top: 1rem; }
+.mt-2 { margin-top: 0.5rem; }
+.mt-3 { margin-top: 0.75rem; }
+.gap-1 { gap: 0.25rem; }
+.gap-2 { gap: 0.5rem; }
+.gap-3 { gap: 0.75rem; }
+.gap-4 { gap: 1rem; }
+.gap-6 { gap: 1.5rem; }
+.h-3 { height: 0.75rem; }
+.h-3\.5 { height: 0.875rem; }
+.h-4 { height: 1rem; }
+.max-h-full { max-height: 100%; }
+.max-w-full { max-width: 100%; }
+.h-5 { height: 1.25rem; }
+.h-6 { height: 1.5rem; }
+.h-8 { height: 2rem; }
+.h-12 { height: 3rem; }
+.w-2\.5 { width: 0.625rem; }
+.h-2\.5 { height: 0.625rem; }
+.w-3 { width: 0.75rem; }
+.w-3\.5 { width: 0.875rem; }
+.w-4 { width: 1rem; }
+.w-5 { width: 1.25rem; }
+.w-6 { width: 1.5rem; }
+.w-8 { width: 2rem; }
+.w-12 { width: 3rem; }
+.w-20 { width: 5rem; }
+.w-24 { width: 6rem; }
+.w-64 { width: 16rem; }
+.w-72 { width: 18rem; }
+.w-1\/3 { width: 33.333333%; }
+.w-2\/3 { width: 66.666667%; }
+.w-1\/5 { width: 20%; }
+.space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.5rem; }
+.space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 0.75rem; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.last\:border-0:last-child { border-width: 0; }
+.hover\:shadow-md:hover { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); }
+@media (min-width: 768px) { .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .md\:grid-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); } .md\:border-l { border-left-width: 1px; border-style: solid; border-color: var(--wm-default-border, #e5e7eb); } .md\:border-t-0 { border-top-width: 0px; } .md\:pt-0 { padding-top: 0px; } .md\:pl-6 { padding-left: 1.5rem; } }
+@media (min-width: 1024px) { .lg\:col-span-1 { grid-column: span 1 / span 1; } .lg\:col-span-2 { grid-column: span 2 / span 2; } .lg\:col-span-3 { grid-column: span 3 / span 3; } .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .lg\:grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }.max-w-5xl { max-width: 64rem; }
+.max-h-\[90vh\] { max-height: 90vh; }
+.object-contain { object-fit: contain; }
+.overflow-auto { overflow: auto; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.animate-spin { animation: spin 1s linear infinite; }
+.border-purple-500 { border-color: #a855f7; }
+.text-purple-700 { color: #7e22ce; }
+.text-purple-500 { color: #a855f7; }
+.bg-purple-600 { background-color: #9333ea; }
+.hover\:bg-purple-700:hover { background-color: #7e22ce; }
+.focus\:ring-purple-500:focus { --tw-ring-color: #a855f7; }
+.break-words { overflow-wrap: break-word; }
+.space-y-1\.5 > * + * { margin-top: 0.375rem; }
+.bg-red-500 { background-color: #ef4444; }
+.hover\:bg-red-600:hover { background-color: #dc2626; }
+.items-baseline { align-items: baseline; }
+.accent-purple-600 { accent-color: #9333ea; }
+.select-none { user-select: none; }
+.w-1 { width: 0.25rem; }
+.w-2 { width: 0.5rem; }
+.h-2 { height: 0.5rem; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .4; } }
+.animate-pulse { animation: pulse 1.2s cubic-bezier(0.4, 0, 0.6, 1) infinite; }
+.gap-1\.5 { gap: 0.375rem; }
+.px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+.w-1\.5 { width: 0.375rem; }
+.h-1\.5 { height: 0.375rem; }
+.bg-slate-700 { background-color: #334155; }
+.bg-green-400 { background-color: #4ade80; }
+.bg-red-400 { background-color: #f87171; }
+.bg-gray-400 { background-color: #9ca3af; }
+.hover\:bg-slate-600:hover { background-color: #475569; }
+
+/* ================================================================
+   Nachgetragen (3.36.2): Klassen, die in workflow-manager.html genutzt
+   werden, im Bundle aber fehlten - ohne sie griffen z.B. die Hoehen-
+   begrenzungen nicht und lange Inhalte (Update-Notes im Versions-
+   Fenster, Buchungsliste) liefen ueber den Bildschirm hinaus.
+   ================================================================ */
+.max-h-48 { max-height: 12rem; }
+.max-h-\[50vh\] { max-height: 50vh; }
+.max-h-\[85vh\] { max-height: 85vh; }
+/* Bewusst 12px statt der Klassennamen-Werte: die Klassen fehlten bis 3.36.2 im
+   Bundle (alles lief in 16px) - 10/11px war zu klein, 12px ist der Mittelweg. */
+.text-\[10px\] { font-size: 12px; }
+.text-\[11px\] { font-size: 12px; }
+.text-right { text-align: right; }
+.mr-2 { margin-right: 0.5rem; }
+.w-fit { width: fit-content; }
+.rounded-t-lg { border-top-left-radius: 0.5rem; border-top-right-radius: 0.5rem; }
+.ring-2 { box-shadow: 0 0 0 2px var(--wm-ring-color, rgba(59, 130, 246, 0.5)); }
+.ring-indigo-300 { --wm-ring-color: #a5b4fc; }
+.hover\:text-red-300:hover { color: #fca5a5; }
+.pt-3 { padding-top: 0.75rem; }

@@ -1,0 +1,64 @@
+{
+  "name": "workflow-manager",
+  "version": "3.46.0",
+  "runtimeRevision": 1,
+  "description": "Workflow Manager - Electron App mit SQLCipher-verschlüsseltem SQLite",
+  "author": "Kevin Lutter",
+  "license": "MIT",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "preview": "node tools/preview/run.js",
+    "test:master-slave": "node tests/run-electron-test.js",
+    "test:admin-times": "node tests/run-electron-test.js admin-times.js",
+    "test:time-bookings": "node tests/run-electron-test.js time-bookings-e2e.js",
+    "test:status-visibility": "node tests/run-electron-test.js status-visibility.js",
+    "test:master-status": "node tests/run-electron-test.js master-status-modal.js",
+    "test:all-datasets-search": "node tests/run-electron-test.js all-datasets-search.js",
+    "test:field-labels": "node tests/run-electron-test.js field-labels.js",
+    "test:update": "node tests/update-manifest.js && node tests/update-swap.js",
+    "test:templates": "node tests/templates.js",
+    "postinstall": "electron-rebuild",
+    "build": "node write-build-info.js && npm run rebuild && electron-builder",
+    "publish-update": "node publish-update.js",
+    "rebuild": "electron-rebuild -f -w better-sqlite3-multiple-ciphers"
+  },
+  "dependencies": {
+    "better-sqlite3-multiple-ciphers": "12.11.1"
+  },
+  "devDependencies": {
+    "electron": "43.2.0",
+    "electron-builder": "25.1.8",
+    "@electron/rebuild": "3.7.2"
+  },
+  "build": {
+    "appId": "io.github.solidgamer90.workflowmanager",
+    "npmRebuild": false,
+    "productName": "Workflow Manager",
+    "copyright": "Copyright © 2026 Kevin Lutter",
+    "win": {
+      "target": "dir",
+      "icon": "icon.ico"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "startup-preload.js",
+      "db.js",
+      "update-shared.js",
+      "build-info.json",
+      "startup.html",
+      "icons.js",
+      "tailwind-local.css",
+      "workflow-manager.html",
+      "logo.png",
+      "LICENSE",
+      "THIRD-PARTY-NOTICES.txt",
+      "node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "node_modules/better-sqlite3-multiple-ciphers/**"
+    ]
+  }
+}

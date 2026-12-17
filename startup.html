@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<!-- Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE. -->
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Workflow Manager – Start</title>
+<style>
+    * { box-sizing: border-box; }
+    :root { color-scheme: light; }
+    body { margin: 0; color-scheme: light; font-family: Arial, Helvetica, sans-serif; background: #f8fafc; color: #1f2937; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .shell { width: 100%; padding: 34px; }
+    .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
+    .brand img { width: 64px; height: 64px; object-fit: contain; }
+    h1 { font-size: 24px; margin: 0 0 5px; }
+    .subtitle { color: #64748b; font-size: 14px; }
+    .card { background: white; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 10px 30px rgba(15,23,42,.08); padding: 22px; }
+    .status-row { display: flex; gap: 14px; align-items: center; }
+    .spinner { width: 22px; height: 22px; border: 3px solid #cbd5e1; border-top-color: #4f46e5; border-radius: 50%; animation: spin .8s linear infinite; flex: 0 0 auto; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #status { font-size: 15px; font-weight: 700; }
+    #statusDetail { font-size: 12px; color: #64748b; margin-top: 6px; overflow-wrap: anywhere; }
+    /* Dialog fuellt das (kleine, eigene) Startfenster komplett aus - frueher
+       eine schwebende Karte ueber abgedunkeltem Hintergrund, was im Fenster
+       einen sichtbaren Rand rundherum ergab. Buttons bleiben unten fixiert,
+       der Inhalt darueber scrollt bei Bedarf. */
+    #modalBackdrop { position: fixed; inset: 0; background: white; display: none; }
+    #modal { width: 100%; height: 100%; background: white; display: flex; flex-direction: column; }
+    #modalScroll { flex: 1 1 auto; overflow-y: auto; padding-bottom: 14px; }
+    #modalHeader { padding: 20px 22px 0; display: flex; gap: 12px; align-items: flex-start; }
+    #icon { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 800; flex: 0 0 auto; background: #e0e7ff; color: #4338ca; }
+    #modalTitle { font-size: 17px; font-weight: 700; margin-top: 6px; }
+    #modalBody { padding: 14px 22px 18px; }
+    #modalMessage { font-size: 14px; font-weight: 700; white-space: pre-wrap; }
+    #modalDetail { font-size: 13px; color: #475569; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+    #modalInputs { display: none; flex-direction: column; gap: 10px; padding: 4px 22px 0; }
+    #modalInputs label { font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px; }
+    #modalInputs input { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 14px; outline: none; color-scheme: light; background: #ffffff; color: #1f2937; caret-color: #1f2937; cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='20'><path d='M4 2h8M4 18h8M8 2v16' stroke='%23334155' stroke-width='2' fill='none'/></svg>") 8 10, text; }
+    #modalInputs input:focus { border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+    #modalInputs .checkboxRow { display: flex; align-items: center; gap: 8px; }
+    #modalInputs .checkboxRow input { width: auto; padding: 0; cursor: pointer; accent-color: #4f46e5; }
+    #modalInputs .checkboxRow label { font-size: 13px; font-weight: 600; color: #334155; margin: 0; cursor: pointer; }
+    #modalButtons { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 9px; padding: 14px 22px 18px; border-top: 1px solid #eef2f7; }
+    button { border: 0; border-radius: 8px; padding: 9px 15px; font-weight: 700; cursor: pointer; background: #e2e8f0; color: #334155; }
+    button.primary { background: #4f46e5; color: white; }
+
+    /* Dunkelmodus: main.js haengt ?theme=dark an, wenn er im Hauptfenster
+       eingeschaltet ist (local-settings.json -> uiPrefs.darkMode). */
+    html.dark, html.dark body { color-scheme: dark; }
+    html.dark body { background: #0f172a; color: #e2e8f0; }
+    html.dark .subtitle, html.dark #statusDetail { color: #94a3b8; }
+    html.dark .card { background: #1e293b; border-color: #334155; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    html.dark .spinner { border-color: #475569; border-top-color: #818cf8; }
+    html.dark #modalBackdrop, html.dark #modal { background: #1e293b; }
+    html.dark #icon { background: #312e81; color: #c7d2fe; }
+    html.dark #modalDetail, html.dark #modalInputs label { color: #cbd5e1; }
+    html.dark #modalInputs .checkboxRow label { color: #e2e8f0; }
+    html.dark #modalInputs input { color-scheme: dark; background: #0f172a; color: #e2e8f0; border-color: #475569; caret-color: #e2e8f0; }
+    html.dark #modalInputs input:focus { border-color: #818cf8; box-shadow: 0 0 0 2px rgba(129,140,248,.25); }
+    html.dark #modalButtons { border-top-color: #334155; }
+    html.dark button { background: #334155; color: #e2e8f0; }
+    html.dark button.primary { background: #4f46e5; color: #ffffff; }
+</style>
+<script>
+    if (new URLSearchParams(location.search).get('theme') === 'dark') {
+        document.documentElement.classList.add('dark');
+    }
+</script>
+</head>
+<body>
+<div class="shell">
+    <div class="brand">
+        <img src="logo.png" alt="Workflow Manager">
+        <div><h1>Workflow Manager</h1><div class="subtitle">Sicherer Programmstart</div></div>
+    </div>
+    <div class="card">
+        <div class="status-row"><div class="spinner"></div><div><div id="status">Workflow Manager wird vorbereitet …</div><div id="statusDetail"></div></div></div>
+    </div>
+</div>
+<div id="modalBackdrop" role="dialog" aria-modal="true">
+    <div id="modal">
+        <div id="modalScroll">
+            <div id="modalHeader"><div id="icon">i</div><div id="modalTitle"></div></div>
+            <div id="modalBody"><div id="modalMessage"></div><div id="modalDetail"></div></div>
+            <div id="modalInputs"></div>
+        </div>
+        <div id="modalButtons"></div>
+    </div>
+</div>
+<script>
+(() => {
+    const backdrop = document.getElementById('modalBackdrop');
+    const title = document.getElementById('modalTitle');
+    const message = document.getElementById('modalMessage');
+    const detail = document.getElementById('modalDetail');
+    const inputsContainer = document.getElementById('modalInputs');
+    const buttons = document.getElementById('modalButtons');
+    const icon = document.getElementById('icon');
+    let current = null;
+
+    const iconByType = { error: '!', warning: '!', question: '?', info: 'i', none: 'i' };
+
+    window.startupAPI.onStatus(payload => {
+        document.getElementById('status').textContent = payload && payload.message ? payload.message : '';
+        document.getElementById('statusDetail').textContent = payload && payload.detail ? payload.detail : '';
+    });
+
+    // Optionale Eingabefelder (payload.inputs: [{name, label, type, placeholder,
+    // autofocus, value, checked}]) - werden fuer Login/Konto-Formulare im
+    // Startfenster benoetigt. type "checkbox" rendert Checkbox+Label statt
+    // Label+Textfeld (siehe "Nutzernamen merken" seit 3.30.0). value/checked
+    // befuellen das Feld beim Anzeigen vor (z.B. gemerkter Nutzername). Ohne
+    // inputs verhaelt sich das Fenster wie bisher (reine Buttons).
+    window.startupAPI.onPrompt(payload => {
+        current = payload;
+        title.textContent = payload.title || 'Workflow Manager';
+        message.textContent = payload.message || '';
+        detail.textContent = payload.detail || '';
+        detail.style.display = payload.detail ? 'block' : 'none';
+        icon.textContent = iconByType[payload.type] || 'i';
+
+        inputsContainer.replaceChildren();
+        const inputs = Array.isArray(payload.inputs) ? payload.inputs : [];
+        // Fokus-Ermittlung: "autofocus: true" gewinnt immer (letztes gewinnt bei
+        // mehreren). Wird KEIN Feld explizit angefordert, faellt es auf das erste
+        // Feld zurueck, das "autofocus" gar nicht gesetzt hat (Altverhalten).
+        // Felder mit "autofocus: false" lehnen explizit ab und werden nie
+        // Rueckfall-Kandidat - z.B. wenn Nutzername UND Passwort bereits
+        // vorbefuellt sind, soll stattdessen der "Anmelden"-Button den Fokus
+        // bekommen (siehe promptLogin in main.js).
+        let autofocusEl = null;
+        let explicitAutofocusRequested = false;
+        let firstNeutralField = null;
+        inputs.forEach(spec => {
+            const input = document.createElement('input');
+            input.id = `modalInput_${spec.name}`;
+            input.name = spec.name;
+            const label = document.createElement('label');
+            label.textContent = spec.label || '';
+            label.setAttribute('for', `modalInput_${spec.name}`);
+
+            if (spec.type === 'checkbox') {
+                const wrap = document.createElement('div');
+                wrap.className = 'checkboxRow';
+                input.type = 'checkbox';
+                input.checked = !!spec.checked;
+                // Optionale Kopplung (spec.forceChecked: Name einer anderen
+                // Checkbox): ist DIESE Checkbox angehakt, wird die genannte
+                // andere zwangsweise mit angehakt UND gesperrt (z.B. "Passwort
+                // speichern" erzwingt "Nutzernamen merken", weil ein Passwort
+                // ohne zugehoerigen Nutzernamen nutzlos waere).
+                if (spec.forceChecked) {
+                    const applyLock = () => {
+                        const target = document.getElementById(`modalInput_${spec.forceChecked}`);
+                        if (!target) return;
+                        if (input.checked) {
+                            target.checked = true;
+                            target.disabled = true;
+                        } else {
+                            target.disabled = false;
+                        }
+                    };
+                    input.addEventListener('change', applyLock);
+                    // Deferred, damit die Ziel-Checkbox (falls sie SPAETER im
+                    // Array kommt) beim ersten Anwenden schon existiert.
+                    setTimeout(applyLock, 0);
+                }
+                wrap.appendChild(input);
+                wrap.appendChild(label);
+                inputsContainer.appendChild(wrap);
+                return; // Checkboxen werden nie automatisch fokussiert
+            }
+
+            const wrap = document.createElement('div');
+            input.type = spec.type === 'password' ? 'password' : 'text';
+            input.placeholder = spec.placeholder || '';
+            input.autocomplete = spec.type === 'password' ? 'current-password' : 'username';
+            if (spec.value) input.value = spec.value;
+            input.addEventListener('keydown', event => {
+                if (event.key === 'Enter') {
+                    event.preventDefault();
+                    respond(Number.isInteger(payload.defaultId) ? payload.defaultId : 0);
+                }
+            });
+            wrap.appendChild(label);
+            wrap.appendChild(input);
+            inputsContainer.appendChild(wrap);
+            if (spec.autofocus === true) {
+                autofocusEl = input;
+                explicitAutofocusRequested = true;
+            } else if (spec.autofocus === undefined && !firstNeutralField) {
+                firstNeutralField = input;
+            }
+        });
+        if (!explicitAutofocusRequested) autofocusEl = firstNeutralField;
+        inputsContainer.style.display = inputs.length ? 'flex' : 'none';
+
+        buttons.replaceChildren();
+        (payload.buttons || ['OK']).forEach((label, index) => {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.textContent = label;
+            if (index === payload.defaultId) button.classList.add('primary');
+            button.addEventListener('click', () => respond(index));
+            buttons.appendChild(button);
+        });
+        backdrop.style.display = 'flex';
+        const focusTarget = autofocusEl || buttons.children[payload.defaultId] || buttons.children[0];
+        if (focusTarget) focusTarget.focus();
+    });
+
+    function respond(index) {
+        if (!current) return;
+        const id = current.id;
+        const inputEls = inputsContainer.querySelectorAll('input');
+        const values = {};
+        inputEls.forEach(el => { values[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
+        current = null;
+        backdrop.style.display = 'none';
+        window.startupAPI.respond(id, index, values);
+    }
+
+    window.startupAPI.notifyReady();
+
+    document.addEventListener('keydown', event => {
+        if (!current) return;
+        if (event.key === 'Escape') {
+            event.preventDefault();
+            respond(Number.isInteger(current.cancelId) ? current.cancelId : 0);
+        }
+    });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,167 @@
+// Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('electronAPI', {
+    getConfig: () => ipcRenderer.invoke('config:get'),
+    getUsername: () => ipcRenderer.invoke('system:getUsername'),
+    checkTermsAccepted: () => ipcRenderer.invoke('terms:check'),
+    acceptTerms: () => ipcRenderer.invoke('terms:accept'),
+    setHeaderInfo: (text) => ipcRenderer.invoke('config:setHeaderInfo', text),
+    setChatEnabled: (enabled) => ipcRenderer.invoke('config:setChatEnabled', enabled),
+    setMultiCopyRequiresAdmin: (requiresAdmin) => ipcRenderer.invoke('config:setMultiCopyRequiresAdmin', requiresAdmin),
+    getMultiCopyRequiresAdmin: () => ipcRenderer.invoke('config:getMultiCopyRequiresAdmin'),
+    setMasterStatusRequiresAdmin: (requiresAdmin) => ipcRenderer.invoke('config:setMasterStatusRequiresAdmin', requiresAdmin),
+    getMasterStatusRequiresAdmin: () => ipcRenderer.invoke('config:getMasterStatusRequiresAdmin'),
+    setMasterStatusWindowEnabled: (enabled) => ipcRenderer.invoke('config:setMasterStatusWindowEnabled', enabled),
+    getMasterStatusWindowEnabled: () => ipcRenderer.invoke('config:getMasterStatusWindowEnabled'),
+    setBackupEnabled: (enabled) => ipcRenderer.invoke('config:setBackupEnabled', enabled),
+    setBackupIntervalDays: (days) => ipcRenderer.invoke('config:setBackupIntervalDays', days),
+    setBackupRetentionDays: (days) => ipcRenderer.invoke('config:setBackupRetentionDays', days),
+    adminLogin: (password) => ipcRenderer.invoke('admin:login', password),
+    adminLock: () => ipcRenderer.invoke('admin:lock'),
+    adminAutoUnlock: () => ipcRenderer.invoke('admin:autoUnlock'),
+    setTimeTrackingMode: (mode) => ipcRenderer.invoke('config:setTimeTrackingMode', mode),
+    setTimeTrackingManualTimestamp: (enabled) => ipcRenderer.invoke('config:setTimeTrackingManualTimestamp', enabled),
+    time: {
+        // Eigene Zeiten - fuer jeden Nutzer verfuegbar
+        getOwnForEntry: (entryId) => ipcRenderer.invoke('time:getOwnForEntry', entryId),
+        setOwnForEntry: (entryId, minutes) => ipcRenderer.invoke('time:setOwnForEntry', { entryId, minutes }),
+        getOwnEntries: (periodId) => ipcRenderer.invoke('time:getOwnEntries', periodId),
+        getOwnEntriesInRange: (fromIso, toIso) => ipcRenderer.invoke('time:getOwnEntriesInRange', { fromIso, toIso }),
+        updateOwnEntry: (id, minutes) => ipcRenderer.invoke('time:updateOwnEntry', { id, minutes }),
+        // Einzelbuchungen je Arbeitsschritt (seit 3.44.0, Testphase)
+        getOwnBookingsForEntry: (entryId) => ipcRenderer.invoke('time:getOwnBookingsForEntry', entryId),
+        addOwnBooking: (entryId, minutes, workAt) => ipcRenderer.invoke('time:addOwnBooking', { entryId, minutes, workAt }),
+        updateOwnBooking: (id, minutes, workAt) => ipcRenderer.invoke('time:updateOwnBooking', { id, minutes, workAt }),
+        deleteOwnBooking: (id) => ipcRenderer.invoke('time:deleteOwnBooking', id),
+        getOwnBookingsInRange: (fromIso, toIso) => ipcRenderer.invoke('time:getOwnBookingsInRange', { fromIso, toIso }),
+        getOwnBookingsForPeriod: (periodId) => ipcRenderer.invoke('time:getOwnBookingsForPeriod', periodId),
+        // Zeiten anderer Nutzer im Fenster "Zeiten" (nur Admin Level, nur lesend)
+        listUsers: () => ipcRenderer.invoke('time:listUsers'),
+        getUserEntries: (username, periodId) => ipcRenderer.invoke('time:getUserEntries', { username, periodId }),
+        getUserBookingsInRange: (username, fromIso, toIso) => ipcRenderer.invoke('time:getUserBookingsInRange', { username, fromIso, toIso }),
+        getUserBookingsForPeriod: (username, periodId) => ipcRenderer.invoke('time:getUserBookingsForPeriod', { username, periodId }),
+        listPeriods: () => ipcRenderer.invoke('time:listPeriods'),
+        // Admin-Sichten - main.js prueft zusaetzlich serverseitig auf aktives
+        // Admin Level (siehe adminSessionUnlocked dort)
+        getSummary: (periodId) => ipcRenderer.invoke('time:getSummary', periodId),
+        getAllEntries: (periodId, username) => ipcRenderer.invoke('time:getAllEntries', { periodId, username }),
+        adminUpdateEntry: (id, minutes) => ipcRenderer.invoke('time:adminUpdateEntry', { id, minutes }),
+        adminDeleteEntry: (id) => ipcRenderer.invoke('time:adminDeleteEntry', id),
+        getTotalForEntries: (entryIds) => ipcRenderer.invoke('time:getTotalForEntries', entryIds),
+        getEntryBookings: (entryId, onlyCurrentPeriod) => ipcRenderer.invoke('time:getEntryBookings', { entryId, onlyCurrentPeriod }),
+        closePeriod: (newName) => ipcRenderer.invoke('time:closePeriod', newName),
+        deletePeriod: (periodId) => ipcRenderer.invoke('time:deletePeriod', periodId),
+        exportCsv: (periodId, mode) => ipcRenderer.invoke('time:exportCsv', { periodId, mode })
+    },
+    adminChangePassword: (newPassword) => ipcRenderer.invoke('admin:changePassword', newPassword),
+    changeDataDir: () => ipcRenderer.invoke('settings:changeDataDir'),
+    setBarcodeMirrorField: (field) => ipcRenderer.invoke('config:setBarcodeMirrorField', field),
+    templates: {
+        chooseDir: () => ipcRenderer.invoke('templates:chooseDir'),
+        clearDir: () => ipcRenderer.invoke('templates:clearDir'),
+        list: () => ipcRenderer.invoke('templates:list'),
+        read: (name) => ipcRenderer.invoke('templates:read', name)
+    },
+    getUiPrefs: () => ipcRenderer.invoke('settings:getUiPrefs'),
+    setUiPref: (key, value) => ipcRenderer.invoke('settings:setUiPref', { key, value }),
+    getReleaseInfo: () => ipcRenderer.invoke('app:getReleaseInfo'),
+    getThirdPartyNotices: () => ipcRenderer.invoke('app:getThirdPartyNotices'),
+    checkUpdateStatus:() => ipcRenderer.invoke('update:checkStatus'),
+    installUpdate: () => ipcRenderer.invoke('update:install'),
+    exportPdf: (barcode, appVersion, appAuthor) => ipcRenderer.invoke('export:pdf', { barcode, appVersion, appAuthor }),
+    printDataset: (barcode, appVersion, appAuthor) => ipcRenderer.invoke('export:print', { barcode, appVersion, appAuthor }),
+
+    // Statischer Wert (kein IPC-Aufruf noetig) fuer das "Über"-Modal - preload.js
+    // laeuft selbst in einem Node-Kontext, "process" steht hier direkt zur
+    // Verfuegung und aendert sich waehrend der Laufzeit nicht.
+    versions: {
+        node: process.versions.node,
+        electron: process.versions.electron,
+        chrome: process.versions.chrome,
+        platform: process.platform,
+        arch: process.arch
+    },
+
+    // Alle db.*-Aufrufe geben { success, data } bzw. { success: false, error } zurück
+    // (siehe safeDbCall in main.js) - der Renderer muss also result.success prüfen.
+    db: {
+        getDataset: (barcode) => ipcRenderer.invoke('db:getDataset', barcode),
+        ping: () => ipcRenderer.invoke('db:ping'),
+        getEntryById: (id) => ipcRenderer.invoke('db:getEntryById', id),
+        getAllDatasets: () => ipcRenderer.invoke('db:getAllDatasets'),
+        getAllBarcodes: () => ipcRenderer.invoke('db:getAllBarcodes'),
+        saveStammdaten: (payload) => ipcRenderer.invoke('db:saveStammdaten', payload),
+        deleteDataset: (barcode) => ipcRenderer.invoke('db:deleteDataset', barcode),
+        deleteAllEntriesForBarcode: (barcode) => ipcRenderer.invoke('db:deleteAllEntriesForBarcode', barcode),
+        addEntry: (payload) => ipcRenderer.invoke('db:addEntry', payload),
+        updateEntry: (payload) => ipcRenderer.invoke('db:updateEntry', payload),
+        getStatusHistory: (entryId) => ipcRenderer.invoke('db:getStatusHistory', entryId),
+        addStatusHistory: (payload) => ipcRenderer.invoke('db:addStatusHistory', payload),
+        updateEntryTargetMinutes: (payload) => ipcRenderer.invoke('db:updateEntryTargetMinutes', payload),
+        getStammdatenHistory: (barcode) => ipcRenderer.invoke('db:getStammdatenHistory', barcode),
+        getLatestActivityForBarcode: (barcode) => ipcRenderer.invoke('db:getLatestActivityForBarcode', barcode),
+        addStammdatenHistory: (payload) => ipcRenderer.invoke('db:addStammdatenHistory', payload),
+        deleteEntry: (id) => ipcRenderer.invoke('db:deleteEntry', id),
+        discardNewEntry: (id) => ipcRenderer.invoke('db:discardNewEntry', id),
+        reorderEntries: (orderedIds) => ipcRenderer.invoke('db:reorderEntries', orderedIds),
+        importEntries: (payload) => ipcRenderer.invoke('db:importEntries', payload),
+        getStatusOptions: () => ipcRenderer.invoke('db:getStatusOptions'),
+        addStatusOption: (payload) => ipcRenderer.invoke('db:addStatusOption', payload),
+        renameStatus: (id, newName) => ipcRenderer.invoke('db:renameStatus', { id, newName }),
+        deleteStatusOption: (id) => ipcRenderer.invoke('db:deleteStatusOption', id),
+        getGlobalActivity: () => ipcRenderer.invoke('db:getGlobalActivity'),
+        updateStatusAppearance: (payload) => ipcRenderer.invoke('db:updateStatusAppearance', payload),
+        updateStatusFlags: (payload) => ipcRenderer.invoke('db:updateStatusFlags', payload),
+        setMasterDoneStatus: (id, enabled) => ipcRenderer.invoke('db:setMasterDoneStatus', { id, enabled }),
+        setStatusShowInMasterHistory: (id, enabled) => ipcRenderer.invoke('db:setStatusShowInMasterHistory', { id, enabled }),
+        setStatusVisibility: (payload) => ipcRenderer.invoke('db:setStatusVisibility', payload),
+        getMasterStatusEntries: () => ipcRenderer.invoke('db:getMasterStatusEntries'),
+        getStammdatenFieldSettings: () => ipcRenderer.invoke('db:getStammdatenFieldSettings'),
+        updateStammdatenFieldSettings: (settings) => ipcRenderer.invoke('db:updateStammdatenFieldSettings', settings)
+    },
+
+    attachments: {
+        list: (entryId) => ipcRenderer.invoke('attachments:list', entryId),
+        add: (payload) => ipcRenderer.invoke('attachments:add', payload),
+        delete: (id) => ipcRenderer.invoke('attachments:delete', id),
+        findOrphaned: () => ipcRenderer.invoke('attachments:findOrphaned'),
+        deleteOrphaned: (fileNames) => ipcRenderer.invoke('attachments:deleteOrphaned', fileNames),
+        findMissing: () => ipcRenderer.invoke('attachments:findMissing'),
+        open: (id) => ipcRenderer.invoke('attachments:open', id),
+        getData: (id) => ipcRenderer.invoke('attachments:getData', id)
+    },
+
+    // Team-Chat (BETA)
+    chat: {
+        list: () => ipcRenderer.invoke('chat:list'),
+        send: (payload) => ipcRenderer.invoke('chat:send', payload),
+        clear: () => ipcRenderer.invoke('chat:clear')
+    },
+
+    // Sitzung des eingeloggten Kontos (seit 3.29.0)
+    getSession: () => ipcRenderer.invoke('session:getInfo'),
+    logout: () => ipcRenderer.invoke('session:logout'),
+
+    // Nutzerkonten (seit 3.29.0, ersetzt die alte Schreibrechte-Liste)
+    accounts: {
+        list: () => ipcRenderer.invoke('accounts:list'),
+        create: (username, password) => ipcRenderer.invoke('accounts:create', { username, password }),
+        resetPassword: (username, password) => ipcRenderer.invoke('accounts:resetPassword', { username, password }),
+        setCanWrite: (username, canWrite) => ipcRenderer.invoke('accounts:setCanWrite', { username, canWrite }),
+        setIsAdmin: (username, isAdmin) => ipcRenderer.invoke('accounts:setIsAdmin', { username, isAdmin }),
+        delete: (username) => ipcRenderer.invoke('accounts:delete', username)
+    },
+    changeOwnPassword: (oldPassword, newPassword) => ipcRenderer.invoke('account:changeOwnPassword', { oldPassword, newPassword }),
+
+    // Anmeldeliste / Online-Status (Admin Bereich, USERS.sqlite)
+    users: {
+        list: () => ipcRenderer.invoke('users:list')
+    },
+
+    // Automatisches Backup (Admin Bereich)
+    backup: {
+        list: () => ipcRenderer.invoke('backup:list'),
+        runNow: () => ipcRenderer.invoke('backup:runNow')
+    }
+});

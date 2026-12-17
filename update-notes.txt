@@ -1,0 +1,4 @@
+Version 3.46.0
+
+Neu:
+- Erste öffentliche Version des Workflow Managers unter der MIT-Lizenz.

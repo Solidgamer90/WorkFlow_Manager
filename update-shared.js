@@ -1,0 +1,306 @@
+// Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
+/**
+ * Gemeinsame Update-Regeln fuer main.js (Client) und publish-update.js (Publisher).
+ *
+ * Bewusst OHNE Electron-Abhaengigkeit, damit das Modul auch aus einem normalen
+ * Node-Prozess (publish-update.js, tests/update-*.js) genutzt werden kann.
+ *
+ * Zwei Arten von Updates:
+ *   - "asar":    nur die app.asar wird getauscht (Normalfall, klein und schnell)
+ *   - "runtime": der komplette Programmordner wird getauscht (Electron/Chromium,
+ *                native Module) - ueber ein Zip im Update-Ordner.
+ *
+ * Welche Art ein Client bekommt, entscheidet der "Runtime-Schluessel":
+ * Er beschreibt alles, was NICHT in der app.asar steckt (Electron-Version,
+ * SQLCipher-Modul, manuelle Revisionsnummer "runtimeRevision" aus package.json).
+ * Passt der Schluessel des Clients zu dem im manifest.json, reicht die neue
+ * app.asar. Sonst braucht er das Runtime-Paket.
+ */
+
+const MANIFEST_SCHEMA = 1;
+const CHANGELOG_MAX_CHARS = 4000;
+
+// update-notes.txt ist eine fortlaufende Liste, neueste Version oben, Bloecke
+// getrennt durch eine Zeile aus Bindestrichen (wie in HintHub). Wird sie zu
+// lang, fallen ganze aeltere Versionsbloecke weg statt mitten im Satz
+// abzuschneiden. Ohne Trennlinie im erlaubten Bereich (z.B. ein einzelner
+// riesiger Block) wird wie bisher hart bei CHANGELOG_MAX_CHARS gekuerzt.
+const CHANGELOG_SEPARATOR = '----------';
+function truncateChangelog(text) {
+    const notes = String(text || '').trim();
+    if (notes.length <= CHANGELOG_MAX_CHARS) return notes;
+    const head = notes.slice(0, CHANGELOG_MAX_CHARS);
+    const lastSeparator = head.lastIndexOf('\n' + CHANGELOG_SEPARATOR);
+    return (lastSeparator > 0 ? head.slice(0, lastSeparator) : head).trim();
+}
+
+// Ordnernamen im Programmverzeichnis, die beim Runtime-Update NIE angetastet
+// werden (lokale Nutzerdaten neben der EXE).
+const PRESERVED_INSTALL_ITEMS = ['local-settings.json', 'Key.txt'];
+
+function parseVersion(value) {
+    const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(value || '').trim());
+    return match ? match.slice(1).map(Number) : null;
+}
+
+// 1 / 0 / -1, oder null bei ungueltiger Versionsnummer.
+function compareVersions(a, b) {
+    const pa = parseVersion(a);
+    const pb = parseVersion(b);
+    if (!pa || !pb) return null;
+    for (let i = 0; i < 3; i++) {
+        if (pa[i] > pb[i]) return 1;
+        if (pa[i] < pb[i]) return -1;
+    }
+    return 0;
+}
+
+function makeRuntimeKey({ electron, sqlite, revision }) {
+    const rev = Number.isInteger(revision) && revision > 0 ? revision : 1;
+    return `electron@${electron}|sqlite@${sqlite}|rev@${rev}`;
+}
+
+// Dateinamen aus dem Manifest duerfen nur einfache Namen im update-Ordner sein
+// (kein Pfad, kein "..").
+function isSafeUpdateFileName(name) {
+    return typeof name === 'string'
+        && /^[A-Za-z0-9._-]{1,120}$/.test(name)
+        && !/^\.+$/.test(name);
+}
+
+function isValidFileEntry(entry) {
+    return !!entry
+        && isSafeUpdateFileName(entry.file)
+        && Number.isSafeInteger(entry.size) && entry.size > 0
+        && typeof entry.sha256 === 'string' && /^[0-9a-f]{64}$/.test(entry.sha256);
+}
+
+/**
+ * Entscheidet anhand des Manifests, was DIESE Installation bekommen kann.
+ *
+ * ctx = {
+ *   runningKey:       Runtime-Schluessel der laufenden Installation
+ *   installedVersion: Versionsnummer der laufenden Installation
+ *   getFileSize(name): Dateigroesse im update-Ordner oder null, wenn nicht vorhanden
+ * }
+ *
+ * Rueckgabe:
+ *   { plan }                          - es gibt ein neueres, vollstaendig bereitliegendes Update
+ *   { plan: null, reason }            - nichts zu tun / noch nicht vollstaendig kopiert
+ *   { plan: null, reason, problem }   - Manifest fehlerhaft (Publisher-Fehler), wird geloggt
+ */
+// Pflichtupdate: { graceDays, publishedAt } oder null. graceDays = Frist in Tagen
+// fuer bereits laufende Instanzen (0 = sofort). Ohne gueltiges publishedAt gilt
+// die Frist als abgelaufen (fail-safe: Pflicht wird nie versehentlich aufgeweicht).
+function readMandatory(manifest) {
+    const m = manifest && manifest.mandatory;
+    if (!m || typeof m !== 'object') return null;
+    const graceDays = Number.isInteger(m.graceDays) && m.graceDays >= 0 ? Math.min(m.graceDays, 30) : 0;
+    const published = Date.parse(manifest.publishedAt);
+    return { graceDays, publishedAt: Number.isNaN(published) ? null : published };
+}
+
+// Entscheidet fuer EINE laufende Instanz, ob ein Pflichtupdate jetzt blockiert.
+// Die Frist gilt nur, wenn die Instanz schon VOR der Veroeffentlichung lief;
+// nach der Veroeffentlichung gestartete Instanzen muessen sofort aktualisieren.
+// Rueckgabe: null (kein Pflichtupdate) oder { blocking, deadline }.
+function evaluateMandatory(mandatory, appStartedAt, now) {
+    if (!mandatory) return null;
+    const { graceDays, publishedAt } = mandatory;
+    const deadline = publishedAt === null ? null : publishedAt + graceDays * 24 * 60 * 60 * 1000;
+    const runningBeforePublish = publishedAt !== null && appStartedAt < publishedAt;
+    const inGrace = runningBeforePublish && graceDays > 0 && now < deadline;
+    return { blocking: !inGrace, deadline: inGrace ? deadline : null };
+}
+
+function evaluateManifest(manifest, ctx) {
+    const none = (reason, problem = false) => ({ plan: null, reason, problem });
+
+    if (!manifest || typeof manifest !== 'object') return none('manifest.json ist kein gueltiges Objekt.', true);
+    if (manifest.schema !== MANIFEST_SCHEMA) {
+        return none(`manifest.json hat das Format ${manifest.schema}, diese Version versteht nur Format ${MANIFEST_SCHEMA}.`, true);
+    }
+    if (typeof manifest.runtimeKey !== 'string' || !manifest.runtimeKey) {
+        return none('manifest.json enthaelt keinen Runtime-Schluessel.', true);
+    }
+    if (compareVersions(manifest.version, '0.0.0') === null) {
+        return none(`manifest.json enthaelt eine ungueltige Version: "${manifest.version}".`, true);
+    }
+
+    let kind;
+    let entry;
+    let version;
+    if (manifest.runtimeKey === ctx.runningKey) {
+        kind = 'asar';
+        entry = manifest.asar;
+        version = manifest.version;
+    } else {
+        kind = 'runtime';
+        entry = manifest.runtime;
+        version = entry && entry.version;
+        if (!entry) {
+            return none(`Fuer diese Programmbasis (${ctx.runningKey}) gibt es kein Runtime-Paket im Update-Ordner (neu erwartet: ${manifest.runtimeKey}).`, true);
+        }
+        if (entry.runtimeKey !== manifest.runtimeKey) {
+            return none('Das Runtime-Paket im manifest.json passt nicht zum aktuellen Stand (runtimeKey).', true);
+        }
+    }
+
+    if (!isValidFileEntry(entry)) return none(`manifest.json: Eintrag "${kind}" ist unvollstaendig oder ungueltig.`, true);
+
+    const cmp = compareVersions(version, ctx.installedVersion);
+    if (cmp === null) return none(`Ungueltige Versionsangabe (Update: "${version}", installiert: "${ctx.installedVersion}").`, true);
+    if (cmp <= 0) return none(`Das bereitgestellte Update (${version}) ist nicht neuer als die installierte Version (${ctx.installedVersion}).`);
+
+    const actualSize = ctx.getFileSize(entry.file);
+    if (actualSize === null || actualSize === undefined) {
+        return none(`Update-Datei ${entry.file} fehlt im Update-Ordner (wird evtl. gerade noch kopiert).`);
+    }
+    if (actualSize !== entry.size) {
+        return none(`Update-Datei ${entry.file} hat ${actualSize} statt ${entry.size} Bytes (wird evtl. gerade noch kopiert).`);
+    }
+
+    return {
+        plan: {
+            kind,
+            source: 'manifest',
+            version,
+            file: entry.file,
+            size: entry.size,
+            sha256: entry.sha256,
+            runtimeKey: manifest.runtimeKey,
+            changelog: truncateChangelog(manifest.changelog),
+            mandatory: readMandatory(manifest)
+        }
+    };
+}
+
+// Kennung eines Plans, um zu erkennen, dass waehrend der Vorbereitung ein
+// anderer Stand veroeffentlicht wurde.
+function planSignature(plan) {
+    return [plan.kind, plan.source, plan.version, plan.file, plan.sha256 || ''].join('|');
+}
+
+// Namen aus dem Programmordner werden in eine Batch-Datei geschrieben, die
+// bewusst nur ASCII enthaelt. Erlaubt sind daher nur unkritische Zeichen.
+function isSafeItemName(name) {
+    return typeof name === 'string' && /^[A-Za-z0-9 ._()+-]{1,100}$/.test(name) && !/^\.+$/.test(name);
+}
+
+/**
+ * Batch-Datei fuer den Ordner-Tausch NACH Beenden der App.
+ *
+ * items: Namen der obersten Ebene des neuen Programmordners (die EXE zuerst -
+ *        sie ist am laengsten gesperrt und dient als Sperr-Test).
+ *
+ * Ablauf: Jedes Element des alten Ordners wird in OLD verschoben (Umbenennen
+ * auf demselben Laufwerk, daher schnell), danach das neue aus STAGE an dieselbe
+ * Stelle. Scheitert irgendein Schritt (nach Wiederholungen), werden die neuen
+ * Elemente entfernt und die alten zurueckgeholt - die alte Version bleibt lauffaehig.
+ * local-settings.json und Key.txt sind nie in "items" und bleiben unangetastet.
+ *
+ * Pfade kommen ueber Umgebungsvariablen (Umlaute/Anfuehrungszeichen), die Datei
+ * selbst ist reines ASCII. Gewartet wird mit "ping" statt "timeout": timeout
+ * bricht sofort ab, wenn stdin umgeleitet ist (wie bei einem losgeloesten Prozess).
+ */
+function buildRuntimeSwapBatch({ items, initialWaitSeconds = 5, retries = 15 }) {
+    if (!Array.isArray(items) || items.length === 0) throw new Error('Keine Elemente fuer den Tausch angegeben.');
+    for (const name of items) {
+        if (!isSafeItemName(name)) throw new Error(`Unzulaessiger Dateiname im Update-Paket: ${name}`);
+        if (PRESERVED_INSTALL_ITEMS.includes(name)) throw new Error(`Geschuetzte Datei im Update-Paket: ${name}`);
+    }
+
+    const lines = [
+        '@echo off',
+        'setlocal',
+        'set "INSTALL=%WFM_UPDATE_INSTALL%"',
+        'set "STAGE=%WFM_UPDATE_STAGE%"',
+        'set "OLD=%WFM_UPDATE_OLD%"',
+        'set "APPEXE=%WFM_UPDATE_EXE%"',
+        'set "LOG=%WFM_UPDATE_LOG%"',
+        `set "TRIES=${retries}"`,
+        'goto main',
+        '',
+        ':sleep',
+        'set /a PINGS=%~1+1',
+        'ping -n %PINGS% 127.0.0.1 >nul',
+        'exit /b 0',
+        '',
+        // move mit Wiederholungen (Sperre durch den gerade endenden Prozess,
+        // Virenscanner). Fehlende Quelle gilt als erledigt.
+        ':mv',
+        'if not exist "%~1" exit /b 0',
+        'set "LEFT=%TRIES%"',
+        ':mvloop',
+        'move /y "%~1" "%~2" >nul 2>&1',
+        'if not errorlevel 1 exit /b 0',
+        'set /a LEFT-=1',
+        'if %LEFT% leq 0 exit /b 1',
+        'call :sleep 1',
+        'goto mvloop',
+        '',
+        // Neues Element entfernen (falls schon eingesetzt) und altes zurueckholen.
+        ':restore',
+        'if not exist "%OLD%\\%~1" exit /b 0',
+        'if exist "%INSTALL%\\%~1\\" (',
+        '    rd /s /q "%INSTALL%\\%~1"',
+        ') else if exist "%INSTALL%\\%~1" (',
+        '    del /f /q "%INSTALL%\\%~1"',
+        ')',
+        'move /y "%OLD%\\%~1" "%INSTALL%\\" >nul 2>&1',
+        'exit /b 0',
+        '',
+        ':main',
+        `call :sleep ${initialWaitSeconds}`,
+        'if exist "%OLD%" rd /s /q "%OLD%"',
+        'mkdir "%OLD%"',
+        'if errorlevel 1 goto rollback',
+        ''
+    ];
+
+    for (const name of items) {
+        lines.push(`call :mv "%INSTALL%\\${name}" "%OLD%\\"`);
+        lines.push('if errorlevel 1 goto rollback');
+    }
+    for (const name of items) {
+        lines.push(`call :mv "%STAGE%\\${name}" "%INSTALL%\\"`);
+        lines.push('if errorlevel 1 goto rollback');
+    }
+    lines.push('goto success', '', ':rollback');
+    for (const name of [...items].reverse()) {
+        lines.push(`call :restore "${name}"`);
+    }
+    lines.push(
+        'echo %date% %time% Runtime-Update fehlgeschlagen - alte Version wiederhergestellt >> "%LOG%"',
+        'goto finish',
+        '',
+        ':success',
+        'echo %date% %time% Runtime-Update erfolgreich >> "%LOG%"',
+        'goto finish',
+        '',
+        ':finish',
+        'if exist "%OLD%" rd /s /q "%OLD%"',
+        'if exist "%STAGE%" rd /s /q "%STAGE%"',
+        'start "" "%APPEXE%"',
+        'del "%~f0"'
+    );
+    return lines.join('\r\n');
+}
+
+module.exports = {
+    MANIFEST_SCHEMA,
+    readMandatory,
+    evaluateMandatory,
+    CHANGELOG_MAX_CHARS,
+    truncateChangelog,
+    PRESERVED_INSTALL_ITEMS,
+    parseVersion,
+    compareVersions,
+    makeRuntimeKey,
+    isSafeUpdateFileName,
+    isValidFileEntry,
+    evaluateManifest,
+    planSignature,
+    isSafeItemName,
+    buildRuntimeSwapBatch
+};

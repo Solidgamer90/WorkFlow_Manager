@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.sqlite
+*.sqlite-*
+Key.txt
+local-settings.json
+config.json
+attachments/
+backups/
+update/
+.env
+update-package/
+build-info.json
