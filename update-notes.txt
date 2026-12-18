@@ -4,6 +4,7 @@ Neu:
 - Drucken und PDF-Export: Änderungsverlauf und leere Stammdaten-Felder lassen sich abwählen.
 - Drucken und PDF-Export: Kürzel des Autors in der Fußzeile entfernt.
 - Drucken: Der vorgeschlagene Dateiname beim Speichern als PDF ist jetzt Workflow_Barcode statt Code.
+- Drucken: Farbige Spaltenköpfe und Status-Badges werden im Ausdruck wieder mit Hintergrund gedruckt.
 
 ----------------------------------------
 

@@ -27,7 +27,7 @@ const dataset = {
     eintraege: [{ title: 'T1', text: 'Zeile 1\nZeile 2', status: 'OFFEN', history: hist }, { title: 'T2', text: '', status: 'OFFEN', history: [] }]
 };
 const labels = { feld1: 'Eins', feld2: 'Zwei', feld3: 'Drei', feld4: 'Vier', feld5: 'Fuenf', feld6: 'Sechs', feld7: 'Sieben', feld8: 'Acht', feld9: 'Neun', feld10: 'Zehn' };
-const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr');
+const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(' -webkit-print-color-adjust: exact; print-color-adjust: exact;', '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr');
 const labelCells = html => [...html.matchAll(/<td class="label">([^<]*)<\/td>/g)].map(m => m[1]);
 
 assert.equal(build(current), build(before), 'Standard ohne Optionen muss wie bisher aussehen');
@@ -42,6 +42,7 @@ assert.ok(!noHistory.includes('Änderungsverlauf') && !noHistory.includes('class
 assert.equal((noHistory.match(/<th>/g) || []).length, 3);
 assert.deepEqual(labelCells(noHistory), ['Barcode', ...Object.values(labels).slice(0, 2), 'Vier', 'Drei', ...['Fuenf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn']].filter(Boolean));
 assert.ok(dataset.eintraege.every(e => e.history !== undefined));
+assert.match(current(dataset, {}, null, '', '', labels), /print-color-adjust: exact/);
 console.log('PASS: history column can be removed');
 
 const hidden = build(current, { hideEmptyFields: true });
