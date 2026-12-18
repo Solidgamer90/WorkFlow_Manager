@@ -1,3 +1,10 @@
+Version 3.48.1
+
+Geändert:
+- Druck und PDF-Export: Zeilenumbrüche und Absätze im Detaillierten Text bleiben erhalten.
+
+----------------------------------------
+
 Version 3.48.0
 
 Neu:

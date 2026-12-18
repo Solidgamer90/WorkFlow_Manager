@@ -3916,7 +3916,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         return `
         <tr>
             <td>${escapeHtml(e.title)}</td>
-            <td>${escapeHtml(e.text)}</td>
+            <td class="text">${escapeHtml(e.text)}</td>
             <td class="status">
                 <span class="status-badge" style="background:${colors.bg}; color:${colors.text}; border:1px solid ${colors.border};">
                     ${escapeHtml(e.status)}
@@ -3948,6 +3948,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         table.arbeitsschritte td { padding: 8px 10px; border: 1px solid #e5e7eb; vertical-align: top; }
         table.arbeitsschritte td.status { font-weight: bold; white-space: nowrap; }
         .status-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
+        table.arbeitsschritte td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
         td.history { font-size: 10px; color: #4b5563; min-width: 140px; }
         .history-line { margin-bottom: 3px; }
         .history-line:last-child { margin-bottom: 0; }
