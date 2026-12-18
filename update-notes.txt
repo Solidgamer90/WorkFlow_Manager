@@ -5,7 +5,10 @@ Neu:
 - Drucken und PDF-Export: Kürzel des Autors in der Fußzeile entfernt.
 - Drucken: Der vorgeschlagene Dateiname beim Speichern als PDF ist jetzt Workflow_Barcode statt Code.
 - Drucken: Farbige Spaltenköpfe und Status-Badges werden im Ausdruck wieder mit Hintergrund gedruckt.
-- Hauptseite: Die Meldungen „Lade...“ und „Datensatz geladen“ entfallen (sie schob die Knöpfe bei schmalem Fenster in die nächste Zeile); Admin Level zeigt nur noch ein Schloss-Symbol (aktiv: Schild).
+- Hauptseite: Die Meldungen „Lade...“ und „Datensatz geladen“ entfallen (sie schob die Knöpfe bei schmalem Fenster in die nächste Zeile); Admin Level sitzt als Symbol (Schloss, aktiv: Schild) in der Kopfzeile, der Admin Bereich ist ein Zahnrad.
+- Datensatz anlegen und Import: aus dem Admin Bereich auf die Startseite verlegt (Knopf „Anlegen“ neben Master Status, nur mit aktivem Admin Level); alle Funktionen unverändert.
+- Admin Bereich: Datenbank, Kopfzeilen-Info, Admin-Kennwort und Team-Chat sind jetzt wie alle anderen Karten einklappbar (standardmäßig eingeklappt).
+- Admin Bereich: Ein Klick genau auf den Pfeil einer Karte klappt sie jetzt zuverlässig auf und zu.
 
 ----------------------------------------
 

@@ -248,9 +248,15 @@
             <button id="darkModeToggle" onclick="toggleDarkMode()" title="Dunkelmodus umschalten" class="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition">
                 <i id="darkModeIcon" data-lucide="moon" class="w-4 h-4"></i>
             </button>
-            <button onclick="checkAdminAccess()" class="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded transition font-medium">
-                <i data-lucide="shield-check" class="w-4 h-4"></i>
-                Admin Bereich
+            <!-- Admin Level nur als Symbol (wie HintHub/UnitHub): orange/Schloss = aus,
+                 gruen/Schild = aktiv; den Zustand nennt zusaetzlich der Tooltip. -->
+            <button id="adminLevelBtn" onclick="toggleAdminLevel()" title="Admin Level aktivieren" aria-label="Admin Level"
+                    class="flex items-center bg-orange-500 hover:bg-orange-600 px-3 py-2 rounded transition shadow">
+                <i id="adminLevelIcon" data-lucide="lock" class="w-4 h-4"></i>
+            </button>
+            <button onclick="checkAdminAccess()" title="Klicken für den Adminbereich und Einstellungen" aria-label="Adminbereich und Einstellungen"
+                    class="flex items-center bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition">
+                <i data-lucide="settings" class="w-4 h-4"></i>
             </button>
         </div>
     </header>
@@ -304,11 +310,11 @@
             <button id="masterStatusBtn" onclick="openMasterStatusModal()" title="Master im Master-Ziel-Status und Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot; (alle Datensätze)" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="list-checks" class="w-4 h-4"></i> Master Status
             </button>
+            <button id="importBtn" onclick="openImportModal()" title="Datensatz anlegen und Arbeitsschritte importieren" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
+                <i data-lucide="folder-plus" class="w-4 h-4"></i> Anlegen
+            </button>
             <button id="myTimesBtn" onclick="openMyTimesModal()" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="clock" class="w-4 h-4"></i> Zeiten
-            </button>
-            <button id="adminLevelBtn" onclick="toggleAdminLevel()" title="Admin Level aktivieren" aria-label="Admin Level" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded flex items-center transition border border-gray-300">
-                <i id="adminLevelIcon" data-lucide="lock" class="w-4 h-4"></i>
             </button>
             </div>
         </div>
@@ -583,25 +589,15 @@
     <!-- ========================================= -->
     <!-- ANSICHT 2: ADMIN BEREICH                  -->
     <!-- ========================================= -->
-    <main id="view-admin" class="hidden flex-1 p-6 flex flex-col gap-6 overflow-y-auto bg-gray-50 fade-in">
-        <div class="flex justify-between items-end border-b border-gray-300 pb-4">
-            <div>
-                <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <i data-lucide="shield" class="text-indigo-600"></i> Administration & Import
-                </h2>
-                <p class="text-gray-500 text-sm mt-1">Stammdaten anlegen, Arbeitsschritte importieren oder DB Einstellungen anpassen.</p>
-            </div>
-            <button onclick="switchView('main')" class="text-sm bg-white border border-gray-300 hover:bg-gray-100 px-4 py-2 rounded flex items-center gap-2 transition">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i> Zurück zur Startseite
-            </button>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-            
-            <!-- Kombinierte Karte: Datensatz anlegen & Arbeitsschritte importieren -->
-            <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5 lg:col-span-2">
+    <div id="importModal" class="fixed inset-0 bg-black/60 hidden z-50 backdrop-blur-sm" style="overflow-y:auto; padding:1.5rem;">
+            <!-- Datensatz anlegen & Arbeitsschritte importieren (frueher Karte im Admin Bereich, seit 3.50.0 ein
+         Fenster der Startseite; nur mit Admin Level erreichbar). Die IDs der Felder sind unveraendert. -->
+            <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:64rem; margin:auto;">
                 <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
                     <i data-lucide="folder-plus" class="w-5 h-5 text-indigo-500"></i> Datensatz verwalten & Import
+                    <button type="button" onclick="closeImportModal()" title="Schließen" aria-label="Schließen" class="ml-auto text-gray-400 hover:text-gray-700 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
                 </h3>
                 
                 <!-- Zentrales Barcode Feld -->
@@ -703,7 +699,7 @@
                             Dafür müssen alle Pflichtfelder (mit * gekennzeichnet) ausgefüllt sein.
                             Das Feld <b>„<span data-field-label="feld6">Feld 6</span>“ wird automatisch aus dem Vorlagennamen übernommen</b>
                             (z. B. "Vorlage A.txt" → „Vorlage A“).<br><br>
-                            Vorlagen sind .txt- oder .csv-Dateien im Vorlagen-Ordner (Karte „Datenbank“).<br><br>
+                            Vorlagen sind .txt- oder .csv-Dateien im Vorlagen-Ordner (Einstellungen, Karte „Datenbank“).<br><br>
                             Zeilenformat:<br>
                             <code class="block bg-gray-100 p-2 mt-1 rounded border border-gray-200">Titel / Kurzbeschreibung;Detailtext;Status;Sollzeit;Master/Slave</code>
                             <span class="block text-gray-400 mt-1">Status, Sollzeit und Master/Slave sind optional: leerer Status wird zu „Offen", leere/ungültige Sollzeit wird zu 0 (Minuten), leeres Master/Slave-Feld bedeutet ein ganz normaler Arbeitsschritt. Auch die bisherigen Formen ohne das 5. bzw. 4. Feld funktionieren weiterhin.</span>
@@ -736,48 +732,35 @@
                     </div>
                 </div>
             </div>
+    </div>
 
-            <!-- Rechte Spalte: Einstellungen & Zugang -->
-            <div class="flex flex-col gap-6 lg:col-span-1">
-                <!-- Karte: Datenbank Info -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                    <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
-                        <i data-lucide="database" class="w-5 h-5 text-indigo-500"></i> Datenbank
-                    </h3>
-                    <div class="space-y-3">
-                        <div>
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Pfad zur SQLite-Datei</label>
-                            <input type="text" id="admin_conf_dbpath" disabled class="w-full border border-gray-200 bg-gray-50 rounded px-2 py-2 text-gray-500 font-mono text-xs">
-                            <p class="text-xs text-gray-400 mt-1">Die Daten werden in einer SQLite Datenbank gespeichert</p>
-                        </div>
-                        <button onclick="changeDataDir()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
-                            <i data-lucide="folder-plus" class="w-4 h-4"></i> Datenordner ändern
-                        </button>
-                        <p class="text-xs text-gray-400">Startet die App danach automatisch neu. Alle Nutzer sollten denselben Ordner verwenden.</p>
+    <main id="view-admin" class="hidden flex-1 p-6 flex flex-col gap-6 overflow-y-auto bg-gray-50 fade-in">
+        <div class="flex justify-between items-end border-b border-gray-300 pb-4">
+            <div>
+                <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <i data-lucide="shield" class="text-indigo-600"></i> Administration
+                </h2>
+                <p class="text-gray-500 text-sm mt-1">DB Einstellungen anpassen, Nutzerkonten, Backups und mehr. Datensätze anlegen und importieren geht über den Knopf „Anlegen“ auf der Startseite.</p>
+            </div>
+            <button onclick="switchView('main')" class="text-sm bg-white border border-gray-300 hover:bg-gray-100 px-4 py-2 rounded flex items-center gap-2 transition">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i> Zurück zur Startseite
+            </button>
+        </div>
 
-                        <div class="border-t border-gray-200 pt-3">
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Vorlagen-Ordner (Arbeitsschritte-Import)</label>
-                            <input type="text" id="admin_templates_dir" disabled placeholder="Kein Ordner eingestellt"
-                                   class="w-full border border-gray-200 bg-gray-50 rounded px-2 py-2 text-gray-500 font-mono text-xs">
-                            <p class="text-xs text-gray-400 mt-1">.txt/.csv-Dateien in diesem Ordner stehen beim Import (2b) als Vorlage zur Auswahl. Gilt für alle Nutzer.</p>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="chooseTemplatesDir()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
-                                <i data-lucide="folder-plus" class="w-4 h-4"></i> Vorlagen-Ordner wählen
-                            </button>
-                            <button id="clearTemplatesDirBtn" onclick="clearTemplatesDir()" title="Vorlagen-Ordner entfernen"
-                                    class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded transition text-sm flex items-center justify-center">
-                                <i data-lucide="x" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            
+            <!-- Karten: Datenbank, Kopfzeilen-Info, Admin-Kennwort, Team-Chat (einfach aufklappbar) -->
                 <!-- Karte: Kopfzeilen-Info-Text -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                    <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
-                        <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Kopfzeilen-Info
+                <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Kopfzeilen-Info
+                        </span>
+                        <button onclick="toggleAdminCard('headerInfo')" id="headerInfoToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                        </button>
                     </h3>
+                    <div id="headerInfoCardBody" class="hidden">
                     <div class="space-y-3">
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Text (z.B. Abteilung, kurze Info)</label>
@@ -788,124 +771,39 @@
                             <i data-lucide="save" class="w-4 h-4"></i> Speichern
                         </button>
                     </div>
-                </div>
-
-                <!-- Karte: Passwort Ändern -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                    <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
-                        <i data-lucide="key" class="w-5 h-5 text-indigo-500"></i> Admin-Kennwort ändern
-                    </h3>
-                    <div class="flex flex-col gap-2">
-                        <input type="password" id="new_admin_pw" placeholder="Neues System-Kennwort" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
-                        <button onclick="changeAdminPassword()" class="w-full bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded transition shadow-sm">
-                            Admin-Passwort speichern
-                        </button>
-                        <p class="text-xs text-gray-500"><span data-min-password></span> Gib am besten zwei Konten Adminlevel, dann kommst du auch ohne dieses Kennwort in den Admin Bereich.</p>
                     </div>
                 </div>
 
-                <!-- Karte: Team-Chat verwalten -->
-                <div class="bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                    <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
-                        <i data-lucide="message-circle" class="w-5 h-5 text-purple-500"></i> Team-Chat
-                    </h3>
-                    <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer select-none">
-                        <input type="checkbox" id="admin_chat_enabled" onchange="toggleChatEnabled()" class="w-4 h-4 accent-purple-600 cursor-pointer">
-                        <span class="text-sm text-gray-700">Chat für alle Nutzer aktiviert</span>
+            <!-- Karte: Stammdaten Felder -->
+            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <i data-lucide="shield" class="w-5 h-5 text-indigo-500"></i> Stammdaten Felder
+                    </span>
+                    <button onclick="toggleStammdatenFieldSettingsCard()" id="stammdatenFieldSettingsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                    </button>
+                </h3>
+
+                <div id="stammdatenFieldSettingsCardBody" class="hidden">
+                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen eines neuen Barcodes im Admin Bereich ausgefüllt sein. Feld 1 ist immer ein Pflichtfeld. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
+
+                <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
+                    <!-- Feld-Zeilen werden hier per JS eingefügt -->
+                </div>
+
+                <button onclick="saveStammdatenFieldSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm">
+                    <i data-lucide="save" class="w-4 h-4"></i> Einstellungen speichern
+                </button>
+
+                <div class="mt-3 pt-4 border-t border-gray-100">
+                    <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
+                        <input type="checkbox" id="admin_multicopy_requires_admin" onchange="toggleMultiCopyRequiresAdmin()"
+                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        Mehrfachauswahl/Kopieren von Arbeitsschritten erfordert Admin Level
                     </label>
-                    <p class="text-xs text-gray-500 mb-3">Löscht den kompletten Chat-Verlauf für ALLE Nutzer unwiderruflich - danach beginnt ein neuer, leerer Verlauf.</p>
-                    <button onclick="promptClearChat()" class="w-full bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i> Chat komplett löschen
-                    </button>
+                    <p class="text-xs text-gray-400 mt-1">Deaktiviert: Jeder Nutzer kann Arbeitsschritte per Strg+Klick/Umschalt+Klick markieren, kopieren und einfügen. Aktiviert: nur mit aktivem Admin Level möglich</p>
                 </div>
-            </div>
-
-            <!-- Karte: Nutzerkonten (seit 3.29.0, ersetzt die alte Schreibrechte-Liste) -->
-            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
-                    <span class="flex items-center gap-2">
-                        <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Nutzerkonten
-                    </span>
-                    <button onclick="toggleUserAccountsCard()" id="userAccountsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
-                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
-                    </button>
-                </h3>
-
-                <div id="userAccountsCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperrt sich der Admin Bereich für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss.</p>
-
-                    <div class="mb-2 text-sm text-gray-600">Dein eigenes Konto: <strong id="writeAccessOwnUsername" class="font-mono">–</strong></div>
-
-                    <ul id="userAccountsList" class="border border-gray-200 rounded divide-y divide-gray-100 mb-3 max-h-64 overflow-y-auto">
-                        <!-- wird per JS befüllt -->
-                    </ul>
-
-                    <div class="pt-4 border-t border-gray-100">
-                        <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
-                            <i data-lucide="user-check" class="w-4 h-4 text-indigo-500"></i> Neues Konto anlegen
-                        </h4>
-                        <div class="flex gap-2 mb-1" style="max-width: 40rem;">
-                            <input type="text" id="new_account_username" placeholder="Nutzername, z.B. m.mustermann"
-                                   class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                            <input type="password" id="new_account_password" placeholder="Startpasswort"
-                                   class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
-                                   onkeypress="if(event.key === 'Enter') createUserAccount()">
-                            <button onclick="createUserAccount()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm flex-shrink-0">
-                                <i data-lucide="plus" class="w-4 h-4"></i> Anlegen
-                            </button>
-                        </div>
-                        <p class="text-xs text-gray-500 mb-6">Startpasswort: <span data-min-password></span></p>
-                    </div>
-
-                    <div class="pt-4 border-t border-gray-100">
-                        <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
-                            <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-500"></i> Mehrere Konten aus TXT importieren
-                        </h4>
-                        <p class="text-xs text-gray-500 mb-3" style="max-width: 40rem;">
-                            Eine Zeile pro Konto, Format <code class="bg-gray-100 px-1 rounded">Nutzername;Passwort</code>. Bereits vorhandene Nutzernamen werden übersprungen. Passwort: <span data-min-password></span>
-                        </p>
-                        <label class="inline-flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm cursor-pointer transition w-fit">
-                            <i data-lucide="upload-cloud" class="w-4 h-4"></i> TXT-Datei auswählen
-                            <input type="file" id="import_accounts_file_input" accept=".txt,.csv" class="hidden" onchange="importUserAccountsFile(event)">
-                        </label>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Karte: Anmeldeliste / Online-Status -->
-            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
-                    <span class="flex items-center gap-2">
-                        <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Anmeldeliste
-                    </span>
-                    <button onclick="toggleUserSessionsCard()" id="userSessionsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
-                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
-                    </button>
-                </h3>
-
-                <div id="userSessionsCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Zeigt, welche Konten die App schon einmal geöffnet haben, mit welcher Version sie zuletzt liefen und wann sie zuletzt aktiv waren. Jede laufende App-Instanz trägt sich beim Start sowie danach alle 5 Minuten automatisch ein - "Letzte Anmeldung" zeigt also entweder den Start- oder den letzten Status-Zeitpunkt, je nachdem was neuer ist. Schließt jemand die App, bleibt der Zeitpunkt stehen und "Aktiv" springt spätestens nach 10 Minuten auf rot - so ist auch ersichtlich, wenn jemand seit Wochen nicht mehr da war. Weicht die "Version" eines Nutzers von deiner eigenen ab, wird sie orange hervorgehoben.</p>
-
-                    <div class="flex justify-end mb-2">
-                        <button onclick="loadUserSessions()" class="text-xs text-indigo-600 hover:text-indigo-800 transition flex items-center gap-1">
-                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Aktualisieren
-                        </button>
-                    </div>
-
-                    <table class="w-full text-left text-sm border-collapse">
-                        <thead>
-                            <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
-                                <th class="p-2">Nutzer</th>
-                                <th class="p-2">Letzte Anmeldung</th>
-                                <th class="p-2">Version</th>
-                                <th class="p-2" title="Grün: innerhalb der letzten 10 Minuten gesehen. Rot: länger her.">Aktiv</th>
-                            </tr>
-                        </thead>
-                        <tbody id="userSessionsTableBody" class="divide-y divide-gray-100">
-                            <!-- wird per JS befüllt -->
-                        </tbody>
-                    </table>
-                    <p id="userSessionsEmptyMsg" class="hidden text-sm text-gray-400 italic p-3">Noch keine Anmeldungen erfasst.</p>
                 </div>
             </div>
 
@@ -1001,6 +899,230 @@
                     </div>
                 </div>
             </div>
+
+            <!-- Karte: Nutzerkonten (seit 3.29.0, ersetzt die alte Schreibrechte-Liste) -->
+            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Nutzerkonten
+                    </span>
+                    <button onclick="toggleUserAccountsCard()" id="userAccountsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                    </button>
+                </h3>
+
+                <div id="userAccountsCardBody" class="hidden">
+                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperrt sich der Admin Bereich für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss.</p>
+
+                    <div class="mb-2 text-sm text-gray-600">Dein eigenes Konto: <strong id="writeAccessOwnUsername" class="font-mono">–</strong></div>
+
+                    <ul id="userAccountsList" class="border border-gray-200 rounded divide-y divide-gray-100 mb-3 max-h-64 overflow-y-auto">
+                        <!-- wird per JS befüllt -->
+                    </ul>
+
+                    <div class="pt-4 border-t border-gray-100">
+                        <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
+                            <i data-lucide="user-check" class="w-4 h-4 text-indigo-500"></i> Neues Konto anlegen
+                        </h4>
+                        <div class="flex gap-2 mb-1" style="max-width: 40rem;">
+                            <input type="text" id="new_account_username" placeholder="Nutzername, z.B. m.mustermann"
+                                   class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                            <input type="password" id="new_account_password" placeholder="Startpasswort"
+                                   class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+                                   onkeypress="if(event.key === 'Enter') createUserAccount()">
+                            <button onclick="createUserAccount()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm flex-shrink-0">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Anlegen
+                            </button>
+                        </div>
+                        <p class="text-xs text-gray-500 mb-6">Startpasswort: <span data-min-password></span></p>
+                    </div>
+
+                    <div class="pt-4 border-t border-gray-100">
+                        <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
+                            <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-500"></i> Mehrere Konten aus TXT importieren
+                        </h4>
+                        <p class="text-xs text-gray-500 mb-3" style="max-width: 40rem;">
+                            Eine Zeile pro Konto, Format <code class="bg-gray-100 px-1 rounded">Nutzername;Passwort</code>. Bereits vorhandene Nutzernamen werden übersprungen. Passwort: <span data-min-password></span>
+                        </p>
+                        <label class="inline-flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm cursor-pointer transition w-fit">
+                            <i data-lucide="upload-cloud" class="w-4 h-4"></i> TXT-Datei auswählen
+                            <input type="file" id="import_accounts_file_input" accept=".txt,.csv" class="hidden" onchange="importUserAccountsFile(event)">
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Karte: Anmeldeliste / Online-Status -->
+            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Anmeldeliste
+                    </span>
+                    <button onclick="toggleUserSessionsCard()" id="userSessionsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                    </button>
+                </h3>
+
+                <div id="userSessionsCardBody" class="hidden">
+                    <p class="text-gray-500 text-sm mb-4">Zeigt, welche Konten die App schon einmal geöffnet haben, mit welcher Version sie zuletzt liefen und wann sie zuletzt aktiv waren. Jede laufende App-Instanz trägt sich beim Start sowie danach alle 5 Minuten automatisch ein - "Letzte Anmeldung" zeigt also entweder den Start- oder den letzten Status-Zeitpunkt, je nachdem was neuer ist. Schließt jemand die App, bleibt der Zeitpunkt stehen und "Aktiv" springt spätestens nach 10 Minuten auf rot - so ist auch ersichtlich, wenn jemand seit Wochen nicht mehr da war. Weicht die "Version" eines Nutzers von deiner eigenen ab, wird sie orange hervorgehoben.</p>
+
+                    <div class="flex justify-end mb-2">
+                        <button onclick="loadUserSessions()" class="text-xs text-indigo-600 hover:text-indigo-800 transition flex items-center gap-1">
+                            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Aktualisieren
+                        </button>
+                    </div>
+
+                    <table class="w-full text-left text-sm border-collapse">
+                        <thead>
+                            <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                                <th class="p-2">Nutzer</th>
+                                <th class="p-2">Letzte Anmeldung</th>
+                                <th class="p-2">Version</th>
+                                <th class="p-2" title="Grün: innerhalb der letzten 10 Minuten gesehen. Rot: länger her.">Aktiv</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userSessionsTableBody" class="divide-y divide-gray-100">
+                            <!-- wird per JS befüllt -->
+                        </tbody>
+                    </table>
+                    <p id="userSessionsEmptyMsg" class="hidden text-sm text-gray-400 italic p-3">Noch keine Anmeldungen erfasst.</p>
+                </div>
+            </div>
+
+            <!-- Karte: Status-Optionen verwalten -->
+            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <i data-lucide="tags" class="w-5 h-5 text-indigo-500"></i> Status-Optionen verwalten
+                    </span>
+                    <button onclick="toggleStatusOptionsCard()" id="statusOptionsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                    </button>
+                </h3>
+
+                <div id="statusOptionsCardBody" class="hidden">
+                <p class="text-gray-500 text-sm mb-2">Hier können die Auswahlpunkte für den Arbeitsschritt-Status (aktuell "Offen" / "Erledigt") umbenannt, gelöscht oder um weitere Status erweitert werden. Farbe und Symbol lassen sich für jeden Status frei wählen – auch nachträglich; Änderungen gelten sofort für alle Nutzer.</p>
+                <p class="text-gray-500 text-sm mb-4">Die beiden Checkboxen je Status steuern die Spalte <strong>"Erledigt"</strong> in der Übersicht "Alle Datensätze" (z.B. <span class="text-xs font-bold font-mono px-2 py-0.5 rounded border bg-yellow-100 text-yellow-800 border-yellow-200">10/20</span>): <strong>Gilt als "Erledigt"</strong> lässt Arbeitsschritte mit diesem Status als erledigt zählen, <strong>In "Erledigt"-Anzeige ignorieren</strong> nimmt sie ganz aus der Zählung heraus (z.B. für reine Info-Einträge). Pro Status kann immer nur eine der beiden gesetzt sein; ohne Häkchen zählt der Status ganz normal als offener Arbeitsschritt mit. Neu angelegte Status starten ohne Häkchen und lassen sich direkt danach in der Liste oben einstellen.</p>
+
+                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
+                    <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
+                           class="w-4 h-4 accent-purple-600 cursor-pointer">
+                    <span class="text-sm text-gray-700">Status von Master-Arbeitsschritten manuell nur mit aktivem Admin Level änderbar</span>
+                </label>
+
+                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
+                       title="Zeigt neben &quot;Verlauf&quot; den Button &quot;Master Status&quot; (nur mit aktivem Admin Level). Er öffnet eine Liste über alle Datensätze: Master-Arbeitsschritte im Master-Ziel-Status sowie Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot;. Gilt für alle Nutzer.">
+                    <input type="checkbox" id="admin_master_status_window_enabled" onchange="toggleMasterStatusWindowEnabled()"
+                           class="w-4 h-4 accent-purple-600 cursor-pointer">
+                    <span class="text-sm text-gray-700">Master Status anzeigen</span>
+                </label>
+
+                <div id="statusOptionsList" class="flex flex-col gap-2 mb-4" style="max-width: 48rem;">
+                    <!-- Status-Zeilen werden hier per JS eingefügt -->
+                </div>
+
+                <div class="flex gap-2" style="max-width: 48rem;">
+                    <input type="text" id="new_status_input" placeholder="Neuen Status eingeben, z.B. 'In Prüfung'"
+                           class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
+                           onkeypress="if(event.key === 'Enter') addStatusOption()">
+                    <select id="new_status_color" title="Farbe des neuen Status"
+                            class="border border-gray-300 rounded p-2 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0" style="width: 7.5rem;">
+                        <!-- wird per JS befüllt -->
+                    </select>
+                    <select id="new_status_icon" title="Symbol des neuen Status"
+                            class="border border-gray-300 rounded p-2 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0" style="width: 11rem;">
+                        <!-- wird per JS befüllt -->
+                    </select>
+                    <button onclick="addStatusOption()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm flex-shrink-0">
+                        <i data-lucide="plus" class="w-4 h-4"></i> Hinzufügen
+                    </button>
+                </div>
+                </div>
+            </div>
+
+                <!-- Karte: Team-Chat verwalten -->
+                <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="message-circle" class="w-5 h-5 text-purple-500"></i> Team-Chat
+                        </span>
+                        <button onclick="toggleAdminCard('teamChat')" id="teamChatToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                        </button>
+                    </h3>
+                    <div id="teamChatCardBody" class="hidden">
+                    <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer select-none">
+                        <input type="checkbox" id="admin_chat_enabled" onchange="toggleChatEnabled()" class="w-4 h-4 accent-purple-600 cursor-pointer">
+                        <span class="text-sm text-gray-700">Chat für alle Nutzer aktiviert</span>
+                    </label>
+                    <p class="text-xs text-gray-500 mb-3">Löscht den kompletten Chat-Verlauf für ALLE Nutzer unwiderruflich - danach beginnt ein neuer, leerer Verlauf.</p>
+                    <button onclick="promptClearChat()" class="w-full bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                        <i data-lucide="trash-2" class="w-4 h-4"></i> Chat komplett löschen
+                    </button>
+                    </div>
+                </div>
+
+                <!-- Karte: Passwort Ändern -->
+                <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="key" class="w-5 h-5 text-indigo-500"></i> Admin-Kennwort ändern
+                        </span>
+                        <button onclick="toggleAdminCard('adminPassword')" id="adminPasswordToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                        </button>
+                    </h3>
+                    <div id="adminPasswordCardBody" class="hidden">
+                    <div class="flex flex-col gap-2">
+                        <input type="password" id="new_admin_pw" placeholder="Neues System-Kennwort" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                        <button onclick="changeAdminPassword()" class="w-full bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded transition shadow-sm">
+                            Admin-Passwort speichern
+                        </button>
+                        <p class="text-xs text-gray-500"><span data-min-password></span> Gib am besten zwei Konten Adminlevel, dann kommst du auch ohne dieses Kennwort in den Admin Bereich.</p>
+                    </div>
+                    </div>
+                </div>
+
+                <!-- Karte: Datenbank Info -->
+                <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="database" class="w-5 h-5 text-indigo-500"></i> Datenbank
+                        </span>
+                        <button onclick="toggleAdminCard('dbSettings')" id="dbSettingsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                        </button>
+                    </h3>
+                    <div id="dbSettingsCardBody" class="hidden">
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Pfad zur SQLite-Datei</label>
+                            <input type="text" id="admin_conf_dbpath" disabled class="w-full border border-gray-200 bg-gray-50 rounded px-2 py-2 text-gray-500 font-mono text-xs">
+                            <p class="text-xs text-gray-400 mt-1">Die Daten werden in einer SQLite Datenbank gespeichert</p>
+                        </div>
+                        <button onclick="changeDataDir()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                            <i data-lucide="folder-plus" class="w-4 h-4"></i> Datenordner ändern
+                        </button>
+                        <p class="text-xs text-gray-400">Startet die App danach automatisch neu. Alle Nutzer sollten denselben Ordner verwenden.</p>
+
+                        <div class="border-t border-gray-200 pt-3">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Vorlagen-Ordner (Arbeitsschritte-Import)</label>
+                            <input type="text" id="admin_templates_dir" disabled placeholder="Kein Ordner eingestellt"
+                                   class="w-full border border-gray-200 bg-gray-50 rounded px-2 py-2 text-gray-500 font-mono text-xs">
+                            <p class="text-xs text-gray-400 mt-1">.txt/.csv-Dateien in diesem Ordner stehen beim Import (2b) als Vorlage zur Auswahl. Gilt für alle Nutzer.</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="chooseTemplatesDir()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                                <i data-lucide="folder-plus" class="w-4 h-4"></i> Vorlagen-Ordner wählen
+                            </button>
+                            <button id="clearTemplatesDirBtn" onclick="clearTemplatesDir()" title="Vorlagen-Ordner entfernen"
+                                    class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded transition text-sm flex items-center justify-center">
+                                <i data-lucide="x" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                    </div>
+                </div>
 
             <!-- Karte: Automatisches Backup -->
             <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
@@ -1152,90 +1274,6 @@
                         </div>
                         <ul id="missingAttachmentsList" class="hidden border border-gray-200 rounded divide-y divide-gray-100 max-h-64 overflow-y-auto"></ul>
                     </div>
-                </div>
-                </div>
-            </div>
-
-            <!-- Karte: Status-Optionen verwalten -->
-            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
-                    <span class="flex items-center gap-2">
-                        <i data-lucide="tags" class="w-5 h-5 text-indigo-500"></i> Status-Optionen verwalten
-                    </span>
-                    <button onclick="toggleStatusOptionsCard()" id="statusOptionsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
-                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
-                    </button>
-                </h3>
-
-                <div id="statusOptionsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-2">Hier können die Auswahlpunkte für den Arbeitsschritt-Status (aktuell "Offen" / "Erledigt") umbenannt, gelöscht oder um weitere Status erweitert werden. Farbe und Symbol lassen sich für jeden Status frei wählen – auch nachträglich; Änderungen gelten sofort für alle Nutzer.</p>
-                <p class="text-gray-500 text-sm mb-4">Die beiden Checkboxen je Status steuern die Spalte <strong>"Erledigt"</strong> in der Übersicht "Alle Datensätze" (z.B. <span class="text-xs font-bold font-mono px-2 py-0.5 rounded border bg-yellow-100 text-yellow-800 border-yellow-200">10/20</span>): <strong>Gilt als "Erledigt"</strong> lässt Arbeitsschritte mit diesem Status als erledigt zählen, <strong>In "Erledigt"-Anzeige ignorieren</strong> nimmt sie ganz aus der Zählung heraus (z.B. für reine Info-Einträge). Pro Status kann immer nur eine der beiden gesetzt sein; ohne Häkchen zählt der Status ganz normal als offener Arbeitsschritt mit. Neu angelegte Status starten ohne Häkchen und lassen sich direkt danach in der Liste oben einstellen.</p>
-
-                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
-                    <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
-                           class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Status von Master-Arbeitsschritten manuell nur mit aktivem Admin Level änderbar</span>
-                </label>
-
-                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
-                       title="Zeigt neben &quot;Verlauf&quot; den Button &quot;Master Status&quot; (nur mit aktivem Admin Level). Er öffnet eine Liste über alle Datensätze: Master-Arbeitsschritte im Master-Ziel-Status sowie Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot;. Gilt für alle Nutzer.">
-                    <input type="checkbox" id="admin_master_status_window_enabled" onchange="toggleMasterStatusWindowEnabled()"
-                           class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master Status anzeigen</span>
-                </label>
-
-                <div id="statusOptionsList" class="flex flex-col gap-2 mb-4" style="max-width: 48rem;">
-                    <!-- Status-Zeilen werden hier per JS eingefügt -->
-                </div>
-
-                <div class="flex gap-2" style="max-width: 48rem;">
-                    <input type="text" id="new_status_input" placeholder="Neuen Status eingeben, z.B. 'In Prüfung'"
-                           class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm"
-                           onkeypress="if(event.key === 'Enter') addStatusOption()">
-                    <select id="new_status_color" title="Farbe des neuen Status"
-                            class="border border-gray-300 rounded p-2 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0" style="width: 7.5rem;">
-                        <!-- wird per JS befüllt -->
-                    </select>
-                    <select id="new_status_icon" title="Symbol des neuen Status"
-                            class="border border-gray-300 rounded p-2 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0" style="width: 11rem;">
-                        <!-- wird per JS befüllt -->
-                    </select>
-                    <button onclick="addStatusOption()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm flex-shrink-0">
-                        <i data-lucide="plus" class="w-4 h-4"></i> Hinzufügen
-                    </button>
-                </div>
-                </div>
-            </div>
-
-            <!-- Karte: Stammdaten Felder -->
-            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
-                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
-                    <span class="flex items-center gap-2">
-                        <i data-lucide="shield" class="w-5 h-5 text-indigo-500"></i> Stammdaten Felder
-                    </span>
-                    <button onclick="toggleStammdatenFieldSettingsCard()" id="stammdatenFieldSettingsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
-                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
-                    </button>
-                </h3>
-
-                <div id="stammdatenFieldSettingsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen eines neuen Barcodes im Admin Bereich ausgefüllt sein. Feld 1 ist immer ein Pflichtfeld. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
-
-                <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
-                    <!-- Feld-Zeilen werden hier per JS eingefügt -->
-                </div>
-
-                <button onclick="saveStammdatenFieldSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm">
-                    <i data-lucide="save" class="w-4 h-4"></i> Einstellungen speichern
-                </button>
-
-                <div class="mt-3 pt-4 border-t border-gray-100">
-                    <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
-                        <input type="checkbox" id="admin_multicopy_requires_admin" onchange="toggleMultiCopyRequiresAdmin()"
-                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                        Mehrfachauswahl/Kopieren von Arbeitsschritten erfordert Admin Level
-                    </label>
-                    <p class="text-xs text-gray-400 mt-1">Deaktiviert: Jeder Nutzer kann Arbeitsschritte per Strg+Klick/Umschalt+Klick markieren, kopieren und einfügen. Aktiviert: nur mit aktivem Admin Level möglich</p>
                 </div>
                 </div>
             </div>
@@ -2764,12 +2802,27 @@
                 card.dataset.clickToggle = '1';
                 card.classList.add('admin-card-clickable');
                 card.addEventListener('click', (event) => {
-                    if (event.target.closest('button') === btn) return; // Pfeil selbst: wie bisher
+                    // Pfeil selbst: wie bisher. composedPath statt closest, weil die
+                    // toggle...Card()-Funktion das angeklickte Symbol schon ausgetauscht
+                    // hat - sonst klappte ein Klick genau auf den Pfeil sofort wieder zu.
+                    if (event.composedPath().includes(btn)) return;
                     if (body.contains(event.target)) return;            // Klick in den Inhalt
                     if (event.target.closest('a, input, select, textarea, label, button')) return;
                     btn.click();
                 });
             });
+        }
+
+        // Einfache aufklappbare Karten (Datenbank, Kopfzeilen-Info, Admin-Kennwort,
+        // Team-Chat): "<key>ToggleBtn" im Kopf, "<key>CardBody" als Inhalt.
+        function toggleAdminCard(key) {
+            const body = document.getElementById(key + 'CardBody');
+            const btn = document.getElementById(key + 'ToggleBtn');
+            const collapsed = body.classList.toggle('hidden');
+            btn.innerHTML = collapsed
+                ? '<i data-lucide="chevron-down" class="w-5 h-5"></i>'
+                : '<i data-lucide="chevron-up" class="w-5 h-5"></i>';
+            lucide.createIcons();
         }
 
         function toggleBackupCard() {
@@ -4931,10 +4984,8 @@
                 // Frisch nachladen, falls ein anderer Nutzer die Einstellungen
                 // zwischenzeitlich geändert hat.
                 loadStammdatenFieldSettings();
-                // Vorlagen-Ordner bei jedem Betreten frisch einlesen (neue/
-                // geaenderte Vorlagen sind so ohne Neustart sichtbar).
+                // Fuellt auch den Vorlagen-Ordner in der Karte "Datenbank".
                 loadImportTemplates();
-                refreshBarcodeMirrorFromConfig();
                 // Aufgeklappte Karten laden wieder live nach (Timer wurden beim Verlassen gestoppt).
                 if (isAdminLevelActive) {
                     if (!document.getElementById('backupCardBody').classList.contains('hidden')) {
@@ -4947,6 +4998,23 @@
                     }
                 }
             }
+        }
+
+        // Fenster "Datensatz verwalten & Import" (frueher im Admin Bereich).
+        function openImportModal() {
+            if (!isAdminLevelActive) return;
+            // Frisch nachladen, falls ein anderer Nutzer Feldnamen/Pflichtfelder/Vorlagen
+            // zwischenzeitlich geaendert hat (frueher beim Betreten des Admin Bereichs).
+            loadStammdatenFieldSettings();
+            loadImportTemplates();
+            refreshBarcodeMirrorFromConfig();
+            document.getElementById('importModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
+            setTimeout(() => document.getElementById('admin_barcode').focus(), 50);
+        }
+
+        function closeImportModal() {
+            document.getElementById('importModal').classList.add('hidden');
         }
 
         function checkAdminAccess() {
@@ -5212,15 +5280,18 @@
             // "Admin Level aktiv" (statt eines zusaetzlichen Schriftzugs daneben).
             const btn = document.getElementById('adminLevelBtn');
             const btnIcon = document.getElementById('adminLevelIcon');
+            // Den Knopf "Anlegen" (und sein Fenster) gibt es nur mit aktivem Admin Level.
+            document.getElementById('importBtn').classList.toggle('hidden', !isAdminLevelActive);
+            if (!isAdminLevelActive) closeImportModal();
 
             if (isAdminLevelActive) {
-                btn.classList.remove('bg-gray-100', 'hover:bg-gray-200', 'text-gray-700', 'border-gray-300');
-                btn.classList.add('bg-green-100', 'hover:bg-green-200', 'text-green-700', 'border-green-300');
+                btn.classList.remove('bg-orange-500', 'hover:bg-orange-600');
+                btn.classList.add('bg-green-600', 'hover:bg-green-500');
                 btn.title = 'Admin Level ist aktiv - klicken zum Beenden';
                 if (btnIcon) btnIcon.setAttribute('data-lucide', 'shield-check');
             } else {
-                btn.classList.add('bg-gray-100', 'hover:bg-gray-200', 'text-gray-700', 'border-gray-300');
-                btn.classList.remove('bg-green-100', 'hover:bg-green-200', 'text-green-700', 'border-green-300');
+                btn.classList.add('bg-orange-500', 'hover:bg-orange-600');
+                btn.classList.remove('bg-green-600', 'hover:bg-green-500');
                 btn.title = 'Admin Level aktivieren';
                 if (btnIcon) btnIcon.setAttribute('data-lucide', 'lock');
             }
@@ -10031,7 +10102,7 @@
                 applyTemplatesDirUI(result.data.dir);
                 importTemplates = result.data.templates || [];
                 info.textContent = !result.data.dir
-                    ? 'Kein Vorlagen-Ordner eingestellt (Karte „Datenbank“).'
+                    ? 'Kein Vorlagen-Ordner eingestellt (Einstellungen, Karte „Datenbank“).'
                     : (importTemplates.length ? `${importTemplates.length} ${importTemplates.length === 1 ? 'Vorlage' : 'Vorlagen'}` : 'Keine .txt/.csv-Dateien im Ordner.');
                 info.title = result.data.dir || '';
             } else {
