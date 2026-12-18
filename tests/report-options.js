@@ -27,13 +27,15 @@ const dataset = {
     eintraege: [{ title: 'T1', text: 'Zeile 1\nZeile 2', status: 'OFFEN', history: hist }, { title: 'T2', text: '', status: 'OFFEN', history: [] }]
 };
 const labels = { feld1: 'Eins', feld2: 'Zwei', feld3: 'Drei', feld4: 'Vier', feld5: 'Fuenf', feld6: 'Sechs', feld7: 'Sieben', feld8: 'Acht', feld9: 'Neun', feld10: 'Zehn' };
-const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr');
+const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr');
 const labelCells = html => [...html.matchAll(/<td class="label">([^<]*)<\/td>/g)].map(m => m[1]);
 
 assert.equal(build(current), build(before), 'Standard ohne Optionen muss wie bisher aussehen');
 assert.equal(build(current, { includeHistory: true, hideEmptyFields: false }), build(before));
 assert.equal(build(current, { includeHistory: 'ja', hideEmptyFields: 1 }), build(before), 'nur echte Booleans wirken');
-console.log('PASS: default output identical to 3.49.0');
+assert.match(current(dataset, {}, null, '', '', labels), /<title>Workflow_B1<\/title>/);
+assert.match(current({ ...dataset, barcode: 'a/b:c<d' }, {}, null, '', '', labels), /<title>Workflow_a_b_c&lt;d<\/title>|<title>Workflow_a_b_c_d<\/title>/);
+console.log('PASS: default output identical to 3.49.0 (plus document title)');
 
 const noHistory = build(current, { includeHistory: false });
 assert.ok(!noHistory.includes('Änderungsverlauf') && !noHistory.includes('class="history"') && !noHistory.includes('ERLEDIGT Uhr'));

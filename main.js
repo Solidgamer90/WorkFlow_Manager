@@ -4133,6 +4133,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
     <html lang="de">
     <head>
     <meta charset="UTF-8">
+    <title>${escapeHtml('Workflow_' + String(dataset.barcode || '').replace(/[\\/:*?"<>|\r\n]+/g, '_'))}</title>
     <style>
         * { box-sizing: border-box; }
         body { font-family: Arial, Helvetica, sans-serif; color: #1f2937; margin: 32px; font-size: 12px; }

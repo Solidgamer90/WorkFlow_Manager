@@ -3,6 +3,7 @@ Version 3.50.0
 Neu:
 - Drucken und PDF-Export: Änderungsverlauf und leere Stammdaten-Felder lassen sich abwählen.
 - Drucken und PDF-Export: Kürzel des Autors in der Fußzeile entfernt.
+- Drucken: Der vorgeschlagene Dateiname beim Speichern als PDF ist jetzt Workflow_Barcode statt Code.
 
 ----------------------------------------
 
