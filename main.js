@@ -142,6 +142,7 @@ async function showStartupMessageBox(options = {}) {
             title: options.title || 'Workflow Manager',
             message: options.message || '',
             detail: options.detail || '',
+            error: options.error || '',
             buttons,
             defaultId,
             cancelId,
@@ -423,6 +424,8 @@ async function chooseDataDirectory(message) {
     }
 }
 
+const userRights = require('./userRights.js');
+
 let dataDir = null;
 let CONFIG_PATH = null;
 let DB_PATH = null;
@@ -441,6 +444,14 @@ let accountsDb = null;
 // fuer die gesamte App-Sitzung bestehen (kein "angemeldet bleiben").
 let loggedInUsername = null;
 let loggedInCanWrite = false;
+// Kontozeile, mit der die Anmeldung erfolgt ist, und ob ihre Rechte bestaetigt
+// waren (siehe initializeAccountRights). Ohne bestaetigte Anmeldung bekommt die
+// Sitzung nie Rechte - sonst koennte jemand sich mit einer umbenannten
+// Kontozeile anmelden und danach die echte Zeile zurueckkopieren.
+let loginAccountRow = null;
+let loginRightsConfirmed = false;
+// true nach dem Anlegen des ersten Kontos: Admin-Kennwort festlegen anbieten.
+let offerAdminPasswordSetup = false;
 // IDs von Arbeitsschritten, die DIESE App-Instanz gerade neu angelegt hat.
 // Dient der serverseitigen Abbildung der UI-Regel: der Titel einer frischen
 // Neuanlage darf bis zum ersten Speichern ohne Admin Level geaendert und bei
@@ -772,7 +783,9 @@ async function prepareDatabaseEncryption() {
 // mit einem eigenen Konto (Nutzername + Passwort) an. Der Login liefert
 // direkt den entpackten Datenbank-Schluessel (siehe dbFunctions.unwrapDbKey)
 // - kein "angemeldet bleiben".
-const MIN_ACCOUNT_PASSWORD_LENGTH = 3;
+// Gilt fuer neu vergebene Konto-Passwoerter und das Admin-Kennwort (bis 3.48: 3).
+// Bestehende kuerzere Passwoerter funktionieren weiter.
+const MIN_ACCOUNT_PASSWORD_LENGTH = 8;
 const LOGIN_FAIL_DELAY_MS = 800; // verlangsamt Brute-Force-Versuche etwas
 
 function delay(ms) {
@@ -842,7 +855,7 @@ async function tryLoginWithCredentials(accountsDbHandle, username, password) {
     } catch (err) {
         return null; // falsches Passwort
     }
-    return { username: account.username, canWrite: !!account.can_write, isAdmin: !!account.is_admin, key: keyBuffer.toString('hex') };
+    return { account, username: account.username, key: keyBuffer.toString('hex') };
 }
 
 // Zeigt das Login-Formular in einer Schleife, bis entweder erfolgreich
@@ -912,17 +925,20 @@ async function promptLogin(accountsDbHandle) {
 // - wird solange wiederholt gezeigt, bis gueltige Eingaben vorliegen oder
 // "Beenden" gewaehlt wird.
 async function promptCreateFirstAccount({ title, message, detail }) {
-    let currentDetail = detail || '';
+    let values = {};
+    let error = '';
+    let focus = 'username';
     while (true) {
         const result = await showStartupMessageBox({
             type: 'info',
             title,
             message,
-            detail: currentDetail,
+            detail,
+            error,
             inputs: [
-                { name: 'username', label: 'Nutzername', type: 'text', autofocus: true, placeholder: 'z.B. m.mustermann' },
-                { name: 'password', label: 'Passwort', type: 'password' },
-                { name: 'passwordRepeat', label: 'Passwort wiederholen', type: 'password' }
+                { name: 'username', label: 'Nutzername', type: 'text', value: values.username, autofocus: focus === 'username', placeholder: 'z.B. m.mustermann' },
+                { name: 'password', label: `Passwort (mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen)`, type: 'password', value: values.password, autofocus: focus === 'password' },
+                { name: 'passwordRepeat', label: 'Passwort wiederholen', type: 'password', value: values.passwordRepeat, autofocus: focus === 'passwordRepeat' }
             ],
             buttons: ['Konto anlegen', 'Beenden'],
             defaultId: 0,
@@ -931,24 +947,23 @@ async function promptCreateFirstAccount({ title, message, detail }) {
 
         if (result.response !== 0) return null; // Beenden
 
-        const username = String((result.values || {}).username || '').trim();
-        const password = String((result.values || {}).password || '');
-        const passwordRepeat = String((result.values || {}).passwordRepeat || '');
+        // Eingaben bleiben bei einer Rueckfrage stehen.
+        values = result.values || {};
+        const username = String(values.username || '').trim();
+        const password = String(values.password || '');
 
         if (!username) {
-            currentDetail = 'Bitte einen Nutzernamen angeben.';
-            continue;
+            error = 'Bitte einen Nutzernamen angeben.';
+            focus = 'username';
+        } else if (password.length < MIN_ACCOUNT_PASSWORD_LENGTH) {
+            error = `Das Passwort ist zu kurz (${password.length} von mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen).`;
+            focus = 'password';
+        } else if (password !== String(values.passwordRepeat || '')) {
+            error = 'Die beiden Passwörter stimmen nicht überein.';
+            focus = 'passwordRepeat';
+        } else {
+            return { username, password };
         }
-        if (password.length < MIN_ACCOUNT_PASSWORD_LENGTH) {
-            currentDetail = `Das Passwort muss mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen lang sein.`;
-            continue;
-        }
-        if (password !== passwordRepeat) {
-            currentDetail = 'Die beiden Passwörter stimmen nicht überein.';
-            continue;
-        }
-
-        return { username, password };
     }
 }
 
@@ -982,7 +997,7 @@ async function setupBrandNewFolderWithFirstAccount() {
         const account = await promptCreateFirstAccount({
             title: 'Erstes Konto anlegen',
             message: 'Neuer Datenordner: Lege jetzt dein Konto an, mit dem du dich und später deine Kollegen anmelden.',
-            detail: 'Dieses erste Konto bekommt automatisch Schreibrechte.'
+            detail: 'Dieses erste Konto bekommt automatisch Schreibrechte und Adminlevel.'
         });
         if (!account) return false;
 
@@ -991,7 +1006,8 @@ async function setupBrandNewFolderWithFirstAccount() {
             username: account.username,
             password: account.password,
             dbKeyBuffer: Buffer.from(key, 'hex'),
-            canWrite: true
+            canWrite: true,
+            isAdmin: true
         });
 
         // Noch VOR Freigabe des Locks echte verschluesselte DB-Dateien anlegen,
@@ -999,6 +1015,7 @@ async function setupBrandNewFolderWithFirstAccount() {
         // Schluessel erzeugen kann (gleiche Ueberlegung wie in
         // prepareDatabaseEncryption).
         createInitialEncryptedDatabases(key);
+        await grantFirstAccountRights(key, normalizedUsername);
 
         // Trotz Konten-Login weiterhin eine EINMALIGE, optionale Key.txt zum
         // Download anbieten (seit 3.30.0) - rein als Notfall-Sicherung fuer
@@ -1013,7 +1030,8 @@ async function setupBrandNewFolderWithFirstAccount() {
 
         databaseKey = key;
         loggedInUsername = normalizedUsername;
-        loggedInCanWrite = true;
+        loginAccountRow = await dbFunctions.getAccount(accountsDb, normalizedUsername);
+        offerAdminPasswordSetup = true;
         return true;
     } finally {
         releaseEncryptionLock(lockInfo);
@@ -1036,10 +1054,7 @@ async function migrateExistingInstallationToAccounts() {
         if (!session) return false;
         databaseKey = session.key;
         loggedInUsername = session.username;
-        loggedInCanWrite = session.canWrite;
-        adminSessionUnlocked = !!session.isAdmin;
-        loggedInIsAdminAccount = !!session.isAdmin;
-        adminSessionSource = session.isAdmin ? 'account' : null;
+        loginAccountRow = session.account;
         return true;
     };
 
@@ -1074,7 +1089,7 @@ async function migrateExistingInstallationToAccounts() {
         const account = await promptCreateFirstAccount({
             title: 'Erstes Konto anlegen',
             message: 'Nutzername und Passwort für dein Konto festlegen.',
-            detail: 'Dieses erste Konto bekommt automatisch Schreibrechte.'
+            detail: 'Dieses erste Konto bekommt automatisch Schreibrechte und Adminlevel.'
         });
         if (!account) return false;
 
@@ -1083,8 +1098,19 @@ async function migrateExistingInstallationToAccounts() {
             username: account.username,
             password: account.password,
             dbKeyBuffer: Buffer.from(key, 'hex'),
-            canWrite: true
+            canWrite: true,
+            isAdmin: true
         });
+        try {
+            await grantFirstAccountRights(key, normalizedUsername);
+        } catch (err) {
+            // Ohne Rechte waere das Konto unbrauchbar und der naechste Start
+            // kaeme nicht mehr hierher - die eben angelegte Datei verwerfen.
+            try { accountsDb.close(); } catch (closeErr) { /* Originalfehler behalten */ }
+            accountsDb = null;
+            fs.unlinkSync(ACCOUNTS_DB_PATH);
+            throw err;
+        }
 
         // Explizite Erfolgsmeldung VOR jeglicher weiterer Aktion - die Key.txt
         // wird bewusst NICHT automatisch geloescht (kein Risiko ohne Rueckweg).
@@ -1097,7 +1123,8 @@ async function migrateExistingInstallationToAccounts() {
 
         databaseKey = key;
         loggedInUsername = normalizedUsername;
-        loggedInCanWrite = true;
+        loginAccountRow = await dbFunctions.getAccount(accountsDb, normalizedUsername);
+        offerAdminPasswordSetup = true;
         return true;
     } finally {
         releaseEncryptionLock(lockInfo);
@@ -1108,7 +1135,7 @@ async function migrateExistingInstallationToAccounts() {
 // drei verschluesselten Datenbanken, welcher der drei Faelle aus dem Plan
 // zutrifft (normaler Login / komplett neuer Ordner / Migration einer
 // bestehenden Key.txt-Installation). Setzt bei Erfolg databaseKey,
-// loggedInUsername, loggedInCanWrite und accountsDb. Rueckgabe false bedeutet:
+// loggedInUsername, loginAccountRow und accountsDb. Rueckgabe false bedeutet:
 // Nutzer hat abgebrochen oder ein Fehler wurde bereits als Dialog gezeigt -
 // initializeApp() beendet die App in diesem Fall.
 async function establishSessionAndDatabaseKey() {
@@ -1123,10 +1150,7 @@ async function establishSessionAndDatabaseKey() {
         if (!session) return false;
         databaseKey = session.key;
         loggedInUsername = session.username;
-        loggedInCanWrite = session.canWrite;
-        adminSessionUnlocked = !!session.isAdmin;
-        loggedInIsAdminAccount = !!session.isAdmin;
-        adminSessionSource = session.isAdmin ? 'account' : null;
+        loginAccountRow = session.account;
         return true;
     }
 
@@ -1140,11 +1164,14 @@ async function establishSessionAndDatabaseKey() {
     return await migrateExistingInstallationToAccounts();
 }
 
-// Die Config enthält jetzt NUR NOCH den Admin-Passwort-Hash.
-// Eine separate DB-Adresse/Nutzer/Passwort gibt es nicht mehr - SQLite
-// braucht keine Zugangsdaten.
+// Das Admin-Kennwort liegt seit 3.49.0 verschluesselt in der Datenbank (siehe
+// userRights.js). In config.json steht nur noch dieser Platzhalter, zu dem kein
+// Kennwort passt: Aeltere Versionen starten ohne formal gueltigen Hash nicht und
+// koennten sich dann auch nicht mehr selbst aktualisieren. Nicht entfernen.
+const ADMIN_HASH_PLACEHOLDER = '0'.repeat(32) + ':' + '0'.repeat(128);
+
 const DEFAULT_CONFIG = {
-    adminPasswordHash: null,
+    adminPasswordHash: ADMIN_HASH_PLACEHOLDER,
     headerInfoText: '',
     chatEnabled: true,
     // Legt zentral fest, ob Mehrfachauswahl/Kopieren von Arbeitsschritten Admin
@@ -1219,10 +1246,8 @@ function normalizeConfigObject(parsed) {
     }
 
     const normalized = { ...DEFAULT_CONFIG, ...parsed };
-    // Ein fehlender oder formal kaputter Admin-Hash ist sicherheitskritisch.
-    // Nicht mit dem Standardkennwort fortfahren, sondern die Config ablehnen.
     if (!isValidPasswordHashFormat(normalized.adminPasswordHash)) {
-        throw new Error('config.json enthaelt keinen gueltigen Admin-Passwort-Hash.');
+        normalized.adminPasswordHash = ADMIN_HASH_PLACEHOLDER;
     }
     return normalized;
 }
@@ -1252,7 +1277,7 @@ function readConfigStrict() {
 
 function loadConfig({ allowCreate = false } = {}) {
     // Fail closed: Eine vorhandene, aber unlesbare/beschaedigte config.json darf
-    // niemals still durch Standardwerte (inkl. Standard-Admin-Kennwort) ersetzt
+    // niemals still durch Standardwerte ersetzt
     // werden. Eine neue Config darf nur beim kontrollierten App-Start angelegt
     // werden (allowCreate=true), niemals bei spaeteren IPC-/Polling-Aufrufen.
     try {
@@ -1267,10 +1292,7 @@ function loadConfig({ allowCreate = false } = {}) {
         }
     }
 
-    const initialConfig = {
-        ...DEFAULT_CONFIG,
-        adminPasswordHash: hashPassword('123456')
-    };
+    const initialConfig = { ...DEFAULT_CONFIG };
 
     // Exklusiv anlegen: Falls ein anderer Client die Datei zwischen unserem
     // Leseversuch und dem Schreiben erzeugt, dessen Konfiguration nicht
@@ -1331,6 +1353,153 @@ function loadConfigReadOnly() {
 }
 
 let currentConfig = null;
+
+// ==========================================
+// RECHTE DER KONTEN UND ADMIN-KENNWORT (siehe userRights.js)
+// ==========================================
+function getLegacyAdminHash(config) {
+    const hash = config && config.adminPasswordHash;
+    return hash && hash !== ADMIN_HASH_PLACEHOLDER ? hash : null;
+}
+
+// Direkt nach dem Anlegen des ersten Kontos, noch bevor die Datenbanken
+// regulaer geoeffnet werden.
+async function grantFirstAccountRights(key, username) {
+    const account = await dbFunctions.getAccount(accountsDb, username);
+    const handle = dbFunctions.initDatabase(DB_PATH, key);
+    try {
+        await dbFunctions.withRetry(
+            () => userRights.startWithFirstAccount(handle, account, getLegacyAdminHash(loadConfigReadOnly())),
+            'startWithFirstAccount'
+        );
+    } finally {
+        handle.close();
+    }
+}
+
+// Nach dem Oeffnen der Datenbanken: beim ersten Start mit 3.49.0 die bisherigen
+// Rechte und das Admin-Kennwort uebernehmen, danach die Rechte der Anmeldung
+// feststellen.
+async function initializeAccountRights() {
+    const accounts = await dbFunctions.listAccountRows(accountsDb);
+    await dbFunctions.withRetry(
+        () => userRights.migrateOnce(db, accounts, getLegacyAdminHash(currentConfig)),
+        'migrateAccountRights'
+    );
+    removeAdminPasswordFromConfig();
+
+    const rights = userRights.getAccountRights(db, loginAccountRow);
+    loginRightsConfirmed = rights.confirmed;
+    loggedInCanWrite = rights.canWrite;
+    loggedInIsAdminAccount = rights.isAdmin;
+    adminSessionUnlocked = rights.isAdmin;
+    adminSessionSource = rights.isAdmin ? 'account' : null;
+}
+
+// Erst NACH der Uebernahme in die Datenbank aufrufen. Schlaegt es fehl (z.B.
+// Datei gesperrt), versucht es der naechste Start erneut - ausgewertet wird
+// der Wert aus config.json ohnehin nicht mehr.
+function removeAdminPasswordFromConfig() {
+    if (!getLegacyAdminHash(currentConfig)) return;
+    let lockInfo = null;
+    try {
+        lockInfo = acquireConfigWriteLock();
+        const fresh = loadConfig();
+        fresh.adminPasswordHash = ADMIN_HASH_PLACEHOLDER;
+        saveConfig(fresh);
+        currentConfig = fresh;
+    } catch (err) {
+        console.error('[Admin-Kennwort] Konnte nicht aus config.json entfernt werden:', err);
+    } finally {
+        releaseConfigWriteLock(lockInfo);
+    }
+}
+
+// Live-Rechte des eingeloggten Kontos (kein Caching): Aenderungen durch einen
+// Admin wirken sofort auch in laufenden Sitzungen.
+async function getOwnAccountRights() {
+    if (!loginRightsConfirmed || !loggedInUsername || !accountsDb) return userRights.NO_RIGHTS;
+    return userRights.getAccountRights(db, await dbFunctions.getAccount(accountsDb, loggedInUsername));
+}
+
+async function requireAccount(username) {
+    const account = await dbFunctions.getAccount(accountsDb, username);
+    if (!account) throw createUserError(`Konto "${username}" nicht gefunden.`);
+    return account;
+}
+
+function assertPasswordLength(password) {
+    if (String(password || '').length < MIN_ACCOUNT_PASSWORD_LENGTH) {
+        throw createUserError(`Passwort zu kurz (mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen).`);
+    }
+}
+
+async function saveAccountRights(account, changes) {
+    await dbFunctions.withRetry(() => userRights.setAccountRights(db, account, changes), 'setAccountRights');
+}
+
+// Das letzte Admin-Konto bleibt immer bestehen, auch wenn es ein Admin-Kennwort
+// gibt: Wird das vergessen, kaeme man sonst nur noch ueber die Wiederherstellung
+// mit der Key.txt in den Admin Bereich.
+async function assertNotLastAdmin(account) {
+    if (!userRights.getAccountRights(db, account).isAdmin) return;
+    const accounts = await dbFunctions.listAccountRows(accountsDb);
+    if (accounts.some(a => a.username !== account.username && userRights.getAccountRights(db, a).isAdmin)) return;
+    throw createUserError('Das ist das letzte Konto mit Adminlevel. Bitte zuerst einem anderen Konto Adminlevel geben.');
+}
+
+// Aendert das Passwort eines Kontos und zieht den Fingerabdruck der Rechte nach.
+async function changeAccountPassword(account, password, dbKeyBuffer) {
+    await dbFunctions.updateAccountPassword(accountsDb, account.username, { password: String(password), dbKeyBuffer });
+    try {
+        const next = await dbFunctions.getAccount(accountsDb, account.username);
+        await dbFunctions.withRetry(() => userRights.updateAccountFingerprint(db, account, next), 'updateAccountFingerprint');
+    } catch (err) {
+        // Sonst gaelte das neue Passwort, aber ohne Rechte.
+        await dbFunctions.restoreAccountPassword(accountsDb, account);
+        throw err;
+    }
+}
+
+// Nach dem Anlegen des ersten Kontos (Ersteinrichtung oder Wiederherstellung).
+async function promptAdminPasswordSetup() {
+    const detail = userRights.getAdminPasswordHash(db)
+        ? 'Mit "Später" bleibt das bisherige Admin-Kennwort gültig.'
+        : 'Damit lässt sich das Admin Level auch mit Konten ohne Adminlevel aktivieren. Du kannst es auch später im Admin Bereich festlegen.';
+    let values = {};
+    let error = '';
+    let focus = 'password';
+    while (true) {
+        const result = await showStartupMessageBox({
+            type: 'info',
+            title: 'Admin-Kennwort festlegen',
+            message: 'Lege ein Kennwort für den Admin Bereich fest.',
+            detail,
+            error,
+            inputs: [
+                { name: 'password', label: `Admin-Kennwort (mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen)`, type: 'password', value: values.password, autofocus: focus === 'password' },
+                { name: 'passwordRepeat', label: 'Admin-Kennwort wiederholen', type: 'password', value: values.passwordRepeat, autofocus: focus === 'passwordRepeat' }
+            ],
+            buttons: ['Festlegen', 'Später'],
+            defaultId: 0,
+            cancelId: 1
+        });
+        if (result.response !== 0) return;
+        values = result.values || {};
+        // trim() wie bei changeAdminPassword() im Frontend
+        const password = String(values.password || '').trim();
+        if (password.length < MIN_ACCOUNT_PASSWORD_LENGTH) {
+            error = `Das Kennwort ist zu kurz (${password.length} von mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen).`;
+            focus = 'password';
+        } else if (password !== String(values.passwordRepeat || '').trim()) {
+            error = 'Die beiden Kennwörter stimmen nicht überein.';
+            focus = 'passwordRepeat';
+        } else {
+            await dbFunctions.withRetry(() => userRights.setAdminPasswordHash(db, hashPassword(password)), 'setAdminPasswordHash');
+            return;
+        }
+    }
+}
 
 // ==========================================
 // FENSTER ERSTELLEN
@@ -1444,7 +1613,7 @@ async function initializeApp() {
         // Eine Standard-config.json nur dann neu anlegen, wenn der Datenordner
         // vor der Datenbank-Initialisierung wirklich wie ein neuer/leerer Ordner
         // aussieht. Bei einem bestehenden Datenbestand darf ein kurzzeitiges
-        // ENOENT der config.json niemals das Standard-Admin-Kennwort reaktivieren.
+        // ENOENT der config.json niemals alle Einstellungen zuruecksetzen.
         const startupDbStates = getDatabaseFileStates();
         assertNoUnknownDatabaseStates(startupDbStates);
         const allowCreateConfig = !fs.existsSync(CONFIG_PATH)
@@ -1475,6 +1644,8 @@ async function initializeApp() {
         db = dbFunctions.initDatabase(DB_PATH, databaseKey);
         chatDb = dbFunctions.initChatDatabase(CHAT_DB_PATH, databaseKey);
         usersDb = dbFunctions.initUsersDatabase(USERS_DB_PATH, databaseKey);
+        await initializeAccountRights();
+        if (offerAdminPasswordSetup) await promptAdminPasswordSetup();
     } catch (err) {
         console.error('[Startfehler]', err);
         await showStartupMessageBox({
@@ -1767,7 +1938,7 @@ ipcMain.handle('config:setBarcodeMirrorField', (event, field) => {
 });
 
 // Speichert den frei editierbaren Info-Text im Header (z.B. Abteilung) -
-// landet in derselben config.json wie das Admin-Kennwort, also zentral auf
+// landet in config.json, also zentral auf
 // dem Netzlaufwerk und für alle Nutzer gleich sichtbar.
 ipcMain.handle('config:setHeaderInfo', (event, text) => {
     return updateConfigAsAdmin(cfg => {
@@ -1792,7 +1963,7 @@ ipcMain.handle('config:setChatEnabled', (event, enabled) => {
 // Gilt nur fuer die aktuelle Sitzung und wird beim Beenden der App verworfen.
 let adminSessionUnlocked = false;
 
-// Spiegel des zuletzt aus accounts.sqlite gelesenen Adminlevel-Flags. Das ist
+// Spiegel des zuletzt gelesenen Adminlevels (siehe getOwnAccountRights). Das ist
 // bewusst KEINE dauerhafte Berechtigungsentscheidung: admin:autoUnlock und
 // requireAdminSession lesen das Konto frisch, damit Hoch-/Herabstufungen und
 // Kontoloeschungen auch in bereits laufenden Sitzungen wirksam werden.
@@ -1800,7 +1971,7 @@ let loggedInIsAdminAccount = false;
 
 // Merkt, wodurch das aktuelle Admin Level freigeschaltet wurde:
 // - 'account': Adminlevel-Flag des eingeloggten Kontos; wird vor jeder
-//   geschuetzten Aktion erneut gegen accounts.sqlite geprueft.
+//   geschuetzten Aktion erneut geprueft.
 // - 'password': gemeinsames Admin-Kennwort; bleibt vom Konten-Flag unabhaengig.
 // - null: Admin Level ist gesperrt.
 let adminSessionSource = null;
@@ -1817,10 +1988,7 @@ function clearAdminSession() {
 }
 
 async function refreshLoggedInAdminAccountStatus() {
-    const account = loggedInUsername && accountsDb
-        ? await dbFunctions.getAccount(accountsDb, loggedInUsername)
-        : null;
-    loggedInIsAdminAccount = !!(account && account.is_admin);
+    loggedInIsAdminAccount = (await getOwnAccountRights()).isAdmin;
     return loggedInIsAdminAccount;
 }
 
@@ -1898,23 +2066,21 @@ async function updateConfigAsAdmin(mutator) {
 // verlaessliche Grenze. Ein aktives Admin Level hebt die Sperre auf, genau wie
 // beim uebrigen Schreibschutz (siehe canWrite() im Frontend).
 //
-// Seit 3.29.0 live aus accounts.sqlite gelesen (can_write-Spalte des
-// eingeloggten Kontos) statt aus der alten Windows-Freigabeliste - gleiches
-// Verhalten wie vorher: schaltet ein Admin can_write waehrend der laufenden
-// Sitzung eines anderen Nutzers um, wirkt sich das sofort beim naechsten
-// schreibenden Aufruf aus (kein Caching).
+// Live gelesen (siehe getOwnAccountRights): Schaltet ein Admin das Schreibrecht
+// waehrend der laufenden Sitzung eines anderen Nutzers um, wirkt sich das
+// sofort beim naechsten schreibenden Aufruf aus.
 async function requireWriteAccess() {
     if (adminSessionUnlocked) {
         await requireAdminSession();
         return;
     }
-    let account = null;
+    let rights = userRights.NO_RIGHTS;
     try {
-        account = await dbFunctions.getAccount(accountsDb, loggedInUsername);
+        rights = await getOwnAccountRights();
     } catch (err) {
-        console.error('[Schreibrechte] Konto konnte nicht geladen werden:', err);
+        console.error('[Schreibrechte] Rechte konnten nicht geladen werden:', err);
     }
-    if (!account || !account.can_write) {
+    if (!rights.canWrite) {
         throw createUserError('Keine Schreibrechte - diese Änderung ist nicht erlaubt.');
     }
 }
@@ -2418,23 +2584,18 @@ ipcMain.handle('settings:changeDataDir', async () => {
     return { success: true };
 });
 
-ipcMain.handle('admin:login', (event, plainPassword) => {
-    try {
-        // Frisch nachladen: falls ein anderer Nutzer das Kennwort seit dem
-        // eigenen App-Start geändert hat, soll IMMER gegen den aktuell gültigen
-        // Stand geprüft werden, nicht gegen eine veraltete Kopie im Speicher.
-        currentConfig = loadConfig();
-        const ok = verifyPasswordHash(plainPassword, currentConfig.adminPasswordHash);
-        if (ok) {
-            adminSessionUnlocked = true;
-            adminSessionSource = 'password';
-        }
-        return { success: ok };
-    } catch (err) {
-        // Bei nicht erreichbarer/kaputter config.json fail-closed: kein Login mit
-        // Standardwerten und kein ungefangener IPC-Fehler.
-        return { success: false, error: err && err.message ? err.message : String(err) };
-    }
+ipcMain.handle('admin:login', async (event, plainPassword) => {
+    const result = await safeDbCall(async () => {
+        const hash = userRights.getAdminPasswordHash(db);
+        if (!hash) throw createUserError('Es ist kein Admin-Kennwort festgelegt. Ein Konto mit Adminlevel kann es im Admin Bereich setzen.');
+        return verifyPasswordHash(plainPassword, hash);
+    });
+    if (!result.success) return result;
+    if (!result.data) return { success: false };
+    adminSessionUnlocked = true;
+    adminSessionSource = 'password';
+    // Bis 3.48 war 123456 das oeffentlich bekannte Standardkennwort.
+    return { success: true, isDefaultPassword: plainPassword === '123456' };
 });
 
 // Gegenstueck zum Admin-Login: wird aufgerufen, wenn der Nutzer das Admin
@@ -2446,7 +2607,7 @@ ipcMain.handle('admin:lock', () => {
 });
 
 // Passwortloses Aktivieren des Admin Level nur fuer das aktuell eingeloggte
-// Konto und nur, wenn dessen Adminlevel-Flag JETZT in accounts.sqlite gesetzt
+// Konto und nur, wenn dessen Adminlevel JETZT gesetzt
 // ist. Die Live-Pruefung verhindert, dass ein beim Login gesetztes, danach
 // aber entferntes Flag bis zum App-Neustart weiterverwendet werden kann.
 ipcMain.handle('admin:autoUnlock', async () => {
@@ -2462,11 +2623,12 @@ ipcMain.handle('admin:autoUnlock', async () => {
 });
 
 ipcMain.handle('admin:changePassword', (event, newPlainPassword) => {
-    if (!newPlainPassword || String(newPlainPassword).length < 3) {
-        return { success: false, error: 'Passwort zu kurz.' };
-    }
-    return updateConfigAsAdmin(cfg => {
-        cfg.adminPasswordHash = hashPassword(String(newPlainPassword));
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        assertPasswordLength(newPlainPassword);
+        const hash = hashPassword(String(newPlainPassword));
+        await dbFunctions.withRetry(() => userRights.setAdminPasswordHash(db, hash), 'setAdminPasswordHash');
+        return true;
     });
 });
 
@@ -3360,7 +3522,7 @@ ipcMain.handle('session:getInfo', () => {
     // automatisch entsperrt hat (siehe promptLogin/adminSessionUnlocked). Das
     // Frontend nutzt das, um isAdminLevelActive/updateAdminLevelUI() ohne
     // erneute Passworteingabe nachzuziehen (siehe initSession()).
-    return { success: true, data: { username: getCurrentUsername(), canWrite: !!loggedInCanWrite, isAdmin: !!adminSessionUnlocked } };
+    return { success: true, data: { username: getCurrentUsername(), canWrite: !!loggedInCanWrite, isAdmin: !!adminSessionUnlocked, rightsConfirmed: loginRightsConfirmed } };
 });
 
 // "Abmelden" (seit 3.30.0): startet die App komplett neu, damit erneut das
@@ -3414,8 +3576,17 @@ ipcMain.handle('terms:accept', async () => {
 // Admin-Bereich, Karte "Nutzerkonten": Liste OHNE Krypto-Felder (siehe
 // listAccountsSafe in db.js - salt/wrapped_key/iv/auth_tag/scrypt-Parameter
 // verlassen den Main-Prozess nie).
+// Adminlevel und Schreibrecht kommen aus userRights.js, nicht aus accounts.sqlite.
 ipcMain.handle('accounts:list', () => {
-    return safeDbCall(async () => { await requireAdminSession(); return dbFunctions.listAccountsSafe(accountsDb); });
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        const safeRows = await dbFunctions.listAccountsSafe(accountsDb);
+        const fullRows = new Map((await dbFunctions.listAccountRows(accountsDb)).map(row => [row.username, row]));
+        return safeRows.map(row => {
+            const rights = userRights.getAccountRights(db, fullRows.get(row.username));
+            return { ...row, can_write: rights.canWrite ? 1 : 0, is_admin: rights.isAdmin ? 1 : 0, rights_confirmed: rights.confirmed };
+        });
+    });
 });
 
 // Neues Konto anlegen: verpackt den bereits im Speicher geladenen DB-Schluessel
@@ -3423,12 +3594,17 @@ ipcMain.handle('accounts:list', () => {
 ipcMain.handle('accounts:create', (event, { username, password }) => {
     return safeDbCall(async () => {
         await requireAdminSession();
-        if (!password || String(password).length < MIN_ACCOUNT_PASSWORD_LENGTH) {
-            throw new Error(`Passwort zu kurz (mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen).`);
-        }
-        return dbFunctions.createAccount(accountsDb, {
+        assertPasswordLength(password);
+        const created = await dbFunctions.createAccount(accountsDb, {
             username, password: String(password), dbKeyBuffer: Buffer.from(databaseKey, 'hex'), canWrite: true
         });
+        try {
+            await saveAccountRights(await requireAccount(created), { isAdmin: false, canWrite: true });
+        } catch (err) {
+            await dbFunctions.deleteAccount(accountsDb, created); // kein Konto ohne Rechte zuruecklassen
+            throw err;
+        }
+        return created;
     });
 });
 
@@ -3437,37 +3613,43 @@ ipcMain.handle('accounts:create', (event, { username, password }) => {
 ipcMain.handle('accounts:resetPassword', (event, { username, password }) => {
     return safeDbCall(async () => {
         await requireAdminSession();
-        if (!password || String(password).length < MIN_ACCOUNT_PASSWORD_LENGTH) {
-            throw new Error(`Passwort zu kurz (mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen).`);
-        }
-        await dbFunctions.updateAccountPassword(accountsDb, username, { password: String(password), dbKeyBuffer: Buffer.from(databaseKey, 'hex') });
+        assertPasswordLength(password);
+        await changeAccountPassword(await requireAccount(username), password, Buffer.from(databaseKey, 'hex'));
         return true;
     });
 });
 
 ipcMain.handle('accounts:setCanWrite', (event, { username, canWrite }) => {
-    return safeDbCall(async () => { await requireAdminSession(); await dbFunctions.setAccountCanWrite(accountsDb, username, !!canWrite); return true; });
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        const account = await requireAccount(username);
+        await saveAccountRights(account, { canWrite: !!canWrite });
+        await dbFunctions.setAccountCanWrite(accountsDb, account.username, !!canWrite); // Kopie fuer aeltere Versionen
+        return true;
+    });
 });
 
 // Adminlevel eines Kontos umschalten (seit 3.30.0). Ein Konto mit Adminlevel
-// entsperrt beim Login automatisch die Admin-Sitzung (adminSessionUnlocked,
-// siehe promptLogin/establishSessionAndDatabaseKey) - das gemeinsame Admin-
-// Bereich-Passwort bleibt trotzdem unveraendert nutzbar.
+// entsperrt beim Login automatisch die Admin-Sitzung (siehe
+// initializeAccountRights) - das gemeinsame Admin-Kennwort bleibt trotzdem
+// unveraendert nutzbar.
 ipcMain.handle('accounts:setIsAdmin', (event, { username, isAdmin }) => {
     return safeDbCall(async () => {
         await requireAdminSession();
-        const normalizedUsername = String(username || '').trim().toLowerCase();
+        const account = await requireAccount(username);
         const nextIsAdmin = !!isAdmin;
-        const currentSessionLocked = normalizedUsername === loggedInUsername
+        if (!nextIsAdmin) await assertNotLastAdmin(account);
+        const currentSessionLocked = account.username === loggedInUsername
             && !nextIsAdmin
             && adminSessionSource === 'account';
-        await dbFunctions.setAccountIsAdmin(accountsDb, normalizedUsername, nextIsAdmin);
+        await saveAccountRights(account, { isAdmin: nextIsAdmin });
+        await dbFunctions.setAccountIsAdmin(accountsDb, account.username, nextIsAdmin); // Kopie fuer aeltere Versionen
 
         // Aendert der eingeloggte Nutzer sein eigenes Flag, den lokalen Spiegel
         // sofort nachziehen. Eine konto-basierte Sitzung wird bei Herabstufung
         // gesperrt; eine separat per Admin-Kennwort freigeschaltete Sitzung
         // bleibt bewusst gueltig.
-        if (normalizedUsername === loggedInUsername) {
+        if (account.username === loggedInUsername) {
             loggedInIsAdminAccount = nextIsAdmin;
             if (currentSessionLocked) clearAdminSession();
         }
@@ -3484,7 +3666,10 @@ ipcMain.handle('accounts:delete', (event, username) => {
         if (count <= 1) {
             throw createUserError('Das letzte verbleibende Konto kann nicht gelöscht werden.');
         }
-        await dbFunctions.deleteAccount(accountsDb, username);
+        const account = await requireAccount(username);
+        await assertNotLastAdmin(account);
+        await dbFunctions.deleteAccount(accountsDb, account.username);
+        await dbFunctions.withRetry(() => userRights.removeAccount(db, account.username), 'removeAccountRights');
         return true;
     });
 });
@@ -3495,11 +3680,8 @@ ipcMain.handle('accounts:delete', (event, username) => {
 // irgendetwas neu verpackt wird.
 ipcMain.handle('account:changeOwnPassword', (event, { oldPassword, newPassword }) => {
     return safeDbCall(async () => {
-        if (!newPassword || String(newPassword).length < MIN_ACCOUNT_PASSWORD_LENGTH) {
-            throw new Error(`Neues Passwort zu kurz (mindestens ${MIN_ACCOUNT_PASSWORD_LENGTH} Zeichen).`);
-        }
-        const account = await dbFunctions.getAccount(accountsDb, loggedInUsername);
-        if (!account) throw new Error('Konto nicht gefunden.');
+        assertPasswordLength(newPassword);
+        const account = await requireAccount(loggedInUsername);
         let unwrapped;
         try {
             unwrapped = dbFunctions.unwrapDbKey(account, String(oldPassword || ''));
@@ -3511,7 +3693,7 @@ ipcMain.handle('account:changeOwnPassword', (event, { oldPassword, newPassword }
             // gehoeren zum selben Datenordner) - sicherheitshalber trotzdem prüfen.
             throw createUserError('Aktuelles Passwort ist falsch.');
         }
-        await dbFunctions.updateAccountPassword(accountsDb, loggedInUsername, { password: String(newPassword), dbKeyBuffer: unwrapped });
+        await changeAccountPassword(account, newPassword, unwrapped);
         return true;
     });
 });

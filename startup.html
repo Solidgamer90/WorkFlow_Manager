@@ -33,6 +33,7 @@
     #modalBody { padding: 14px 22px 18px; }
     #modalMessage { font-size: 14px; font-weight: 700; white-space: pre-wrap; }
     #modalDetail { font-size: 13px; color: #475569; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+    #modalError { display: none; margin: 12px 22px 0; font-size: 13px; font-weight: 700; color: #dc2626; }
     #modalInputs { display: none; flex-direction: column; gap: 10px; padding: 4px 22px 0; }
     #modalInputs label { font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px; }
     #modalInputs input { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 14px; outline: none; color-scheme: light; background: #ffffff; color: #1f2937; caret-color: #1f2937; cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='20'><path d='M4 2h8M4 18h8M8 2v16' stroke='%23334155' stroke-width='2' fill='none'/></svg>") 8 10, text; }
@@ -52,6 +53,7 @@
     html.dark .card { background: #1e293b; border-color: #334155; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
     html.dark .spinner { border-color: #475569; border-top-color: #818cf8; }
     html.dark #modalBackdrop, html.dark #modal { background: #1e293b; }
+    html.dark #modalError { color: #f87171; }
     html.dark #icon { background: #312e81; color: #c7d2fe; }
     html.dark #modalDetail, html.dark #modalInputs label { color: #cbd5e1; }
     html.dark #modalInputs .checkboxRow label { color: #e2e8f0; }
@@ -83,6 +85,7 @@
             <div id="modalHeader"><div id="icon">i</div><div id="modalTitle"></div></div>
             <div id="modalBody"><div id="modalMessage"></div><div id="modalDetail"></div></div>
             <div id="modalInputs"></div>
+            <div id="modalError" role="alert"></div>
         </div>
         <div id="modalButtons"></div>
     </div>
@@ -96,7 +99,9 @@
     const inputsContainer = document.getElementById('modalInputs');
     const buttons = document.getElementById('modalButtons');
     const icon = document.getElementById('icon');
+    const error = document.getElementById('modalError');
     let current = null;
+    let hideTimer = null;
 
     const iconByType = { error: '!', warning: '!', question: '?', info: 'i', none: 'i' };
 
@@ -110,13 +115,17 @@
     // Startfenster benoetigt. type "checkbox" rendert Checkbox+Label statt
     // Label+Textfeld (siehe "Nutzernamen merken" seit 3.30.0). value/checked
     // befuellen das Feld beim Anzeigen vor (z.B. gemerkter Nutzername). Ohne
-    // inputs verhaelt sich das Fenster wie bisher (reine Buttons).
+    // inputs verhaelt sich das Fenster wie bisher (reine Buttons). payload.error:
+    // rote Meldung unter den Feldern (ungueltige Eingabe, Werte bleiben stehen).
     window.startupAPI.onPrompt(payload => {
+        clearTimeout(hideTimer);
         current = payload;
         title.textContent = payload.title || 'Workflow Manager';
         message.textContent = payload.message || '';
         detail.textContent = payload.detail || '';
         detail.style.display = payload.detail ? 'block' : 'none';
+        error.textContent = payload.error || '';
+        error.style.display = payload.error ? 'block' : 'none';
         icon.textContent = iconByType[payload.type] || 'i';
 
         inputsContainer.replaceChildren();
@@ -207,6 +216,8 @@
         backdrop.style.display = 'flex';
         const focusTarget = autofocusEl || buttons.children[payload.defaultId] || buttons.children[0];
         if (focusTarget) focusTarget.focus();
+        // Vorbefuelltes Feld: Cursor ans Ende, damit man direkt weiterschreiben kann.
+        if (autofocusEl && autofocusEl.value) autofocusEl.setSelectionRange(autofocusEl.value.length, autofocusEl.value.length);
     });
 
     function respond(index) {
@@ -216,7 +227,9 @@
         const values = {};
         inputEls.forEach(el => { values[el.name] = el.type === 'checkbox' ? el.checked : el.value; });
         current = null;
-        backdrop.style.display = 'none';
+        // Kurz verzoegert: Kommt sofort eine Rueckfrage (z.B. Passwort zu kurz),
+        // bleibt der Dialog ohne Flackern stehen.
+        hideTimer = setTimeout(() => { backdrop.style.display = 'none'; }, 100);
         window.startupAPI.respond(id, index, values);
     }
 

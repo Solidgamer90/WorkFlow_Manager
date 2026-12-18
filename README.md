@@ -43,8 +43,8 @@ npm start
 2. Ist der Ordner leer, erzeugt die App einen zufälligen Datenbankschlüssel und
    legt das erste Nutzerkonto an. Liegt dort schon eine Datenbank, erscheint
    der normale Login.
-3. Der Admin Bereich ist mit einem eigenen Kennwort geschützt. In einer neuen
-   Installation lautet es **`123456`**. **Ändere es sofort** im Admin Bereich.
+3. Das erste Konto bekommt Adminlevel. Danach legst du ein Admin-Kennwort fest,
+   mit dem sich der Admin Bereich auch von anderen Konten aus öffnen lässt.
    Dort legst du auch weitere Nutzerkonten an und benennst die Stammdaten-Felder.
 
 ## Bauen
@@ -98,23 +98,46 @@ deshalb Pflicht.
   Passwort abgeleiteten Schlüssel.
 - **Geht `accounts.sqlite` verloren oder kennt niemand mehr ein Passwort, sind
   die Daten nicht wiederherstellbar.** `accounts.sqlite` deshalb mitsichern.
-- Das Kennwort für den Admin Bereich liegt gehasht in `config.json` im
-  Datenordner.
+- Adminlevel und Schreibrecht der Konten sowie das Admin-Kennwort (als Hash)
+  liegen verschlüsselt in `Workflow Manager.sqlite`. Änderungen an
+  `accounts.sqlite` oder `config.json` geben niemandem Rechte. Wer ein Konto
+  **und** Programmierkenntnisse hat, lässt sich damit nicht aufhalten, weil
+  jeder angemeldete PC den Datenbankschlüssel kennt.
+- In `config.json` und `accounts.sqlite` stehen nur noch Platzhalter bzw. Kopien
+  für Versionen vor 3.49.0.
+
+### Admin-Kennwort vergessen
+
+- **Es gibt ein Konto mit Adminlevel:** damit anmelden und im Admin Bereich ein
+  neues Admin-Kennwort setzen. Das alte wird nicht abgefragt.
+- **Es gibt keines:** Wiederherstellung mit der `Key.txt`, die bei der Einrichtung
+  gespeichert wurde. **Alle Konten müssen danach neu angelegt werden**, die
+  Daten bleiben erhalten.
+  1. Die App auf allen Rechnern schließen.
+  2. `accounts.sqlite` aus dem Datenordner an einen anderen Ort verschieben.
+  3. Die App starten, die `Key.txt` auswählen und ein Konto anlegen. Es bekommt
+     Adminlevel.
+  4. Ein neues Admin-Kennwort festlegen und die übrigen Konten neu anlegen.
+  5. Die dabei neben dem Programm gespeicherte `Key.txt` wieder löschen.
+
+Ohne `Key.txt` und ohne Konto mit Adminlevel gibt es keinen Weg zurück. Verwahre
+die `Key.txt` sicher und nicht im Datenordner.
 
 ## Wo liegt was?
 
 | Datei | Ort | Inhalt |
 | --- | --- | --- |
-| `Workflow Manager.sqlite` | Datenordner | Datensätze, Arbeitsschritte, Verlauf, Einstellungen |
+| `Workflow Manager.sqlite` | Datenordner | Datensätze, Arbeitsschritte, Verlauf, Einstellungen, Rechte der Konten, Admin-Kennwort (gehasht) |
 | `Chat.sqlite`, `USERS.sqlite` | Datenordner | Team-Chat, Anmeldeliste und Online-Status |
 | `accounts.sqlite` | Datenordner | Konten mit verpacktem Datenbankschlüssel |
-| `config.json` | Datenordner | gemeinsame Einstellungen, Admin-Kennwort (gehasht) |
+| `config.json` | Datenordner | gemeinsame Einstellungen |
 | `attachments/`, `backups/`, `update/` | Datenordner | Anhänge, Backups, Update-Pakete |
 | `local-settings.json` | Programmordner | Pfad zum Datenordner |
 
 ## Tests
 
 ```
+npm run test:account-rights
 npm run test:update
 npm run test:master-slave
 npm run test:time-bookings

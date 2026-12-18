@@ -5,6 +5,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
+const userRights = require('./userRights.js');
 
 // Die zehn Stammdaten-Felder eines Datensatzes (Spalten der Tabelle datasets).
 // Ihr sichtbarer Name kommt aus stammdaten_field_settings.custom_label,
@@ -386,7 +387,9 @@ async function backupEncryptedDatabase(sourceDb, destinationPath, dbKey) {
             // mit exakt demselben Raw-Key verschluesseln. Die Temp-Datei wird im
             // finally-Block in jedem Fall entfernt.
             try { if (fs.existsSync(localTempDb)) fs.unlinkSync(localTempDb); } catch (err) { /* best effort */ }
-            console.warn('[Backup] Direkt verschluesseltes VACUUM INTO nicht moeglich, verwende lokalen Verschluesselungs-Fallback:', directErr.message || directErr);
+            // Die Fehlermeldung enthaelt die URI samt Schluessel - nie im Klartext ausgeben.
+            const reason = String((directErr && directErr.message) || directErr).split(key).join('***');
+            console.warn('[Backup] Direkt verschluesseltes VACUUM INTO nicht moeglich, verwende lokalen Verschluesselungs-Fallback:', reason);
 
             vacuumInto(sourceDb, localTempDb);
 
@@ -592,6 +595,12 @@ function listAccountsSafe(accountsDb) {
     }, 'listAccountsSafe');
 }
 
+// Volle Zeilen aller Konten - nur fuer den Main-Prozess (Fingerabdruck der
+// Rechte, siehe userRights.js), nie an den Renderer geben.
+function listAccountRows(accountsDb) {
+    return withRetry(() => accountsDb.prepare('SELECT * FROM accounts ORDER BY username ASC').all(), 'listAccountRows');
+}
+
 function countAccounts(accountsDb) {
     return withRetry(() => {
         return accountsDb.prepare('SELECT COUNT(*) AS cnt FROM accounts').get().cnt;
@@ -647,6 +656,21 @@ function updateAccountPassword(accountsDb, username, { password, dbKeyBuffer }) 
     }, `updateAccountPassword(${username})`);
 }
 
+// Setzt die Passwort-Felder auf eine zuvor gelesene Zeile zurueck - falls nach
+// updateAccountPassword der Fingerabdruck der Rechte nicht gespeichert werden
+// konnte (siehe changeAccountPassword in main.js).
+function restoreAccountPassword(accountsDb, account) {
+    return withRetry(() => {
+        accountsDb.prepare(`
+            UPDATE accounts SET
+                salt = @salt, scrypt_n = @scrypt_n, scrypt_r = @scrypt_r, scrypt_p = @scrypt_p,
+                wrapped_key = @wrapped_key, iv = @iv, auth_tag = @auth_tag, password_changed_at = @password_changed_at
+            WHERE username = @username
+        `).run(account);
+    }, `restoreAccountPassword(${account.username})`);
+}
+
+// Nur noch Kopie fuer Programmversionen vor 3.49.0, massgeblich ist userRights.js.
 function setAccountCanWrite(accountsDb, username, canWrite) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
@@ -656,11 +680,7 @@ function setAccountCanWrite(accountsDb, username, canWrite) {
     }, `setAccountCanWrite(${username})`);
 }
 
-// Adminlevel eines Kontos umschalten (seit 3.30.0). Bei erfolgreichem Login
-// eines Kontos mit is_admin=1 entsperrt main.js automatisch die Admin-
-// Sitzung (adminSessionUnlocked) - siehe promptLogin/establishSessionAnd-
-// DatabaseKey. Das gemeinsame Admin-Bereich-Passwort (config.json) bleibt
-// davon unberuehrt und funktioniert weiterhin unabhaengig.
+// Nur noch Kopie fuer Programmversionen vor 3.49.0, massgeblich ist userRights.js.
 function setAccountIsAdmin(accountsDb, username, isAdmin) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
@@ -737,6 +757,8 @@ function initDatabase(dbPath, dbKey) {
         const re = new RegExp('\\b' + escaped + '\\b', 'i');
         return re.test(String(text)) ? 1 : 0;
     });
+
+    userRights.ensureSchema(db);
 
     db.exec(`
         CREATE TABLE IF NOT EXISTS datasets (
@@ -3139,14 +3161,17 @@ module.exports = {
     setStatusShowInMasterHistory,
     setStatusVisibility,
     getMasterStatusEntries,
+    withRetry,
     wrapDbKey,
     unwrapDbKey,
     initAccountsDatabase,
     getAccount,
     listAccountsSafe,
+    listAccountRows,
     countAccounts,
     createAccount,
     updateAccountPassword,
+    restoreAccountPassword,
     setAccountCanWrite,
     setAccountIsAdmin,
     deleteAccount,

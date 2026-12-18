@@ -157,7 +157,13 @@ app.whenReady().then(async () => {
                 currentAccount = { username, is_admin: isAdmin ? 1 : 0 };
             }
         };
+        // Rechte kommen aus userRights.js (siehe account-rights.js), hier nur nachgestellt.
+        const rightsOf = account => ({ isAdmin: !!(account && account.is_admin), canWrite: true, confirmed: !!account });
         const context = vm.createContext({ db, dbFunctions: testDbFunctions, accountsDb: {},
+            getOwnAccountRights: async () => rightsOf(await testDbFunctions.getAccount()),
+            requireAccount: async () => currentAccount,
+            assertNotLastAdmin: async () => {},
+            saveAccountRights: async () => {},
             loggedInUsername: 'alice', loggedInIsAdminAccount: true,
             adminSessionUnlocked: false, adminSessionSource: null,
             createUserError: message => new Error(message),

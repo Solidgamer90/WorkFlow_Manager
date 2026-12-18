@@ -1,3 +1,16 @@
+Version 3.49.0
+
+Neu:
+- Admin-Kennwort und Rechte der Konten liegen jetzt verschlüsselt in der Datenbank.
+- Bei der Ersteinrichtung legst du ein eigenes Admin-Kennwort fest, das Standardkennwort entfällt.
+
+Geändert:
+- Neue Passwörter und das Admin-Kennwort brauchen mindestens 8 Zeichen, bestehende funktionieren weiter.
+- Das letzte Konto mit Adminlevel lässt sich nicht mehr löschen oder herabstufen.
+- Anleitung „Sicherung zurückspielen“: Die Datei accounts.sqlite gehört jetzt dazu.
+
+----------------------------------------
+
 Version 3.48.1
 
 Geändert:

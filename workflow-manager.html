@@ -796,6 +796,7 @@
                         <button onclick="changeAdminPassword()" class="w-full bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded transition shadow-sm">
                             Admin-Passwort speichern
                         </button>
+                        <p class="text-xs text-gray-500"><span data-min-password></span> Gib am besten zwei Konten Adminlevel, dann kommst du auch ohne dieses Kennwort in den Admin Bereich.</p>
                     </div>
                 </div>
 
@@ -839,7 +840,7 @@
                         <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
                             <i data-lucide="user-check" class="w-4 h-4 text-indigo-500"></i> Neues Konto anlegen
                         </h4>
-                        <div class="flex gap-2 mb-6" style="max-width: 40rem;">
+                        <div class="flex gap-2 mb-1" style="max-width: 40rem;">
                             <input type="text" id="new_account_username" placeholder="Nutzername, z.B. m.mustermann"
                                    class="flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
                             <input type="password" id="new_account_password" placeholder="Startpasswort"
@@ -849,6 +850,7 @@
                                 <i data-lucide="plus" class="w-4 h-4"></i> Anlegen
                             </button>
                         </div>
+                        <p class="text-xs text-gray-500 mb-6">Startpasswort: <span data-min-password></span></p>
                     </div>
 
                     <div class="pt-4 border-t border-gray-100">
@@ -856,7 +858,7 @@
                             <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-500"></i> Mehrere Konten aus TXT importieren
                         </h4>
                         <p class="text-xs text-gray-500 mb-3" style="max-width: 40rem;">
-                            Eine Zeile pro Konto, Format <code class="bg-gray-100 px-1 rounded">Nutzername;Passwort</code>. Bereits vorhandene Nutzernamen werden übersprungen.
+                            Eine Zeile pro Konto, Format <code class="bg-gray-100 px-1 rounded">Nutzername;Passwort</code>. Bereits vorhandene Nutzernamen werden übersprungen. Passwort: <span data-min-password></span>
                         </p>
                         <label class="inline-flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm cursor-pointer transition w-fit">
                             <i data-lucide="upload-cloud" class="w-4 h-4"></i> TXT-Datei auswählen
@@ -1076,11 +1078,11 @@
 
                             <ol class="text-sm text-gray-600 space-y-3" style="list-style: decimal; padding-left: 1.25rem;">
                                 <li><strong>Alle App-Instanzen schließen</strong> – auf allen Rechnern, inklusive deiner eigenen (zuletzt).</li>
-                                <li><strong>Aktuellen Stand zur Seite legen, nicht löschen.</strong> Verschiebe im Datenordner die drei <span class="font-mono">.sqlite</span>-Dateien in einen neuen Ordner, z.B. <span class="font-mono">defekt-JJJJ-MM-TT</span>. Falls die Sicherung doch nicht die gewünschte ist, kommst du so zurück. Den Ordner <span class="font-mono">attachments</span> dabei unangetastet lassen (siehe Schritt 4).</li>
+                                <li><strong>Aktuellen Stand zur Seite legen, nicht löschen.</strong> Verschiebe im Datenordner die vier <span class="font-mono">.sqlite</span>-Dateien in einen neuen Ordner, z.B. <span class="font-mono">defekt-JJJJ-MM-TT</span>. Falls die Sicherung doch nicht die gewünschte ist, kommst du so zurück. Den Ordner <span class="font-mono">attachments</span> dabei unangetastet lassen (siehe Schritt 4).</li>
                                 <li><strong>Journal-Reste mitnehmen.</strong> Liegen Dateien wie <span class="font-mono">Workflow Manager.sqlite-journal</span> im Datenordner, müssen die ebenfalls weg – sonst versucht SQLite, ein altes Journal auf die frisch eingespielte Datenbank anzuwenden.</li>
-                                <li><strong>Die drei <span class="font-mono">.sqlite</span>-Dateien</strong> aus <span class="font-mono">backups/JJJJ-MM-TT/</span> in den Datenordner zurückkopieren. Die Datei <span class="font-mono">.complete</span> wird nicht gebraucht (nur eine interne Markierung).</li>
+                                <li><strong>Die vier <span class="font-mono">.sqlite</span>-Dateien</strong> aus <span class="font-mono">backups/JJJJ-MM-TT/</span> in den Datenordner zurückkopieren. <span class="font-mono">accounts.sqlite</span> gehört dazu, sonst passen Konten und Rechte nicht zusammen: Es gelten wieder die Konten, Passwörter und das Admin-Kennwort vom Tag der Sicherung. Die Datei <span class="font-mono">.complete</span> wird nicht gebraucht (nur eine interne Markierung).</li>
                                 <li><strong>Anhänge separat behandeln:</strong> Anders als die Datenbanken liegen Anhänge NICHT im datierten Ordner, sondern gesammelt unter <span class="font-mono">backups/attachments</span> (wächst fortlaufend, enthält immer alle jemals hochgeladenen Anhänge). Diesen Ordner als <span class="font-mono">attachments</span> in den Datenordner kopieren – dabei bereits vorhandene Dateien im Ziel überspringen, nicht überschreiben.</li>
-                                <li><strong>Nicht überschreiben:</strong> <span class="font-mono">config.json</span> (enthält u.a. das Admin-Kennwort und wird bewusst nicht mitgesichert) sowie der Ordner <span class="font-mono">update</span>.</li>
+                                <li><strong>Nicht überschreiben:</strong> <span class="font-mono">config.json</span> (gemeinsame Einstellungen, wird nicht mitgesichert) sowie der Ordner <span class="font-mono">update</span>.</li>
                                 <li><strong>Eine Instanz starten und prüfen</strong>, bevor alle anderen wieder loslegen – Stichprobe: ein bekannter Barcode, dessen Arbeitsschritte und ein Anhang. Nutze danach unten bei <strong>"Verwaiste Anhänge aufräumen"</strong> die Prüfung <strong>"Fehlende Anhänge"</strong>, um zu sehen, ob Arbeitsschritte auf nicht vorhandene Dateien verweisen.</li>
                             </ol>
 
@@ -1340,6 +1342,7 @@
                        class="w-full border border-gray-300 rounded-lg p-3 mb-2 focus:ring-2 focus:ring-indigo-500 outline-none">
                 <input type="password" id="changePasswordNew" placeholder="Neues Passwort"
                        class="w-full border border-gray-300 rounded-lg p-3 mb-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+                <p data-min-password class="text-xs text-gray-500 mb-2"></p>
                 <input type="password" id="changePasswordNewRepeat" placeholder="Neues Passwort wiederholen"
                        class="w-full border border-gray-300 rounded-lg p-3 mb-2 focus:ring-2 focus:ring-indigo-500 outline-none"
                        onkeypress="if(event.key === 'Enter') submitChangePassword()">
@@ -1367,6 +1370,7 @@
                 <input type="password" id="resetAccountPasswordInput" placeholder="Neues Passwort"
                        class="w-full border border-gray-300 rounded-lg p-3 mb-3 focus:ring-2 focus:ring-indigo-500 outline-none"
                        onkeypress="if(event.key === 'Enter') submitResetAccountPassword()">
+                <p data-min-password class="text-xs text-gray-500 mb-2"></p>
                 <div class="flex gap-2">
                     <button onclick="closeResetAccountPasswordModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
                     <button onclick="submitResetAccountPassword()" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Speichern</button>
@@ -2244,7 +2248,11 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.48.1";
+        const APP_VERSION = "3.49.0";
+        // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
+        const MIN_PASSWORD_LENGTH = 8;
+        // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
+        document.querySelectorAll('[data-min-password]').forEach(el => { el.textContent = `Mindestens ${MIN_PASSWORD_LENGTH} Zeichen.`; });
         // Beta-Kennzeichen: bewusst als eigenes Flag statt als Suffix in der
         // Versionsnummer selbst - compareVersions() in main.js rechnet die
         // durch Punkte getrennten Teile in Zahlen um, "3.25.0-beta.1" wuerde
@@ -2416,6 +2424,10 @@
             }
 
             applyWriteAccessUI();
+
+            if (result.data.rightsConfirmed === false) {
+                showToast('Die Rechte deines Kontos sind nicht bestätigt. Bitte einen Admin, sie unter "Nutzerkonten" neu zu setzen, und melde dich danach neu an.', 10000);
+            }
         }
 
         // Nutzungsvereinbarung (siehe termsModal): wird in window.onload direkt
@@ -2533,8 +2545,8 @@
             const errorMsg = document.getElementById('changePasswordError');
             errorMsg.classList.add('hidden');
 
-            if (newPw.length < 3) {
-                errorMsg.textContent = 'Das neue Passwort muss mindestens 3 Zeichen lang sein.';
+            if (newPw.length < MIN_PASSWORD_LENGTH) {
+                errorMsg.textContent = `Das neue Passwort muss mindestens ${MIN_PASSWORD_LENGTH} Zeichen lang sein.`;
                 errorMsg.classList.remove('hidden');
                 return;
             }
@@ -4060,6 +4072,11 @@
                 const metaSpan = document.createElement('span');
                 metaSpan.className = "text-xs text-gray-400";
                 metaSpan.textContent = `erstellt ${formatAccountTimestamp(row.created_at)} · Passwort geändert ${formatAccountTimestamp(row.password_changed_at)}`;
+                if (row.rights_confirmed === false) {
+                    // Kontozeile passt nicht zum gespeicherten Fingerabdruck (siehe userRights.js)
+                    metaSpan.textContent += ' · Rechte nicht bestätigt, bitte neu setzen';
+                    metaSpan.className = "text-xs text-red-600";
+                }
 
                 const controls = document.createElement('div');
                 controls.className = "flex items-center gap-3 flex-shrink-0";
@@ -4122,8 +4139,8 @@
                 showToast('Bitte einen Nutzernamen eingeben.');
                 return;
             }
-            if (!password || password.length < 3) {
-                showToast('Startpasswort zu kurz (mindestens 3 Zeichen).');
+            if (!password || password.length < MIN_PASSWORD_LENGTH) {
+                showToast(`Startpasswort zu kurz (mindestens ${MIN_PASSWORD_LENGTH} Zeichen).`);
                 return;
             }
             const result = await window.electronAPI.accounts.create(username, password);
@@ -4163,7 +4180,7 @@
                     }
                     const username = trimmedLine.slice(0, sepIndex).trim();
                     const password = trimmedLine.slice(sepIndex + 1).trim();
-                    if (!username || password.length < 3) {
+                    if (!username || password.length < MIN_PASSWORD_LENGTH) {
                         invalidLines.push(trimmedLine);
                         return;
                     }
@@ -4172,7 +4189,7 @@
 
                 if (parsed.length === 0) {
                     showToast(invalidLines.length > 0
-                        ? 'Keine gültigen Zeilen gefunden. Format: Nutzername;Passwort (Passwort mind. 3 Zeichen).'
+                        ? `Keine gültigen Zeilen gefunden. Format: Nutzername;Passwort (Passwort mind. ${MIN_PASSWORD_LENGTH} Zeichen).`
                         : 'Die Datei enthält keine Konten.');
                     event.target.value = '';
                     return;
@@ -4307,8 +4324,8 @@
         async function submitResetAccountPassword() {
             if (!accountUsernameToResetPassword) return;
             const password = document.getElementById('resetAccountPasswordInput').value;
-            if (!password || password.length < 3) {
-                showToast('Passwort zu kurz (mindestens 3 Zeichen).');
+            if (!password || password.length < MIN_PASSWORD_LENGTH) {
+                showToast(`Passwort zu kurz (mindestens ${MIN_PASSWORD_LENGTH} Zeichen).`);
                 return;
             }
             const result = await window.electronAPI.accounts.resetPassword(accountUsernameToResetPassword, password);
@@ -4921,6 +4938,15 @@
             document.getElementById('passwordModal').classList.add('hidden');
         }
 
+        // result.error: z.B. noch kein Admin-Kennwort festgelegt oder Netzlaufwerk weg.
+        function showAdminPasswordError(elementId, result) {
+            const el = document.getElementById(elementId);
+            el.textContent = result.error || 'Falsches Kennwort!';
+            el.classList.remove('hidden');
+        }
+
+        const DEFAULT_ADMIN_PASSWORD_HINT = 'Das Admin-Kennwort ist noch das Standardkennwort. Bitte im Admin Bereich ändern.';
+
         async function loginAdmin() {
             const input = document.getElementById('pw_input').value;
             const result = await window.electronAPI.adminLogin(input);
@@ -4934,9 +4960,9 @@
                 applyWriteAccessUI();
                 closePasswordModal();
                 switchView('admin');
-                showToast("Erfolgreich als Admin angemeldet");
+                showToast(result.isDefaultPassword ? DEFAULT_ADMIN_PASSWORD_HINT : "Erfolgreich als Admin angemeldet");
             } else {
-                document.getElementById('pw_error').classList.remove('hidden');
+                showAdminPasswordError('pw_error', result);
             }
         }
 
@@ -5109,9 +5135,9 @@
             if (result.success) {
                 onAdminLevelActivated();
                 closeAdminLevelModal();
-                showToast("Admin Level aktiviert.");
+                showToast(result.isDefaultPassword ? DEFAULT_ADMIN_PASSWORD_HINT : "Admin Level aktiviert.");
             } else {
-                document.getElementById('adminLevelPwError').classList.remove('hidden');
+                showAdminPasswordError('adminLevelPwError', result);
             }
         }
 
@@ -5181,8 +5207,8 @@
 
         async function changeAdminPassword() {
             const newPw = document.getElementById('new_admin_pw').value.trim();
-            if (newPw.length < 3) {
-                showToast("Das Kennwort muss mindestens 3 Zeichen lang sein.");
+            if (newPw.length < MIN_PASSWORD_LENGTH) {
+                showToast(`Das Kennwort muss mindestens ${MIN_PASSWORD_LENGTH} Zeichen lang sein.`);
                 return;
             }
             const result = await window.electronAPI.adminChangePassword(newPw);
@@ -7581,7 +7607,7 @@
             const wasAdminLevelActive = isAdminLevelActive;
             const loginResult = await window.electronAPI.adminLogin(input);
             if (!loginResult.success) {
-                document.getElementById('delete_dataset_error').classList.remove('hidden');
+                showAdminPasswordError('delete_dataset_error', loginResult);
                 return;
             }
 
@@ -10329,11 +10355,11 @@
         }
 
 
-        function showToast(message) {
+        function showToast(message, durationMs = 3000) {
             const toast = document.getElementById('toast');
             document.getElementById('toastMsg').textContent = message;
             toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => { toast.classList.add('translate-y-20', 'opacity-0'); }, 3000);
+            setTimeout(() => { toast.classList.add('translate-y-20', 'opacity-0'); }, durationMs);
         }
 
     </script>
