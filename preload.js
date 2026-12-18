@@ -71,6 +71,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openSourceRepository: () => ipcRenderer.invoke('app:openSourceRepository'),
     checkUpdateStatus:() => ipcRenderer.invoke('update:checkStatus'),
     installUpdate: () => ipcRenderer.invoke('update:install'),
+    getLastUpdateFailure: () => ipcRenderer.invoke('update:getLastFailure'),
     exportPdf: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:pdf', { barcode, appVersion, appAuthor, options }),
     printDataset: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:print', { barcode, appVersion, appAuthor, options }),
 

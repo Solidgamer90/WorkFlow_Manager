@@ -19,6 +19,9 @@ const crypto = require('crypto');
 
 const META_MIGRATED = 'migrated';
 const META_ADMIN_PASSWORD = 'adminPasswordHash';
+const META_UPDATE_SOURCE = 'updateSource';
+// Gilt, solange kein Admin die Update-Quelle umgestellt hat: 'github' oder 'folder' (Netzlaufwerk).
+const DEFAULT_UPDATE_SOURCE = 'github';
 const NO_RIGHTS = Object.freeze({ isAdmin: false, canWrite: false, confirmed: false });
 
 function ensureSchema(db) {
@@ -106,6 +109,19 @@ function setAdminPasswordHash(db, hash) {
     setMeta(db, META_ADMIN_PASSWORD, hash);
 }
 
+// Update-Quelle (seit 3.50.4 hier statt in config.json): Der Ordner "update"
+// prueft keine Signatur. Liesse sich die Quelle mit einem Editor umstellen,
+// koennte jemand den Schutz der signierten GitHub-Updates umgehen.
+function getUpdateSource(db) {
+    const value = getMeta(db, META_UPDATE_SOURCE);
+    return value === 'github' || value === 'folder' ? value : DEFAULT_UPDATE_SOURCE;
+}
+
+function setUpdateSource(db, source) {
+    if (source !== 'github' && source !== 'folder') throw new Error('Ungültige Update-Quelle.');
+    setMeta(db, META_UPDATE_SOURCE, source);
+}
+
 // Einmalige Uebernahme aus accounts.sqlite und config.json. Danach werden beide
 // fuer die Rechte nie wieder gelesen. legacyAdminHash: bisheriger Hash aus
 // config.json oder null. Rueckgabe: true, wenn gerade uebernommen wurde.
@@ -142,6 +158,9 @@ module.exports = {
     removeAccount,
     getAdminPasswordHash,
     setAdminPasswordHash,
+    DEFAULT_UPDATE_SOURCE,
+    getUpdateSource,
+    setUpdateSource,
     migrateOnce,
     startWithFirstAccount
 };

@@ -9,13 +9,15 @@
  *                 Aufraeumen und Neustart der App klappen.
  *   2. Rollback:  ist ein Ordner gesperrt, bleibt die komplette ALTE Version erhalten.
  *   3. Ungueltige Namen werden abgelehnt.
+ *   4. Kleines Update (app.asar): Erfolg und gesperrte Datei samt Ergebnis-Kuerzel.
+ *   5. Erkennung weiterer Instanzen und Meldungstexte.
  */
 const assert = require('assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { buildRuntimeSwapBatch } = require('../update-shared');
+const { buildRuntimeSwapBatch, buildAsarSwapBatch, findOtherInstances, describeUpdateFailure } = require('../update-shared');
 
 if (process.platform !== 'win32') {
     console.log('Uebersprungen: nur unter Windows.');
@@ -84,7 +86,8 @@ function runBatch(s, options) {
             WFM_UPDATE_STAGE: s.stage,
             WFM_UPDATE_OLD: s.old,
             WFM_UPDATE_EXE: s.relaunchCmd,
-            WFM_UPDATE_LOG: s.log
+            WFM_UPDATE_LOG: s.log,
+            WFM_UPDATE_RESULT: path.join(s.root, 'result.txt')
         }
     }).unref();
     return batchPath;
@@ -110,6 +113,7 @@ async function testSuccess() {
     assert.ok(!fs.existsSync(s.old), 'Backup-Ordner muss entfernt sein');
     assert.ok(!fs.existsSync(s.stage), 'Staging-Ordner muss entfernt sein');
     assert.ok(/erfolgreich/.test(read(s.log)), 'Log muss Erfolg melden');
+    assert.ok(!fs.existsSync(path.join(s.root, 'result.txt')), 'Erfolg schreibt kein Fehler-Kuerzel');
     console.log(`OK  Erfolgsfall (${Date.now() - started} ms)`);
     fs.rmSync(s.root, { recursive: true, force: true });
 }
@@ -144,6 +148,7 @@ async function testRollback() {
     assert.strictEqual(read(path.join(s.install, 'Key.txt')), 'SECRET-KEY');
     assert.ok(!fs.existsSync(s.old), 'Backup-Ordner muss entfernt sein');
     assert.ok(/fehlgeschlagen/.test(read(s.log)), 'Log muss den Rollback melden');
+    assert.strictEqual(read(path.join(s.root, 'result.txt')).trim(), 'rollback');
     console.log(`OK  Rollback bei gesperrtem Ordner (${Date.now() - started} ms)`);
     await sleep(1500);
     try { fs.rmSync(s.root, { recursive: true, force: true }); } catch (err) { /* Sperr-Prozess evtl. noch aktiv - Temp-Ordner, unkritisch */ }
@@ -158,10 +163,64 @@ function testRejectsBadNames() {
     console.log('OK  Ungueltige Namen werden abgelehnt, Batch ist reines ASCII');
 }
 
+async function testAsar(locked) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'wfm-asar-'));
+    const file = name => path.join(root, name);
+    write(file('app.asar'), 'old-asar');
+    write(file('app.asar.update'), 'new-asar');
+    write(file('relaunch.cmd'), '@echo off\r\necho gestartet> "%~dp0relaunched.txt"\r\n');
+    write(file('swap.bat'), buildAsarSwapBatch({ initialWaitSeconds: 1, retries: 2 }));
+
+    // Sperre wie durch ein noch laufendes Programm: Datei ohne Freigabe geoeffnet.
+    let locker = null;
+    if (locked) {
+        locker = spawn('powershell.exe', ['-NoProfile', '-Command',
+            "$f = [IO.File]::Open($env:WFM_LOCK, 'Open', 'Read', 'Read'); Write-Output bereit; Start-Sleep 40"],
+        { env: { ...process.env, WFM_LOCK: file('app.asar') }, stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
+        await new Promise(resolve => locker.stdout.once('data', resolve));
+    }
+    spawn('cmd.exe', ['/c', file('swap.bat')], {
+        detached: true, stdio: 'ignore', windowsHide: true, cwd: os.tmpdir(),
+        env: {
+            ...process.env,
+            WFM_UPDATE_CURRENT: file('app.asar'), WFM_UPDATE_STAGED: file('app.asar.update'), WFM_UPDATE_BACKUP: file('app.asar.bak'),
+            WFM_UPDATE_EXE: file('relaunch.cmd'), WFM_UPDATE_RESULT: file('result.txt')
+        }
+    }).unref();
+    await waitFor(() => fs.existsSync(file('relaunched.txt')), 30000, 'Neustart (app.asar)');
+    if (locker) {
+        const ended = new Promise(resolve => locker.once('exit', resolve));
+        locker.kill();
+        await ended;
+    }
+    assert.strictEqual(read(file('app.asar')), locked ? 'old-asar' : 'new-asar');
+    assert.ok(!fs.existsSync(file('app.asar.update')), 'Geladene Datei muss weg sein');
+    assert.ok(!fs.existsSync(file('app.asar.bak')), 'Backup muss weg sein');
+    assert.strictEqual(fs.existsSync(file('result.txt')) ? read(file('result.txt')).trim() : '', locked ? 'locked' : '');
+    console.log(`OK  Kleines Update, ${locked ? 'gesperrte app.asar bleibt erhalten' : 'Erfolgsfall'}`);
+    await sleep(500);
+    try { fs.rmSync(root, { recursive: true, force: true }); } catch (err) { /* Temp-Ordner, unkritisch */ }
+}
+
+function testInstances() {
+    // 100 = diese App, 101/102 ihre Hilfsprozesse
+    const own = '100;1;main\r\n101;100;child\r\n102;55;child\r\n';
+    assert.strictEqual(findOtherInstances(own, 100, [100, 101, 102]), null);
+    assert.strictEqual(findOtherInstances(own + '200;1;main\r\n201;200;child', 100, [100, 101, 102]), 'window');
+    assert.strictEqual(findOtherInstances(own + '201;200;child', 100, [100, 101, 102]), 'background');
+    assert.strictEqual(findOtherInstances('', 100), null);
+    assert.strictEqual(findOtherInstances('unerwartete Ausgabe', 100), null);
+    for (const code of ['locked', 'rollback', 'move', '']) {
+        assert.match(describeUpdateFailure('3.60.0', code), /3\.60\.0 konnte nicht installiert werden/);
+    }
+    console.log('OK  Weitere Instanzen werden erkannt, Meldungen vorhanden');
+}
+
 (async () => {
     testRejectsBadNames();
-    await testSuccess();
-    await testRollback();
+    testInstances();
+    // Unabhaengige Temp-Ordner, daher gleichzeitig
+    await Promise.all([testSuccess(), testRollback(), testAsar(false), testAsar(true)]);
     console.log('Alle Tausch-Tests bestanden.');
 })().catch(err => {
     console.error('FEHLER:', err.message);

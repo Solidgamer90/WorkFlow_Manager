@@ -39,10 +39,10 @@ const source = [
         'initializeAccountRights', 'removeAdminPasswordFromConfig', 'getOwnAccountRights', 'requireAccount',
         'assertPasswordLength', 'saveAccountRights', 'assertNotLastAdmin', 'changeAccountPassword',
         'tryLoginWithCredentials', 'createUserError', 'clearAdminSession', 'refreshLoggedInAdminAccountStatus',
-        'requireAdminSession', 'requireWriteAccess'].map(sliceFunction),
+        'requireAdminSession', 'requireWriteAccess', 'getUpdateSource'].map(sliceFunction),
     ...['admin:login', 'admin:autoUnlock', 'admin:changePassword', 'accounts:list', 'accounts:create',
         'accounts:resetPassword', 'accounts:setCanWrite', 'accounts:setIsAdmin', 'accounts:delete',
-        'account:changeOwnPassword'].map(sliceHandler)
+        'account:changeOwnPassword', 'config:setUpdateSource'].map(sliceHandler)
 ].join('\n');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'workflow-manager-rights-test-'));
@@ -59,6 +59,8 @@ function createInstance() {
     const context = vm.createContext({
         console: { error() {}, warn() {}, log() {} },
         fs, os, crypto, Buffer, process, Date, CONFIG_PATH, DB_PATH, dbFunctions, userRights,
+        lastUpdateSourceRead: 0, cachedUpdateSource: userRights.DEFAULT_UPDATE_SOURCE, UPDATE_SOURCE_REREAD_MS: 0,
+        refreshGithubIfEnabled() {},
         databaseKey: key, db: null, accountsDb: null, currentConfig: null,
         loggedInUsername: null, loggedInCanWrite: false, loginAccountRow: null, loginRightsConfirmed: false,
         loggedInIsAdminAccount: false, adminSessionUnlocked: false, adminSessionSource: null,
@@ -128,6 +130,21 @@ app.whenReady().then(async () => {
         assert.equal(await leser.canWrite(), false);
         assert.ok(!fs.readFileSync(DB_PATH).includes(Buffer.from('account_rights')), 'Datenbank ist verschluesselt');
         console.log('PASS: rights and admin password move into the encrypted database');
+
+        // Update-Quelle: nur ein Admin stellt um, config.json zaehlt nicht
+        const sourceOf = app => { app.context.lastUpdateSourceRead = 0; return app.context.getUpdateSource(); };
+        const configBefore = fs.readFileSync(CONFIG_PATH);
+        assert.equal(sourceOf(leser), userRights.DEFAULT_UPDATE_SOURCE, 'ohne Eintrag gilt der Standard');
+        await leser.fails(/Admin Level/, 'config:setUpdateSource', 'folder');
+        await chef.fails(/Ungültige/, 'config:setUpdateSource', 'sonstwo');
+        await chef.ok('config:setUpdateSource', 'github');
+        fs.writeFileSync(CONFIG_PATH, JSON.stringify({ ...JSON.parse(configBefore), updateSource: 'folder' }));
+        leser.context.currentConfig = leser.context.loadConfig();
+        assert.equal(sourceOf(leser), 'github', 'Eintrag in config.json wird ignoriert');
+        fs.writeFileSync(CONFIG_PATH, configBefore);
+        await chef.ok('config:setUpdateSource', 'folder');
+        assert.equal(sourceOf(leser), 'folder', 'Umstellung kommt bei anderen Instanzen an');
+        console.log('PASS: update source lives in the encrypted database');
 
         // 2. Manipulation von accounts.sqlite und config.json wirkt nicht
         accountsDb.prepare("UPDATE accounts SET is_admin = 1, can_write = 1 WHERE username = 'leser'").run();

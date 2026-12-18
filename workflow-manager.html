@@ -1044,7 +1044,7 @@
                 <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                     <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
                         <span class="flex items-center gap-2">
-                            <i data-lucide="message-circle" class="w-5 h-5 text-purple-500"></i> Team-Chat
+                            <i data-lucide="message-circle" class="w-5 h-5 text-indigo-500"></i> Team-Chat
                         </span>
                         <button onclick="toggleAdminCard('teamChat')" id="teamChatToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
                             <i data-lucide="chevron-down" class="w-5 h-5"></i>
@@ -1845,6 +1845,9 @@
 
                 <p id="updateMandatoryText" class="hidden text-xs text-center font-medium rounded p-2 mb-4"></p>
 
+                <!-- Warum die Installation nicht ging (z.B. Programm noch einmal offen) -->
+                <p id="updateErrorText" class="hidden text-xs text-left rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200 whitespace-pre-wrap"></p>
+
                 <div class="flex gap-2">
                     <button id="updateLaterBtn" onclick="closeUpdateAvailableModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Später</button>
                     <button onclick="installUpdateNow()" id="installUpdateBtn" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Jetzt installieren</button>
@@ -2336,7 +2339,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.50.3";
+        const APP_VERSION = "3.50.4";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -2464,6 +2467,7 @@
             // und dem Update-Check stehen, nicht danach.
             await checkTermsIfNeeded();
             await initSession();
+            showUpdateError(await window.electronAPI.getLastUpdateFailure());
             checkForUpdate();
             startUpdatePolling();
         };
@@ -4748,7 +4752,16 @@
             showHeaderUpdateButton();
         }
 
+        // Fehlertext im Update-Fenster ('' blendet ihn aus). Bleibt stehen, bis
+        // erneut installiert wird - ein Toast waere zu schnell wieder weg.
+        function showUpdateError(text) {
+            const el = document.getElementById('updateErrorText');
+            el.textContent = text || '';
+            el.classList.toggle('hidden', !text);
+        }
+
         async function installUpdateNow() {
+            showUpdateError('');
             const btn = document.getElementById('installUpdateBtn');
             btn.disabled = true;
             btn.textContent = pendingUpdateInfo && (pendingUpdateInfo.kind === 'runtime' || pendingUpdateInfo.source === 'github')
@@ -4757,7 +4770,7 @@
 
             const result = await window.electronAPI.installUpdate();
             if (!result.success) {
-                showToast(result.error);
+                showUpdateError(result.error);
                 btn.disabled = false;
                 btn.textContent = 'Jetzt installieren';
                 return;

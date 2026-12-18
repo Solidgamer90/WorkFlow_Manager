@@ -1205,11 +1205,7 @@ const DEFAULT_CONFIG = {
     // "Zeitstempel manuell waehlen" (seit 3.44.0, Testphase): Nutzer duerfen
     // einer Einzelbuchung einen anderen Zeitstempel (wann gearbeitet wurde)
     // geben. Der Erfassungszeitpunkt wird trotzdem immer automatisch gespeichert.
-    timeTrackingManualTimestamp: false,
-    // Woher Updates kommen: 'folder' = Ordner "update" im gemeinsamen Datenordner
-    // (Netzlaufwerk), 'github' = signierte Releases auf GitHub.
-    // Standard ist GitHub - auch wenn der Eintrag in einer bestehenden config.json fehlt.
-    updateSource: 'github'
+    timeTrackingManualTimestamp: false
 };
 
 function hashPassword(plainPassword) {
@@ -1931,8 +1927,8 @@ ipcMain.handle('config:get', () => {
         // Stammdatenfeld, in das der Barcode im Admin Bereich (2a) automatisch
         // uebernommen wird (seit 3.38.0). '' = aus.
         barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
-        // Update-Quelle (seit 3.50.1, Standard GitHub seit 3.50.2): 'folder' (Netzlaufwerk) oder 'github'
-        updateSource: currentConfig.updateSource === 'folder' ? 'folder' : 'github'
+        // Update-Quelle: 'folder' (Netzlaufwerk) oder 'github' - aus der Datenbank, nicht aus config.json
+        updateSource: getUpdateSource()
     };
 });
 
@@ -1941,12 +1937,15 @@ ipcMain.handle('config:setUpdateSource', async (event, source) => {
     if (source !== 'folder' && source !== 'github') {
         return { success: false, error: 'Ungültige Update-Quelle.' };
     }
-    const result = await updateConfigAsAdmin(cfg => { cfg.updateSource = source; });
-    if (result.success) {
-        lastUpdateSourceRead = 0;
-        if (source === 'github') refreshGithubIfEnabled();
+    try {
+        await requireAdminSession();
+        await dbFunctions.withRetry(() => userRights.setUpdateSource(db, source), 'setUpdateSource');
+    } catch (err) {
+        return { success: false, error: err && err.message ? err.message : String(err) };
     }
-    return result;
+    lastUpdateSourceRead = 0;
+    if (source === 'github') refreshGithubIfEnabled();
+    return { success: true };
 });
 
 // Erlaubte Zielfelder fuer die automatische Barcode-Uebernahme. "feld6"
@@ -4373,6 +4372,10 @@ const UPDATE_PUBLIC_KEY = require('./update-public-key');
 
 const UPDATE_STAGE_DIR_NAME = '_wfm_update_new';
 const UPDATE_OLD_DIR_NAME = '_wfm_update_old';
+// Merkzettel fuer den naechsten Start: welche Version gerade eingesetzt wird und
+// (nur bei Misserfolg, vom Batch-Skript geschrieben) warum es nicht geklappt hat.
+const UPDATE_PENDING_FILE_NAME = '_wfm_update_pending.json';
+const UPDATE_RESULT_FILE_NAME = '_wfm_update_result.txt';
 const UPDATE_MANIFEST_MAX_BYTES = 256 * 1024;
 
 let cachedRuntimeKey = null;
@@ -4396,6 +4399,7 @@ const githubUpdate = {
     promise: null
 };
 let lastUpdateSourceRead = 0;
+let cachedUpdateSource = userRights.DEFAULT_UPDATE_SOURCE;
 
 let githubSourceInstance = null;
 function getGithubSource() {
@@ -4411,18 +4415,20 @@ function getGithubSource() {
     return githubSourceInstance;
 }
 
-// 'folder' oder 'github'. Die Einstellung steht zentral in der config.json; damit
+// 'folder' oder 'github'. Die Einstellung steht zentral in der verschluesselten
+// Datenbank (siehe userRights.js, ein Eintrag in config.json zaehlt nicht); damit
 // laufende Instanzen eine Umstellung bemerken, wird sie alle paar Minuten neu gelesen.
 function getUpdateSource() {
     const now = Date.now();
     if (now - lastUpdateSourceRead > UPDATE_SOURCE_REREAD_MS) {
-        lastUpdateSourceRead = now;
         try {
-            const fresh = loadConfigReadOnly();
-            if (fresh) currentConfig = fresh;
-        } catch (err) { /* letzten bekannten Stand behalten */ }
+            if (db) {
+                cachedUpdateSource = userRights.getUpdateSource(db);
+                lastUpdateSourceRead = now;
+            }
+        } catch (err) { /* letzten bekannten Stand behalten, beim naechsten Mal erneut lesen */ }
     }
-    return currentConfig && currentConfig.updateSource === 'folder' ? 'folder' : 'github';
+    return cachedUpdateSource;
 }
 
 function refreshGithubManifest() {
@@ -4676,6 +4682,15 @@ async function checkGithubStatus() {
     };
 }
 
+// Meldung zum letzten, gescheiterten Austausch ('' = keiner). Wird einmal pro
+// Programmstart ermittelt und vom Renderer im Update-Fenster angezeigt.
+let lastUpdateFailure = null;
+ipcMain.handle('update:getLastFailure', () => {
+    if (!app.isPackaged) return '';
+    if (lastUpdateFailure === null) lastUpdateFailure = readLastUpdateFailure();
+    return lastUpdateFailure;
+});
+
 ipcMain.handle('update:checkStatus', async () => {
     // Auto-Update ergibt nur im gepackten Zustand Sinn (im Entwicklungsmodus
     // gibt es kein app.asar, aus dem/in das kopiert werden könnte).
@@ -4808,7 +4823,15 @@ const CHANGED_DURING_PREPARATION_ERROR = 'Das Update wurde während der Vorberei
 
 // Gemeinsamer Start des losgeloesten Batch-Skripts, das den Austausch NACH dem
 // Beenden der App uebernimmt. Pfade kommen ueber Umgebungsvariablen (siehe unten).
-function launchSwapBatch(batchContent, env) {
+function launchSwapBatch(batchContent, env, version) {
+    const pendingFile = path.join(getAppInstallDir(), UPDATE_PENDING_FILE_NAME);
+    const resultFile = path.join(getAppInstallDir(), UPDATE_RESULT_FILE_NAME);
+    removeQuietly(resultFile);
+    try {
+        fs.writeFileSync(pendingFile, JSON.stringify({ version, startedAt: Date.now() }), 'utf-8');
+    } catch (err) {
+        console.warn('[Update] Merkzettel nicht schreibbar:', err.message); // nur die Fehlermeldung entfaellt
+    }
     const batchPath = path.join(os.tmpdir(), `workflow-manager-update-${process.pid}-${Date.now()}.bat`);
     fs.writeFileSync(batchPath, batchContent, 'ascii');
     require('child_process').spawn('cmd.exe', ['/c', batchPath], {
@@ -4817,8 +4840,60 @@ function launchSwapBatch(batchContent, env) {
         windowsHide: true,
         // Nicht im Programmordner starten, der gleich umbenannt wird.
         cwd: os.tmpdir(),
-        env: { ...process.env, ...env }
+        env: { ...process.env, WFM_UPDATE_RESULT: resultFile, ...env }
     }).unref();
+}
+
+// Beim Start: Hat der letzte Austausch nicht geklappt? Liefert die Meldung fuers
+// Update-Fenster oder ''. Laeuft der Austausch evtl. noch (App von Hand gestartet),
+// bleibt der Merkzettel fuer den naechsten Start liegen.
+const UPDATE_SWAP_MAX_MS = 90 * 1000;
+
+function readLastUpdateFailure() {
+    const pendingFile = path.join(getAppInstallDir(), UPDATE_PENDING_FILE_NAME);
+    const resultFile = path.join(getAppInstallDir(), UPDATE_RESULT_FILE_NAME);
+    try {
+        if (!fs.existsSync(pendingFile)) return '';
+        const pending = JSON.parse(fs.readFileSync(pendingFile, 'utf-8'));
+        const code = fs.existsSync(resultFile) ? fs.readFileSync(resultFile, 'utf-8').trim() : '';
+        const failed = updateShared.isBelowMinVersion(app.getVersion(), pending.version);
+        if (failed && !code && Date.now() - pending.startedAt < UPDATE_SWAP_MAX_MS) return '';
+        removeQuietly(pendingFile);
+        removeQuietly(resultFile);
+        if (!failed) return '';
+        const message = updateShared.describeUpdateFailure(pending.version, code);
+        console.warn('[Update] ' + message);
+        return message;
+    } catch (err) {
+        removeQuietly(pendingFile);
+        return '';
+    }
+}
+
+// Sucht weitere Prozesse DIESER Installation (gleicher EXE-Pfad), bevor etwas
+// geladen wird - sie wuerden die app.asar sperren und den Austausch scheitern
+// lassen. Laesst sich das nicht pruefen (z.B. PowerShell gesperrt), geht es ohne
+// Pruefung weiter; scheitert der Austausch dann, meldet es der naechste Start.
+function findOtherRunningInstances() {
+    const script = "Get-CimInstance Win32_Process -Property ProcessId,ParentProcessId,ExecutablePath,CommandLine"
+        + " | Where-Object { $_.ExecutablePath -eq $env:WFM_EXE_PATH }"
+        + " | ForEach-Object { $t = 'main'; if ($_.CommandLine -like '*--type=*') { $t = 'child' };"
+        + " '{0};{1};{2}' -f $_.ProcessId, $_.ParentProcessId, $t }";
+    const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+    return new Promise(resolve => {
+        require('child_process').execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {
+            windowsHide: true,
+            timeout: 15 * 1000,
+            env: { ...process.env, WFM_EXE_PATH: process.execPath }
+        }, (err, stdout) => {
+            if (err) {
+                console.warn('[Update] Laufende Programme konnten nicht geprüft werden:', err.message);
+                resolve(null);
+                return;
+            }
+            resolve(updateShared.findOtherInstances(stdout, process.pid, app.getAppMetrics().map(metric => metric.pid)));
+        });
+    });
 }
 
 async function installAsarUpdate(plan) {
@@ -4864,7 +4939,7 @@ async function installAsarUpdate(plan) {
     // nicht sofort - Fenster schliessen, DB-Verbindung trennen und Electrons
     // eigenes Aufraeumen brauchen etwas Zeit (auch Virenscanner koennen sich
     // kurz in den Dateizugriff haengen). Das "ren" wird deshalb bei einer
-    // Sperre bis zu UPDATE_SWAP_RETRY_ATTEMPTS mal im Sekundentakt wiederholt.
+    // Sperre bis zu 10 mal im Sekundentakt wiederholt.
     // Schlaegt es nach allen Versuchen WEITERHIN fehl, wird der Austausch sauber
     // abgebrochen und die bisherige, unangetastete Version neu gestartet - der
     // Nutzer sieht dank des Update-Buttons im Header weiterhin, dass ein Update
@@ -4882,43 +4957,7 @@ async function installAsarUpdate(plan) {
     // pausen waren dadurch praktisch wirkungslos (alle Versuche binnen einer
     // Sekunde, dann startete die ALTE Version neu). "ping -n N+1" wartet
     // zuverlaessig N Sekunden, unabhaengig von stdin.
-    const UPDATE_SWAP_INITIAL_WAIT_SECONDS = 5;
-    const UPDATE_SWAP_RETRY_ATTEMPTS = 10; // bei 1s Abstand bis zu 10s zusaetzliche Wartezeit
-    const backupAsarName = path.basename(backupAsarPath);
-    const currentAsarName = path.basename(currentAsarPath);
-    const batchContent = [
-        '@echo off',
-        'setlocal',
-        'set "CURRENT=%WFM_UPDATE_CURRENT%"',
-        'set "STAGED=%WFM_UPDATE_STAGED%"',
-        'set "BACKUP=%WFM_UPDATE_BACKUP%"',
-        'set "APPEXE=%WFM_UPDATE_EXE%"',
-        `set RETRIES=${UPDATE_SWAP_RETRY_ATTEMPTS}`,
-        `ping -n ${UPDATE_SWAP_INITIAL_WAIT_SECONDS + 1} 127.0.0.1 >nul`,
-        'if exist "%BACKUP%" del /f /q "%BACKUP%"',
-        ':renameloop',
-        `ren "%CURRENT%" "${backupAsarName}"`,
-        'if not errorlevel 1 goto renamed',
-        'set /a RETRIES-=1',
-        'if %RETRIES% gtr 0 (',
-        '    ping -n 2 127.0.0.1 >nul',
-        '    goto renameloop',
-        ')',
-        // Nach allen Versuchen weiterhin gesperrt - Austausch abbrechen, die
-        // bisherige app.asar wurde nie angetastet (ren ist nie geglueckt).
-        'if exist "%STAGED%" del /f /q "%STAGED%"',
-        'goto relaunch',
-        ':renamed',
-        'move /y "%STAGED%" "%CURRENT%"',
-        'if exist "%CURRENT%" (',
-        '    del /f /q "%BACKUP%"',
-        ') else (',
-        `    ren "%BACKUP%" "${currentAsarName}"`,
-        ')',
-        ':relaunch',
-        'start "" "%APPEXE%"',
-        'del "%~f0"'
-    ].join('\r\n');
+    const batchContent = updateShared.buildAsarSwapBatch();
 
     try {
         launchSwapBatch(batchContent, {
@@ -4926,7 +4965,7 @@ async function installAsarUpdate(plan) {
             WFM_UPDATE_STAGED: stagedAsarPath,
             WFM_UPDATE_BACKUP: backupAsarPath,
             WFM_UPDATE_EXE: exePath
-        });
+        }, plan.version);
     } catch (err) {
         // Staging-Datei wieder aufraeumen, da der Austausch nie stattfinden wird.
         removeQuietly(stagedAsarPath);
@@ -5026,7 +5065,7 @@ async function installRuntimeUpdate(plan) {
             WFM_UPDATE_OLD: oldDir,
             WFM_UPDATE_EXE: process.execPath,
             WFM_UPDATE_LOG: path.join(os.tmpdir(), 'workflow-manager-update.log')
-        });
+        }, plan.version);
     } catch (err) {
         cleanup();
         return {
@@ -5091,6 +5130,16 @@ ipcMain.handle('update:install', async () => {
 
     updateInstallInProgress = true;
     try {
+        const others = await findOtherRunningInstances();
+        if (others) {
+            updateInstallInProgress = false;
+            return {
+                success: false,
+                error: others === 'window'
+                    ? 'Der Workflow Manager ist auf diesem PC noch einmal geöffnet. Bitte schließe das andere Fenster und versuche es erneut. Ist keins zu sehen, beende „Workflow Manager“ im Task-Manager oder starte den PC neu.'
+                    : 'Ein Rest des Workflow Managers läuft noch im Hintergrund und sperrt die Programmdateien. Bitte beende „Workflow Manager“ im Task-Manager oder starte den PC neu und versuche es erneut.'
+            };
+        }
         const result = await installUpdate();
         // Nur bei Erfolg bleibt das Flag gesetzt (die App beendet sich dann).
         if (!result.success) updateInstallInProgress = false;

@@ -96,6 +96,7 @@ const overrides = {
     getReleaseInfo: () => ({ builtAt: now, notes: readUpdateNotes() }),
     getThirdPartyNotices: () => readRootFile('THIRD-PARTY-NOTICES.txt'),
     openSourceRepository: () => ({ success: true }),
+    getLastUpdateFailure: () => '',
     checkUpdateStatus: () => ({ success: true, data: { available: false } }),
     'db.ping': () => ({ success: true }),
     'db.getStatusOptions': () => ({ success: true, data: statusOptions }),

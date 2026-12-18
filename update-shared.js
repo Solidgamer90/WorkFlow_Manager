@@ -235,6 +235,81 @@ function isSafeItemName(name) {
 }
 
 /**
+ * Batch-Datei fuer den Tausch der app.asar NACH Beenden der App (kleines Update).
+ * Pfade kommen ueber Umgebungsvariablen, die Datei selbst ist reines ASCII.
+ * Scheitert der Tausch, bleibt bzw. kommt die alte app.asar zurueck, und der
+ * Grund steht als Kuerzel in WFM_UPDATE_RESULT (siehe describeUpdateFailure).
+ */
+function buildAsarSwapBatch({ initialWaitSeconds = 5, retries = 10 } = {}) {
+    return [
+        '@echo off',
+        'setlocal',
+        'set "CURRENT=%WFM_UPDATE_CURRENT%"',
+        'set "STAGED=%WFM_UPDATE_STAGED%"',
+        'set "BACKUP=%WFM_UPDATE_BACKUP%"',
+        'set "APPEXE=%WFM_UPDATE_EXE%"',
+        'set "RESULT=%WFM_UPDATE_RESULT%"',
+        `set RETRIES=${retries}`,
+        `ping -n ${initialWaitSeconds + 1} 127.0.0.1 >nul`,
+        'if exist "%BACKUP%" del /f /q "%BACKUP%"',
+        ':renameloop',
+        'ren "%CURRENT%" "app.asar.bak"',
+        'if not errorlevel 1 goto renamed',
+        'set /a RETRIES-=1',
+        'if %RETRIES% gtr 0 (',
+        '    ping -n 2 127.0.0.1 >nul',
+        '    goto renameloop',
+        ')',
+        // Nach allen Versuchen weiterhin gesperrt - Austausch abbrechen, die
+        // bisherige app.asar wurde nie angetastet (ren ist nie geglueckt).
+        'if exist "%STAGED%" del /f /q "%STAGED%"',
+        'echo locked> "%RESULT%"',
+        'goto relaunch',
+        ':renamed',
+        'move /y "%STAGED%" "%CURRENT%"',
+        'if exist "%CURRENT%" (',
+        '    del /f /q "%BACKUP%"',
+        ') else (',
+        '    ren "%BACKUP%" "app.asar"',
+        '    echo move> "%RESULT%"',
+        ')',
+        ':relaunch',
+        'start "" "%APPEXE%"',
+        'del "%~f0"'
+    ].join('\r\n');
+}
+
+// Meldung fuer den naechsten Start, wenn der Tausch nicht geklappt hat.
+function describeUpdateFailure(version, code) {
+    const intro = `Das Update auf Version ${version} konnte nicht installiert werden. `;
+    if (code === 'locked' || code === 'rollback') {
+        return intro + 'Die Programmdateien waren gesperrt, vermutlich durch einen noch laufenden Workflow Manager oder einen Virenscanner. '
+            + 'Bitte alle Fenster des Workflow Managers schließen (hilft das nicht: PC neu starten) und es erneut versuchen.';
+    }
+    if (code === 'move') {
+        return intro + 'Die neue Programmdatei konnte nicht eingesetzt werden, die bisherige Version wurde wiederhergestellt. Bitte erneut versuchen.';
+    }
+    return intro + 'Der Austausch der Programmdateien wurde nicht abgeschlossen. Bitte erneut versuchen.';
+}
+
+/**
+ * Laufen aus demselben Programmordner noch andere Prozesse des Workflow Managers?
+ * rows: "pid;parentPid;main|child" je Zeile. Die eigenen Prozesse (ownPids und
+ * Kinder von ownPid) zaehlen nicht.
+ * Rueckgabe: null (nichts gefunden), 'window' (weitere Instanz) oder 'background'
+ * (nur Hilfsprozesse ohne Hauptprozess, also ein haengengebliebener Rest).
+ */
+function findOtherInstances(rows, ownPid, ownPids = []) {
+    const own = new Set([ownPid, ...ownPids]);
+    const others = String(rows || '').split(/\r?\n/)
+        .map(line => /^(\d+);(\d+);(main|child)$/.exec(line.trim()))
+        .filter(Boolean)
+        .filter(match => !own.has(Number(match[1])) && Number(match[2]) !== ownPid);
+    if (others.length === 0) return null;
+    return others.some(match => match[3] === 'main') ? 'window' : 'background';
+}
+
+/**
  * Batch-Datei fuer den Ordner-Tausch NACH Beenden der App.
  *
  * items: Namen der obersten Ebene des neuen Programmordners (die EXE zuerst -
@@ -265,6 +340,7 @@ function buildRuntimeSwapBatch({ items, initialWaitSeconds = 5, retries = 15 }) 
         'set "OLD=%WFM_UPDATE_OLD%"',
         'set "APPEXE=%WFM_UPDATE_EXE%"',
         'set "LOG=%WFM_UPDATE_LOG%"',
+        'set "RESULT=%WFM_UPDATE_RESULT%"',
         `set "TRIES=${retries}"`,
         'goto main',
         '',
@@ -319,6 +395,7 @@ function buildRuntimeSwapBatch({ items, initialWaitSeconds = 5, retries = 15 }) 
     }
     lines.push(
         'echo %date% %time% Runtime-Update fehlgeschlagen - alte Version wiederhergestellt >> "%LOG%"',
+        'echo rollback> "%RESULT%"',
         'goto finish',
         '',
         ':success',
@@ -354,5 +431,8 @@ module.exports = {
     isBelowMinVersion,
     planSignature,
     isSafeItemName,
+    buildAsarSwapBatch,
+    describeUpdateFailure,
+    findOtherInstances,
     buildRuntimeSwapBatch
 };

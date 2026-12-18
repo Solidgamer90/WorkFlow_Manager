@@ -120,6 +120,9 @@ Daten nicht mehr richtig lesen können (so war es bei 3.49.0 mit den Kontorechte
   wird sie automatisch wiederhergestellt, das Programm startet weiter.
 - Beim großen Update wird der Programmordner ausgetauscht. Bei einem Fehler wird
   die alte Version zurückgespielt und der Vorgang im Log vermerkt.
+- Vor dem Laden prüft das Programm, ob es aus demselben Ordner noch einmal läuft,
+  und bricht dann mit einem Hinweis ab. Scheitert der Austausch trotzdem, steht der
+  Grund beim nächsten Start im Update-Fenster.
 - Die Daten (Datenbanken, `config.json`, `local-settings.json`) liegen außerhalb
   und werden nie angetastet.
 - Ein Update kann ohne Netzlaufwerk-Zugriff nicht installiert werden. Der Nutzer
@@ -130,7 +133,9 @@ Den Ablauf testet `npm run test:update`.
 ### Update-Quelle GitHub
 
 Im Admin Bereich (Karte „Update-Quelle“) lässt sich zwischen **Netzlaufwerk** (wie oben)
-und **GitHub** umstellen. Die Einstellung gilt für alle Nutzer. **Standard ist GitHub**, auch bei bestehenden Installationen ohne Eintrag in der `config.json`.
+und **GitHub** umstellen. Die Einstellung gilt für alle Nutzer. **Standard ist GitHub**, solange kein Admin umstellt. Sie liegt in der verschlüsselten
+Datenbank, damit sie niemand mit einem Editor ändern kann: Der Ordner `update` prüft keine
+Signatur, dort sollte nur der Verteiler Schreibrechte haben.
 
 Bei GitHub holt jedes Programm beim Start und danach stündlich `manifest.json` und
 `manifest.sig` vom neuesten Release (`releases/latest/download/…`). Ohne gültige

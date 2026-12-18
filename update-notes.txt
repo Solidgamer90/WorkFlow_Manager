@@ -1,3 +1,15 @@
+Version 3.50.4
+
+Neu:
+- Updates: Ist der Workflow Manager noch einmal geöffnet, weist das Update-Fenster vor der Installation darauf hin.
+- Updates: Klappt eine Installation nicht, steht der Grund beim nächsten Start im Update-Fenster.
+
+Geändert:
+- Die Update-Quelle liegt jetzt verschlüsselt in der Datenbank.
+- Admin Bereich: Das Symbol der Karte „Team-Chat“ ist jetzt blau wie bei den anderen Karten.
+
+----------------------------------------
+
 Version 3.50.3
 
 Behoben:
