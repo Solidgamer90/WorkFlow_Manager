@@ -4184,7 +4184,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             </tbody>
         </table>
 
-        <p class="footer">Workflow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''}${appAuthor ? ' · ' + escapeHtml(appAuthor) : ''} - automatisch generierter Export</p>
+        <p class="footer">Workflow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''} - automatisch generierter Export</p>
     </body>
     </html>`;
 }
