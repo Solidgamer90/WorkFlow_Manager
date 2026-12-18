@@ -354,10 +354,10 @@
                         <span id="stammdatenCollapsedSummary" class="hidden text-xs font-normal text-gray-500 font-mono"></span>
                     </h3>
                     <div class="flex gap-2 items-center flex-wrap">
-                        <button onclick="exportDatasetPdf()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button onclick="openExportOptions('pdf')" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
                             <i data-lucide="file-down" class="w-4 h-4"></i> PDF exportieren
                         </button>
-                        <button onclick="printDataset()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button onclick="openExportOptions('print')" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
                             <i data-lucide="printer" class="w-4 h-4"></i> Drucken
                         </button>
                         <button onclick="openStammdatenHistoryModal()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
@@ -1287,6 +1287,28 @@
     </div>
 
     <!-- Delete Dataset Modal (Passwort erforderlich) -->
+    <!-- Druck/PDF: Auswahl vor dem Erzeugen (seit 3.50.0), gemerkt pro PC -->
+    <div id="exportOptionsModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-100">
+            <div class="p-6">
+                <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="printer" class="w-6 h-6 text-indigo-600"></i>
+                </div>
+                <h3 id="exportOptionsTitle" class="text-lg font-bold text-center text-gray-800 mb-4">Drucken</h3>
+                <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                    <input type="checkbox" id="exportIncludeHistory" class="cursor-pointer" checked> Änderungsverlauf mit ausgeben
+                </label>
+                <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer" style="margin-bottom:20px">
+                    <input type="checkbox" id="exportHideEmptyFields" class="cursor-pointer"> Leere Stammdaten-Felder ausblenden
+                </label>
+                <div class="flex gap-2">
+                    <button onclick="closeExportOptions()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
+                    <button onclick="confirmExportOptions()" id="exportOptionsConfirm" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Drucken</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="deleteDatasetModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-100">
             <div class="p-6">
@@ -2248,7 +2270,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.49.0";
+        const APP_VERSION = "3.50.0";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -7561,11 +7583,48 @@
         }
 
         // --- LÖSCHEN VON DATENSÄTZEN (MIT PASSWORT) ---
-        async function exportDatasetPdf() {
+        // Auswahl vor Druck/PDF-Export. Die Haken werden pro PC gemerkt
+        // (uiPrefs.exportIncludeHistory / exportHideEmptyFields). Standard wie
+        // bisher: mit Verlauf, alle Felder.
+        let exportOptionsMode = null;
+
+        async function openExportOptions(mode) {
+            if (!currentBarcode) return;
+            exportOptionsMode = mode;
+            let prefs = null;
+            try { prefs = await window.electronAPI.getUiPrefs(); } catch (err) { /* Standard */ }
+            document.getElementById('exportIncludeHistory').checked = !prefs || prefs.exportIncludeHistory !== false;
+            document.getElementById('exportHideEmptyFields').checked = !!(prefs && prefs.exportHideEmptyFields);
+            const label = mode === 'pdf' ? 'PDF exportieren' : 'Drucken';
+            document.getElementById('exportOptionsTitle').textContent = label;
+            document.getElementById('exportOptionsConfirm').textContent = mode === 'pdf' ? 'Exportieren' : 'Drucken';
+            document.getElementById('exportOptionsModal').classList.remove('hidden');
+        }
+
+        function closeExportOptions() {
+            exportOptionsMode = null;
+            document.getElementById('exportOptionsModal').classList.add('hidden');
+        }
+
+        async function confirmExportOptions() {
+            const mode = exportOptionsMode;
+            const options = {
+                includeHistory: document.getElementById('exportIncludeHistory').checked,
+                hideEmptyFields: document.getElementById('exportHideEmptyFields').checked
+            };
+            closeExportOptions();
+            if (!mode || !currentBarcode) return;
+            // Merken ist Komfort - ein Fehler hier darf den Export nicht verhindern.
+            Promise.resolve(window.electronAPI.setUiPref('exportIncludeHistory', options.includeHistory)).catch(() => {});
+            Promise.resolve(window.electronAPI.setUiPref('exportHideEmptyFields', options.hideEmptyFields)).catch(() => {});
+            if (mode === 'pdf') await exportDatasetPdf(options); else await printDataset(options);
+        }
+
+        async function exportDatasetPdf(options) {
             if (!currentBarcode) return;
 
             showToast("PDF wird erstellt...");
-            const result = await window.electronAPI.exportPdf(currentBarcode, APP_VERSION, APP_AUTHOR);
+            const result = await window.electronAPI.exportPdf(currentBarcode, APP_VERSION, APP_AUTHOR, options);
 
             if (result.canceled) return; // Nutzer hat den Speichern-Dialog abgebrochen
             if (!result.success) {
@@ -7575,11 +7634,11 @@
             showToast("PDF wurde erfolgreich gespeichert!");
         }
 
-        async function printDataset() {
+        async function printDataset(options) {
             if (!currentBarcode) return;
 
             showToast("Druckdialog wird geöffnet...");
-            const result = await window.electronAPI.printDataset(currentBarcode, APP_VERSION, APP_AUTHOR);
+            const result = await window.electronAPI.printDataset(currentBarcode, APP_VERSION, APP_AUTHOR, options);
 
             if (result.canceled) return; // Nutzer hat den Druckdialog abgebrochen
             if (!result.success) {

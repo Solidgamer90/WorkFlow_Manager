@@ -2463,7 +2463,10 @@ const UI_PREF_VALIDATORS = {
     darkMode: isBoolean,
     kanbanColumnOrder: isKanbanColumnOrder,
     // Nummern vor den Arbeitsschritten anzeigen (seit 3.40.0)
-    showStepNumbers: isBoolean
+    showStepNumbers: isBoolean,
+    // Optionen fuer Druck und PDF-Export (seit 3.50.0)
+    exportIncludeHistory: isBoolean,
+    exportHideEmptyFields: isBoolean
 };
 const ALLOWED_UI_PREF_KEYS = new Set(Object.keys(UI_PREF_VALIDATORS));
 
@@ -4060,7 +4063,15 @@ async function loadStammdatenFieldLabels() {
     return labels;
 }
 
-function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels) {
+// options (seit 3.50.0): includeHistory (Standard an) und hideEmptyFields
+// (Standard aus) - ohne Angabe sieht der Ausdruck aus wie bisher.
+function normalizeReportOptions(options) {
+    const o = options && typeof options === 'object' ? options : {};
+    return { includeHistory: o.includeHistory !== false, hideEmptyFields: o.hideEmptyFields === true };
+}
+
+function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options) {
+    const { includeHistory, hideEmptyFields } = normalizeReportOptions(options);
     fieldLabels = fieldLabels || DEFAULT_STAMMDATEN_FIELD_LABELS;
     const heute = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: '2-digit', day: '2-digit' });
     const uhrzeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -4104,12 +4115,18 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
                     ${escapeHtml(e.status)}
                 </span>
             </td>
-            <td class="history">${historyHtml}</td>
+            ${includeHistory ? `<td class="history">${historyHtml}</td>` : ''}
         </tr>
     `;
     }).join('');
 
-    const rowsOrEmpty = rows || `<tr><td colspan="4" class="empty">Keine Arbeitsschritte vorhanden.</td></tr>`;
+    // Reihenfolge wie in der App (Feld 4 vor Feld 3)
+    const stammdatenRows = ['feld1', 'feld2', 'feld4', 'feld3', 'feld5', 'feld6', 'feld7', 'feld8', 'feld9', 'feld10']
+        .filter(key => !hideEmptyFields || String(dataset[key] ?? '').trim() !== '')
+        .map(key => `<tr><td class="label">${escapeHtml(fieldLabels[key])}</td><td>${escapeHtml(dataset[key])}</td></tr>`)
+        .join('\n            ');
+
+    const rowsOrEmpty = rows || `<tr><td colspan="${includeHistory ? 4 : 3}" class="empty">Keine Arbeitsschritte vorhanden.</td></tr>`;
 
     return `
     <!DOCTYPE html>
@@ -4154,22 +4171,13 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
 
         <table class="stammdaten">
             <tr><td class="label">Barcode</td><td>${escapeHtml(dataset.barcode)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld1)}</td><td>${escapeHtml(dataset.feld1)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld2)}</td><td>${escapeHtml(dataset.feld2)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld4)}</td><td>${escapeHtml(dataset.feld4)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld3)}</td><td>${escapeHtml(dataset.feld3)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld5)}</td><td>${escapeHtml(dataset.feld5)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld6)}</td><td>${escapeHtml(dataset.feld6)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld7)}</td><td>${escapeHtml(dataset.feld7)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld8)}</td><td>${escapeHtml(dataset.feld8)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld9)}</td><td>${escapeHtml(dataset.feld9)}</td></tr>
-            <tr><td class="label">${escapeHtml(fieldLabels.feld10)}</td><td>${escapeHtml(dataset.feld10)}</td></tr>
+            ${stammdatenRows}
         </table>
 
         <h2>Arbeitsschritte</h2>
         <table class="arbeitsschritte">
             <thead>
-                <tr><th>Titel</th><th>Detaillierter Text</th><th>Status</th><th>Änderungsverlauf</th></tr>
+                <tr><th>Titel</th><th>Detaillierter Text</th><th>Status</th>${includeHistory ? '<th>Änderungsverlauf</th>' : ''}</tr>
             </thead>
             <tbody>
                 ${rowsOrEmpty}
@@ -4183,7 +4191,8 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
 
 // Lädt Datensatz, Status-Farben, Änderungsverlauf und Logo und baut daraus das
 // fertige Report-HTML - wird sowohl für den PDF-Export als auch fürs Drucken genutzt.
-async function prepareReportHtml(barcode, appVersion, appAuthor) {
+async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
+    const { includeHistory } = normalizeReportOptions(options);
     const dataset = await dbFunctions.getDataset(db, barcode);
     if (!dataset) {
         throw new Error('Datensatz wurde nicht gefunden.');
@@ -4203,8 +4212,10 @@ async function prepareReportHtml(barcode, appVersion, appAuthor) {
     const fieldLabels = await loadStammdatenFieldLabels();
 
     // Änderungsverlauf (Zeitpunkt + Nutzer) je Arbeitsschritt laden
-    for (const entry of (dataset.eintraege || [])) {
-        entry.history = await dbFunctions.getStatusHistory(db, entry.id);
+    if (includeHistory) {
+        for (const entry of (dataset.eintraege || [])) {
+            entry.history = await dbFunctions.getStatusHistory(db, entry.id);
+        }
     }
 
     // Logo als Base64 einlesen (falls vorhanden) - eine data:-URL kann keine
@@ -4219,12 +4230,12 @@ async function prepareReportHtml(barcode, appVersion, appAuthor) {
         console.error('[Report] Logo konnte nicht geladen werden:', err);
     }
 
-    return buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels);
+    return buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options);
 }
 
-ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor }) => {
+ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor, options }) => {
     try {
-        const html = await prepareReportHtml(barcode, appVersion, appAuthor);
+        const html = await prepareReportHtml(barcode, appVersion, appAuthor, options);
 
         const saveResult = await dialog.showSaveDialog({
             title: 'PDF speichern',
@@ -4266,10 +4277,10 @@ ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor }) =
     }
 });
 
-ipcMain.handle('export:print', async (event, { barcode, appVersion, appAuthor }) => {
+ipcMain.handle('export:print', async (event, { barcode, appVersion, appAuthor, options }) => {
     let printWindow = null;
     try {
-        const html = await prepareReportHtml(barcode, appVersion, appAuthor);
+        const html = await prepareReportHtml(barcode, appVersion, appAuthor, options);
 
         printWindow = new BrowserWindow({ show: false });
         await printWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(html));
