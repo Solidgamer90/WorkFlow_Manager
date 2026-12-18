@@ -1780,7 +1780,8 @@
     </div>
 
     <!-- Änderungskonflikt: Ein anderer Nutzer hat den Arbeitsschritt zwischenzeitlich geändert -->
-    <div id="editConflictModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+    <!-- z-index ueber dem Update-Fenster (100): "Erst speichern" kann hierher fuehren -->
+    <div id="editConflictModal" style="z-index:105" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
             <div class="p-6">
                 <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -1847,6 +1848,12 @@
 
                 <!-- Warum die Installation nicht ging (z.B. Programm noch einmal offen) -->
                 <p id="updateErrorText" class="hidden text-xs text-left rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200 whitespace-pre-wrap"></p>
+
+                <!-- Nur bei ungespeicherten Eingaben (siehe refreshUpdateUnsavedState) -->
+                <div id="updateUnsavedBox" class="hidden mb-4">
+                    <p id="updateUnsavedText" class="text-xs text-orange-800 bg-orange-100 border border-orange-200 rounded p-2 mb-3"></p>
+                    <button onclick="saveBeforeUpdate()" id="updateSaveFirstBtn" class="w-full py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition font-medium">Erst speichern</button>
+                </div>
 
                 <div class="flex gap-2">
                     <button id="updateLaterBtn" onclick="closeUpdateAvailableModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Später</button>
@@ -2339,7 +2346,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.50.4";
+        const APP_VERSION = "3.50.5";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -3306,6 +3313,7 @@
                     const markDirty = () => {
                         const dirty = minutesEl.value !== String(row.minutes) || (!!workAtEl && workAtEl.value !== originalWorkAt);
                         saveBtn.dataset.dirty = dirty ? '1' : '0';
+                        saveBtn.dataset.bookingId = row.id;
                         saveBtn.classList.toggle('booking-save-dirty', dirty);
                         updateTimeEntryUnsavedHint();
                     };
@@ -3375,6 +3383,30 @@
             const result = await window.electronAPI.time.updateOwnBooking(id, minutes, workAt);
             if (!result.success) { showToast(result.error); await loadTimeEntryBookings(); return; }
             await afterTimeBookingChange('Buchung geändert.');
+        }
+
+        // Alle geaenderten Buchungen nacheinander speichern (siehe saveBeforeUpdate).
+        // Werte vorher einsammeln: nach dem Speichern wird die Tabelle neu aufgebaut.
+        async function saveDirtyTimeBookings() {
+            const pending = getDirtyBookingButtons().map(button => {
+                const tr = button.closest('tr');
+                const workAtEl = tr.querySelector('.booking-workat');
+                return { id: Number(button.dataset.bookingId), minutes: tr.querySelector('.booking-minutes').value, workAt: workAtEl ? workAtEl.value : null };
+            });
+            // Erst alles pruefen, damit eine ungueltige Eingabe nicht die anderen Zeilen verwirft.
+            for (const row of pending) {
+                row.minutes = parseBookingMinutes(row.minutes);
+                if (row.minutes === null) return;
+                if (timeEntryManualTimestamp && row.workAt !== null) {
+                    row.workAtIso = localDateTimeInputToIso(row.workAt);
+                    if (!row.workAtIso) { showToast('Bitte einen gültigen Zeitstempel wählen.'); return; }
+                }
+            }
+            for (const row of pending) {
+                const result = await window.electronAPI.time.updateOwnBooking(row.id, row.minutes, row.workAtIso);
+                if (!result.success) { showToast(result.error, 10000); return; }
+            }
+            await afterTimeBookingChange('Buchungen geändert.');
         }
 
         async function deleteTimeBooking(id) {
@@ -4645,7 +4677,71 @@
                 mandatoryText.classList.add('hidden');
             }
 
-            document.getElementById('updateAvailableModal').classList.remove('hidden');
+            const modal = document.getElementById('updateAvailableModal');
+            if (modal.classList.contains('hidden')) {
+                // Sonst landen Tastatureingaben weiter unsichtbar im Feld hinter dem Fenster.
+                if (document.activeElement) document.activeElement.blur();
+                modal.classList.remove('hidden');
+            }
+            refreshUpdateUnsavedState();
+        }
+
+        // --- Ungespeicherte Eingaben vor dem Update ---
+        // Das Update-Fenster (bei einem Pflichtupdate nicht wegklickbar) verdeckt
+        // die Speichern-Knoepfe, und der Neustart verwirft alles Ungespeicherte.
+        let updateInstallRunning = false;
+
+        function hasUnsavedStammdaten() {
+            if (!currentBarcode || !currentDataset) return false;
+            const values = readStammdatenInputs('field_');
+            // Einzeilige Felder verschlucken Zeilenumbrueche (z.B. aus einem Import) - keine Aenderung.
+            return Object.keys(values).some(key => values[key] !== String(currentDataset[key] || '').replace(/[\r\n]/g, '').trim());
+        }
+
+        function getDirtyBookingButtons() {
+            return [...document.querySelectorAll('#timeEntryTableBody .booking-save[data-dirty="1"]')];
+        }
+
+        function getUnsavedBeforeUpdate() {
+            if (!canWrite()) return [];
+            return [
+                hasUnsavedEntryChanges() && 'Arbeitsschritt',
+                hasUnsavedStammdaten() && 'Stammdaten',
+                getDirtyBookingButtons().length > 0 && 'Zeitbuchungen'
+            ].filter(Boolean);
+        }
+
+        function refreshUpdateUnsavedState() {
+            if (updateInstallRunning) return;
+            const unsaved = getUnsavedBeforeUpdate();
+            const installBtn = document.getElementById('installUpdateBtn');
+            document.getElementById('updateUnsavedBox').classList.toggle('hidden', unsaved.length === 0);
+            document.getElementById('updateUnsavedText').textContent = unsaved.length
+                ? `Nicht gespeichert: ${unsaved.join(', ')}. Ohne Speichern gehen diese Änderungen beim Update verloren.` : '';
+            installBtn.textContent = unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren';
+            installBtn.className = 'flex-1 py-2 rounded transition font-medium ' + (unsaved.length
+                ? 'bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-indigo-600 text-white hover:bg-indigo-700');
+        }
+
+        // Nutzt die normalen Speicherfunktionen samt Pruefungen und Verlauf. Bei einem
+        // Aenderungskonflikt oeffnet sich das Konflikt-Fenster ueber dem Update-Fenster.
+        async function saveBeforeUpdate() {
+            const btn = document.getElementById('updateSaveFirstBtn');
+            btn.disabled = true;
+            showUpdateError('');
+            try {
+                if (getDirtyBookingButtons().length > 0) await saveDirtyTimeBookings();
+                if (hasUnsavedStammdaten()) await saveStammdaten();
+                if (hasUnsavedEntryChanges()) await saveCurrentEntry();
+            } catch (err) {
+                console.error('[Update] Speichern vor dem Update fehlgeschlagen:', err);
+            } finally {
+                btn.disabled = false;
+            }
+            const left = getUnsavedBeforeUpdate();
+            const conflictOpen = !document.getElementById('editConflictModal').classList.contains('hidden');
+            if (left.length && !conflictOpen) showUpdateError(`Konnte nicht gespeichert werden: ${left.join(', ')}. Der Grund steht unten rechts.`);
+            refreshUpdateUnsavedState();
         }
 
         function showHeaderUpdateButton() {
@@ -4761,8 +4857,15 @@
         }
 
         async function installUpdateNow() {
-            showUpdateError('');
             const btn = document.getElementById('installUpdateBtn');
+            // Seit dem Oeffnen des Fensters kam Ungespeichertes dazu: erst darauf hinweisen.
+            if (getUnsavedBeforeUpdate().length && document.getElementById('updateUnsavedBox').classList.contains('hidden')) {
+                refreshUpdateUnsavedState();
+                return;
+            }
+            showUpdateError('');
+            document.getElementById('updateSaveFirstBtn').disabled = true;
+            updateInstallRunning = true;
             btn.disabled = true;
             btn.textContent = pendingUpdateInfo && (pendingUpdateInfo.kind === 'runtime' || pendingUpdateInfo.source === 'github')
                 ? 'Wird vorbereitet, bitte warten...'
@@ -4772,7 +4875,9 @@
             if (!result.success) {
                 showUpdateError(result.error);
                 btn.disabled = false;
-                btn.textContent = 'Jetzt installieren';
+                document.getElementById('updateSaveFirstBtn').disabled = false;
+                updateInstallRunning = false;
+                refreshUpdateUnsavedState();
                 return;
             }
             // Die App beendet sich jetzt von selbst und startet automatisch neu -
@@ -9789,6 +9894,7 @@
         function closeEditConflictModal() {
             document.getElementById('editConflictModal').classList.add('hidden');
             pendingConflict = null;
+            refreshUpdateUnsavedState();
         }
 
         // Speichert die eigenen Änderungen trotzdem, überschreibt also bewusst
@@ -9819,11 +9925,12 @@
             if (entryIndex !== -1) {
                 await finalizeEntrySave(entryIndex, result.data.entry, changes, id, username, status, result.data.autoCompletedMasters);
             }
+            refreshUpdateUnsavedState();
         }
 
         // Verwirft die eigenen Änderungen und lädt stattdessen die aktuelle,
         // von einem anderen Nutzer gespeicherte Version in den Editor.
-        function discardAndReloadEntry() {
+        async function discardAndReloadEntry() {
             document.getElementById('editConflictModal').classList.add('hidden');
             if (!pendingConflict) return;
 
@@ -9834,8 +9941,9 @@
             if (entryIndex !== -1) {
                 currentDataset.eintraege[entryIndex] = { ...currentDataset.eintraege[entryIndex], ...current };
                 renderList();
-                selectEntry(id); // Editor mit der aktuellen Version neu befüllen
+                await selectEntry(id); // Editor mit der aktuellen Version neu befüllen
             }
+            refreshUpdateUnsavedState();
             showToast("Aktuelle Version wurde geladen.");
         }
 

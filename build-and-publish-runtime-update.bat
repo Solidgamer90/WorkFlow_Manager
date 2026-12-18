@@ -11,27 +11,19 @@ echo workflow-manager.html erhoeht? Electron/Modul-Version gewuenscht?
 echo.
 pause
 echo.
-echo Pflichtupdate? Laufende Instanzen bekommen die Frist, neu gestartete muessen sofort aktualisieren.
-echo   Enter = kein Pflichtupdate, 0 = sofort fuer alle, 1-30 = Frist in Tagen
-:askmand
-set "MAND="
-set /p MAND="Frist in Tagen (Enter = keine): "
+echo Pflichtupdate? Aeltere Versionen werden gesperrt, bis sie aktualisiert sind.
 set "MANDFLAG="
-if not defined MAND goto mandok
-echo %MAND%| findstr /r /x "[0-9][0-9]*" >nul
-if errorlevel 1 goto mandbad
-if %MAND% GTR 30 goto mandbad
-set "MANDFLAG=--mandatory=%MAND%"
-goto mandok
-:mandbad
-echo Bitte nur eine Zahl von 0 bis 30 eingeben.
-goto askmand
+choice /c JN /n /m "Pflichtupdate? [J/N] "
+if not errorlevel 1 goto mandok
+if errorlevel 2 goto mandok
+set "MANDFLAG=--mandatory"
 :mandok
 echo.
 echo Auch als GitHub-Release veroeffentlichen (Update-Quelle GitHub)?
 echo   Dafuer muss gh angemeldet sein und der Signaturschluessel vorhanden sein.
-choice /c JN /n /m "Auf GitHub veroeffentlichen? [J/N] "
 set "GHFLAG="
+choice /c JN /n /m "Auf GitHub veroeffentlichen? [J/N] "
+if not errorlevel 1 goto ghok
 if errorlevel 2 goto ghok
 set "GHFLAG=--github"
 :ghok

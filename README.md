@@ -98,6 +98,12 @@ npm run publish-update -- --mandatory        # sofort für alle
 npm run publish-update -- --mandatory=3      # 3 Tage Frist für laufende Programme
 ```
 
+Die Bat-Dateien fragen nur „Pflichtupdate? [J/N]“ (J = sofort). Eine Frist ist nur beim
+Netzlaufwerk sinnvoll: Bei GitHub sperren sich alle, sobald der Erste aktualisiert hat.
+
+Hat jemand ungespeicherte Änderungen (Arbeitsschritt, Stammdaten, Zeitbuchungen), bietet
+das Update-Fenster „Erst speichern“ an.
+
 Nutze das zum Beispiel, wenn sich das Datenformat ändert und alte Versionen die
 Daten nicht mehr richtig lesen können (so war es bei 3.49.0 mit den Kontorechten).
 

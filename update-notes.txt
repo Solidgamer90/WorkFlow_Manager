@@ -1,3 +1,10 @@
+Version 3.50.5
+
+Neu:
+- Updates: Bei ungespeicherten Änderungen gibt es im Update-Fenster den Knopf „Erst speichern“.
+
+----------------------------------------
+
 Version 3.50.4
 
 Neu:
