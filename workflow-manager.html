@@ -289,7 +289,11 @@
             <button onclick="loadDataset()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded flex items-center gap-2 transition">
                 <i data-lucide="search" class="w-4 h-4"></i> Suchen
             </button>
-            <div id="statusMessage" class="text-sm font-medium"></div>
+            <!-- Fehlermeldung nimmt keinen Platz in der Zeile ein: Sonst schiebt sie
+                 bei schmalem Fenster die Knoepfe rechts in die naechste Zeile. -->
+            <div style="position:relative; width:0; align-self:center; margin-left:-16px;">
+                <div id="statusMessage" class="text-sm font-medium" style="position:absolute; left:0; top:50%; transform:translateY(-50%); white-space:nowrap;"></div>
+            </div>
             <div class="ml-auto flex flex-wrap items-end justify-end gap-4">
             <button onclick="openAllDatasetsModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="database" class="w-4 h-4"></i> Alle Datensätze
@@ -303,8 +307,8 @@
             <button id="myTimesBtn" onclick="openMyTimesModal()" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="clock" class="w-4 h-4"></i> Zeiten
             </button>
-            <button id="adminLevelBtn" onclick="toggleAdminLevel()" title="Admin Level aktivieren" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
-                <i data-lucide="key" class="w-4 h-4"></i> <span id="adminLevelBtnLabel">Admin Level</span>
+            <button id="adminLevelBtn" onclick="toggleAdminLevel()" title="Admin Level aktivieren" aria-label="Admin Level" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded flex items-center transition border border-gray-300">
+                <i id="adminLevelIcon" data-lucide="lock" class="w-4 h-4"></i>
             </button>
             </div>
         </div>
@@ -5207,19 +5211,20 @@
             // Der Status steckt komplett im Button selbst: gruen + Beschriftung
             // "Admin Level aktiv" (statt eines zusaetzlichen Schriftzugs daneben).
             const btn = document.getElementById('adminLevelBtn');
-            const btnLabel = document.getElementById('adminLevelBtnLabel');
+            const btnIcon = document.getElementById('adminLevelIcon');
 
             if (isAdminLevelActive) {
                 btn.classList.remove('bg-gray-100', 'hover:bg-gray-200', 'text-gray-700', 'border-gray-300');
                 btn.classList.add('bg-green-100', 'hover:bg-green-200', 'text-green-700', 'border-green-300');
                 btn.title = 'Admin Level ist aktiv - klicken zum Beenden';
-                if (btnLabel) btnLabel.textContent = 'Admin Level aktiv';
+                if (btnIcon) btnIcon.setAttribute('data-lucide', 'shield-check');
             } else {
                 btn.classList.add('bg-gray-100', 'hover:bg-gray-200', 'text-gray-700', 'border-gray-300');
                 btn.classList.remove('bg-green-100', 'hover:bg-green-200', 'text-green-700', 'border-green-300');
                 btn.title = 'Admin Level aktivieren';
-                if (btnLabel) btnLabel.textContent = 'Admin Level';
+                if (btnIcon) btnIcon.setAttribute('data-lucide', 'lock');
             }
+            if (typeof lucide !== 'undefined') lucide.createIcons();
 
             // Drag & Drop (nur mit Admin Level erlaubt) und die Master/Slave-
             // Badges haengen von isAdminLevelActive bzw. der Signatur ab - ohne
@@ -6870,8 +6875,7 @@
             const requestId = ++datasetLoadRequestId;
             const statusMsg = document.getElementById('statusMessage');
 
-            statusMsg.textContent = "Lade...";
-            statusMsg.className = "ml-4 text-sm font-medium text-gray-400";
+            statusMsg.textContent = ""; // alte Fehlermeldung weg, kein "Lade..." mehr
 
             const result = await window.electronAPI.db.getDataset(barcode);
 
@@ -6891,8 +6895,7 @@
                 currentDataset = data;
                 currentBarcode = barcode;
                 
-                statusMsg.textContent = "Datensatz geladen";
-                statusMsg.className = "ml-4 text-sm font-medium text-green-600";
+                // Erfolg braucht keine Meldung.
                 
                 document.getElementById('dataWorkspace').classList.remove('hidden');
                 document.getElementById('noSelectionOverlay').classList.remove('hidden'); 
