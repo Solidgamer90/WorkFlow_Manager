@@ -76,6 +76,57 @@ Skript erkennt das selbst und bricht sonst ab.
 Den Änderungstext für das Update pflegt man in `update-notes.txt`, neueste
 Version oben.
 
+### Ablauf für den Verteiler
+
+1. Versionsnummer in `package.json` und `APP_VERSION` in `workflow-manager.html`
+   erhöhen, Änderungen in `update-notes.txt` eintragen.
+2. `npm run build`, danach `npm run publish-update`.
+3. Den Inhalt von `update-package/update/` in den Ordner `update` im gemeinsamen
+   Datenordner kopieren, `manifest.json` zuletzt. Dateien, die noch kopiert
+   werden oder deren Größe/Prüfsumme nicht passt, installiert kein Client.
+
+Die neue Version muss höher sein als die installierte, sonst wird sie ignoriert.
+
+### Pflichtupdate
+
+Mit `--mandatory` wird das Update zur Pflicht. Ohne Zahl gilt es sofort,
+mit `--mandatory=<Tage>` (1 bis 30) haben bereits laufende Programme so lange
+Zeit. Neu gestartete Programme müssen immer sofort aktualisieren.
+
+```
+npm run publish-update -- --mandatory        # sofort für alle
+npm run publish-update -- --mandatory=3      # 3 Tage Frist für laufende Programme
+```
+
+Nutze das zum Beispiel, wenn sich das Datenformat ändert und alte Versionen die
+Daten nicht mehr richtig lesen können (so war es bei 3.49.0 mit den Kontorechten).
+
+### Was der Nutzer sieht
+
+- Jedes Programm prüft etwa einmal pro Minute, ob im Ordner `update` eine neuere
+  Version liegt. Auch beim Start wird geprüft.
+- Gibt es eine, erscheint das Fenster „Update verfügbar“ mit dem Änderungstext
+  aus `update-notes.txt`. Mit **Jetzt installieren** lädt das Programm die Dateien,
+  beendet sich, tauscht sie aus und startet sich selbst neu. Mit **Später** kann
+  der Nutzer weiterarbeiten. Über das Update-Symbol, das danach in der Kopfzeile erscheint, lässt sich
+  das Fenster jederzeit wieder öffnen.
+- Bei einem Pflichtupdate nach Ablauf der Frist lässt sich das Fenster nicht mehr
+  wegklicken.
+
+### Sicherheit beim Austausch
+
+- Beim kleinen Update wird die alte `app.asar` erst zu `app.asar.bak` umbenannt
+  und erst nach erfolgreichem Austausch gelöscht. Schlägt der Austausch fehl,
+  wird sie automatisch wiederhergestellt, das Programm startet weiter.
+- Beim großen Update wird der Programmordner ausgetauscht. Bei einem Fehler wird
+  die alte Version zurückgespielt und der Vorgang im Log vermerkt.
+- Die Daten (Datenbanken, `config.json`, `local-settings.json`) liegen außerhalb
+  und werden nie angetastet.
+- Ein Update kann ohne Netzlaufwerk-Zugriff nicht installiert werden. Der Nutzer
+  braucht Schreibrechte auf den Programmordner.
+
+Den Ablauf testet `npm run test:update`.
+
 ## Mehrbenutzerbetrieb auf einem Netzlaufwerk
 
 Jeder Nutzer startet die App lokal, alle öffnen dieselbe Datenbankdatei. Dafür
