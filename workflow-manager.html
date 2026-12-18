@@ -1062,6 +1062,30 @@
                     </div>
                 </div>
 
+                <!-- Karte: Update-Quelle -->
+                <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                    <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                        <span class="flex items-center gap-2">
+                            <i data-lucide="download-cloud" class="w-5 h-5 text-indigo-500"></i> Update-Quelle
+                        </span>
+                        <button onclick="toggleAdminCard('updateSource')" id="updateSourceToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                            <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                        </button>
+                    </h3>
+                    <div id="updateSourceCardBody" class="hidden">
+                    <p class="text-xs text-gray-500 mb-3">Woher die Programme ihre Updates beziehen. Die Einstellung gilt für alle Nutzer (wirkt bei laufenden Programmen nach spätestens 5 Minuten).</p>
+                    <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer select-none">
+                        <input type="radio" name="admin_update_source" id="admin_update_source_folder" value="folder" onchange="changeUpdateSource('folder')" class="w-4 h-4 accent-indigo-600 cursor-pointer">
+                        <span class="text-sm text-gray-700">Netzlaufwerk (Ordner „update“ im Datenordner)</span>
+                    </label>
+                    <label class="flex w-fit items-center gap-2 mb-3 cursor-pointer select-none">
+                        <input type="radio" name="admin_update_source" id="admin_update_source_github" value="github" onchange="changeUpdateSource('github')" class="w-4 h-4 accent-indigo-600 cursor-pointer">
+                        <span class="text-sm text-gray-700">GitHub (signierte Releases, Prüfung beim Start und stündlich)</span>
+                    </label>
+                    <p class="text-xs text-gray-500">Bei GitHub wird ein Pflichtupdate zusätzlich als Mindestversion in der Datenbank vermerkt: Ältere Programme sperren sich dann, bis sie aktualisiert sind.</p>
+                    </div>
+                </div>
+
                 <!-- Karte: Passwort Ändern -->
                 <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                     <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
@@ -2312,7 +2336,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.50.0";
+        const APP_VERSION = "3.50.3";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -4600,7 +4624,13 @@
             const mandatoryText = document.getElementById('updateMandatoryText');
             if (mandatory && mandatory.blocking) {
                 laterBtn.classList.add('hidden');
-                mandatoryText.textContent = 'Pflichtupdate: Es muss installiert werden, bevor du weiterarbeiten kannst.';
+                mandatoryText.textContent = pendingUpdateInfo.forced
+                    ? `Pflichtupdate: Mindestens Version ${pendingUpdateInfo.newVersion} ist erforderlich. Das Update muss installiert werden, bevor du weiterarbeiten kannst.`
+                    : 'Pflichtupdate: Es muss installiert werden, bevor du weiterarbeiten kannst.';
+                if (pendingUpdateInfo.unavailableReason) {
+                    mandatoryText.textContent += `\nDas Update kann gerade nicht abgerufen werden: ${pendingUpdateInfo.unavailableReason}`;
+                }
+                mandatoryText.style.whiteSpace = 'pre-line';
                 mandatoryText.className = 'text-xs text-center font-medium rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200';
             } else if (mandatory) {
                 laterBtn.classList.remove('hidden');
@@ -4721,7 +4751,7 @@
         async function installUpdateNow() {
             const btn = document.getElementById('installUpdateBtn');
             btn.disabled = true;
-            btn.textContent = pendingUpdateInfo && pendingUpdateInfo.kind === 'runtime'
+            btn.textContent = pendingUpdateInfo && (pendingUpdateInfo.kind === 'runtime' || pendingUpdateInfo.source === 'github')
                 ? 'Wird vorbereitet, bitte warten...'
                 : 'Wird installiert...';
 
@@ -4760,6 +4790,7 @@
             document.getElementById('admin_header_info').value = result.headerInfoText || '';
             document.getElementById('headerInfoText').textContent = result.headerInfoText || '';
             document.getElementById('admin_chat_enabled').checked = result.chatEnabled !== false;
+            document.getElementById(result.updateSource === 'folder' ? 'admin_update_source_folder' : 'admin_update_source_github').checked = true;
             multiCopyRequiresAdmin = result.multiCopyRequiresAdmin !== false;
             document.getElementById('admin_multicopy_requires_admin').checked = multiCopyRequiresAdmin;
             masterStatusRequiresAdmin = result.masterStatusRequiresAdmin === true;
@@ -4825,6 +4856,17 @@
             showToast(checkbox.checked
                 ? 'Fenster "Master Status" ist aktiviert.'
                 : 'Fenster "Master Status" ist deaktiviert.');
+        }
+
+        async function changeUpdateSource(source) {
+            const result = await window.electronAPI.setUpdateSource(source);
+            if (!result.success) {
+                showToast(result.error || 'Konnte Update-Quelle nicht speichern.');
+                await syncConfigUI(); // Auswahl auf den gespeicherten Stand zurueck
+                return;
+            }
+            showToast(source === 'github' ? 'Updates kommen jetzt von GitHub.' : 'Updates kommen jetzt vom Netzlaufwerk.');
+            checkForUpdate();
         }
 
         async function toggleChatEnabled() {

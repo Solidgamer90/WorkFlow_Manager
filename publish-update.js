@@ -13,6 +13,11 @@
  *               (Electron/Chromium, native Module) als Zip verpacken.
  *               Noetig, sobald sich Electron, das SQLCipher-Modul oder
  *               "runtimeRevision" in package.json aendert.
+ *   --github    Zusaetzlich fuer die Update-Quelle GitHub: manifest.json signieren
+ *               (manifest.sig) und als GitHub-Release v<version> veroeffentlichen
+ *               (benoetigt die GitHub-CLI "gh", angemeldet, und den privaten
+ *               Schluessel aus "node tools/update-keygen.js"). Ohne diese Option
+ *               wird nichts hochgeladen.
  *   --legacy    Startet/aktiviert die Dateien fuer AELTERE Clients (bis 3.31.x):
  *               version.txt + app.asar + changelog.txt. Nur einmalig fuer die
  *               Uebergangsversion (3.32.x) angeben; solange sich die Programmbasis
@@ -34,7 +39,7 @@ const shared = require('./update-shared');
 
 // ---------- Argumente ----------
 const args = process.argv.slice(2);
-const KNOWN_FLAGS = ['--runtime', '--legacy', '--mandatory'];
+const KNOWN_FLAGS = ['--runtime', '--legacy', '--mandatory', '--github'];
 const flagName = a => a.split('=')[0];
 const unknownFlags = args.filter(a => a.startsWith('--') && !KNOWN_FLAGS.includes(flagName(a)));
 if (unknownFlags.length > 0) {
@@ -42,6 +47,7 @@ if (unknownFlags.length > 0) {
 }
 const wantRuntime = args.includes('--runtime');
 const wantLegacyFlag = args.includes('--legacy');
+const wantGithub = args.includes('--github');
 // --mandatory         Pflichtupdate: sofort fuer alle (keine Frist)
 // --mandatory=<Tage>  Pflichtupdate mit Frist (1-30 Tage) fuer bereits laufende Instanzen;
 //                     neu gestartete Instanzen muessen immer sofort aktualisieren.
@@ -117,7 +123,7 @@ if (sourceStat.size <= 0) fail('Die gebaute app.asar ist leer - Veröffentlichun
 // alten Build (Endlos-Update). MUSS mit "build.files" in der package.json
 // uebereinstimmen - jede Datei, die in die app.asar gebaut wird, gehoert hier hinein.
 const buildInputs = [
-    'package.json', 'main.js', 'preload.js', 'startup-preload.js', 'db.js', 'userRights.js', 'update-shared.js', 'build-info.json',
+    'package.json', 'main.js', 'preload.js', 'startup-preload.js', 'db.js', 'userRights.js', 'update-shared.js', 'update-github.js', 'update-public-key.js', 'build-info.json',
     'startup.html', 'icons.js', 'tailwind-local.css', 'workflow-manager.html', 'logo.png',
     'LICENSE', 'THIRD-PARTY-NOTICES.txt'
 ];
@@ -178,7 +184,8 @@ if (previous) {
     // installierte Clients unsichtbar, eine aeltere wuerde ein neueres Paket ersetzen.
     const comparison = shared.compareVersions(version, previous.version);
     if (comparison === null) fail('Das vorhandene manifest.json enthält eine ungültige Version: ' + previous.version);
-    if (comparison <= 0) {
+    // Dieselbe Version nochmal ist nur erlaubt, um einen abgebrochenen GitHub-Upload zu wiederholen.
+    if (comparison < 0 || (comparison === 0 && !wantGithub)) {
         fail(`Nicht gebaut: Version ${version} ist nicht neuer als die zuletzt gebaute Version ${previous.version}.\n`
             + 'Erhöhe zuerst die Version in package.json (und APP_VERSION in workflow-manager.html) und baue die App erneut.');
     }
@@ -255,7 +262,7 @@ if (wantRuntime) {
         try { if (fs.existsSync(tempZip)) fs.unlinkSync(tempZip); } catch (err) { /* best effort */ }
     }
     const zipStat = fs.statSync(zipPath);
-    runtimeEntry = { version, runtimeKey, file: zipName, size: zipStat.size, sha256: sha256FileSync(zipPath) };
+    runtimeEntry = { version, runtimeKey, releaseTag: shared.releaseTagFor(version), file: zipName, size: zipStat.size, sha256: sha256FileSync(zipPath) };
     copyList.push({ name: zipName, size: zipStat.size });
 } else if (previous && previous.runtime && previous.runtime.runtimeKey === runtimeKey) {
     if (fs.existsSync(path.join(updateDir, previous.runtime.file))) {
@@ -291,8 +298,61 @@ if (mandatoryGraceDays !== null) manifest.mandatory = { graceDays: mandatoryGrac
 manifest.publishedAt = new Date().toISOString();
 writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2));
 
+// ---------- GitHub: signieren und als Release veroeffentlichen ----------
+let githubReleaseUrl = '';
+if (wantGithub) {
+    const { defaultPrivateKeyPath } = require('./tools/update-signing-paths');
+    const keyPath = defaultPrivateKeyPath();
+    if (!fs.existsSync(keyPath)) {
+        fail('Privater Signaturschlüssel nicht gefunden: ' + keyPath + '\nEinmalig erzeugen mit: node tools/update-keygen.js');
+    }
+    const manifestBytes = fs.readFileSync(manifestPath);
+    const signature = shared.signBytes(manifestBytes, fs.readFileSync(keyPath, 'utf-8'));
+    // Gegenprobe mit dem in die App eingebauten oeffentlichen Schluessel: passt
+    // er nicht zum privaten, wuerden alle Clients das Update ablehnen.
+    if (!shared.verifySignature(manifestBytes, signature, require('./update-public-key'))) {
+        fail('Die Signatur passt nicht zum in die App eingebauten öffentlichen Schlüssel (update-public-key.js). Abbruch.');
+    }
+    writeFileAtomic(path.join(updateDir, 'manifest.sig'), signature);
+
+    if (runtimeEntry && !shared.isSafeReleaseTag(runtimeEntry.releaseTag)) {
+        console.warn('Hinweis: Das übernommene Runtime-Paket hat keinen Release-Tag im Manifest - GitHub-Clients mit alter Programmbasis finden es nicht. Dafür einmal mit --runtime veröffentlichen.');
+    }
+
+    const tag = shared.releaseTagFor(version);
+    const repo = 'Solidgamer90/WorkFlow_Manager';
+    const gh = (ghArgs, options = {}) => execFileSync('gh', ghArgs, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'inherit'], ...options });
+    try { gh(['--version']); } catch (err) { fail('Die GitHub-CLI "gh" wurde nicht gefunden. Installation: https://cli.github.com'); }
+    try { gh(['auth', 'status'], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (err) {
+        fail('Die GitHub-CLI ist nicht angemeldet. Bitte einmal "gh auth login" ausführen (Konto Solidgamer90) und danach erneut veröffentlichen.');
+    }
+    // Nur ein "release not found" gilt als "existiert nicht"; jeder andere Fehler (z.B. Netzwerk) bricht ab.
+    let exists = true;
+    try { gh(['release', 'view', tag, '--repo', repo], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (err) {
+        if (/not found/i.test(String(err.stderr || ''))) exists = false;
+        else fail('Das GitHub-Release konnte nicht abgefragt werden:\n' + String(err.stderr || err.message).trim());
+    }
+    if (exists) fail(`Das GitHub-Release ${tag} existiert bereits. Bitte Version erhöhen oder das Release zuerst auf GitHub löschen.`);
+
+    const assets = [asarName, 'manifest.sig', 'manifest.json'];
+    if (wantRuntime) assets.unshift(runtimeEntry.file);
+    const notesFile = path.join(updateDir, '.release-notes.txt');
+    fs.writeFileSync(notesFile, notes || `Workflow Manager ${version}`, 'utf-8');
+    console.log(`Lade GitHub-Release ${tag} hoch (als Entwurf, wird erst nach vollständigem Upload veröffentlicht) ...`);
+    try {
+        // Entwurf anlegen, alle Dateien hochladen, ERST DANN veroeffentlichen: Clients sehen
+        // ein Release nur, wenn es vollstaendig ist (releases/latest ignoriert Entwuerfe).
+        gh(['release', 'create', tag, ...assets.map(name => path.join(updateDir, name)),
+            '--repo', repo, '--title', `Workflow Manager ${version}`, '--notes-file', notesFile, '--draft'], { stdio: ['ignore', 'inherit', 'inherit'] });
+        gh(['release', 'edit', tag, '--repo', repo, '--draft=false', '--latest']);
+        githubReleaseUrl = `https://github.com/${repo}/releases/tag/${tag}`;
+    } finally {
+        try { fs.unlinkSync(notesFile); } catch (err) { /* best effort */ }
+    }
+}
+
 // Ueberholte Paketdateien im Ausgabeordner entfernen (das Manifest verweist nur noch auf die aktuellen).
-const referenced = new Set([asarName, runtimeEntry && runtimeEntry.file, 'manifest.json', 'app.asar', 'version.txt', 'changelog.txt']);
+const referenced = new Set([asarName, runtimeEntry && runtimeEntry.file, 'manifest.json', 'manifest.sig', 'app.asar', 'version.txt', 'changelog.txt']);
 const removedObsolete = [];
 for (const name of fs.readdirSync(updateDir)) {
     if ((/^app-\d+\.\d+\.\d+\.asar$/.test(name) || /^runtime-\d+\.\d+\.\d+\.zip$/.test(name)) && !referenced.has(name)) {
@@ -308,7 +368,11 @@ console.log('Ordner: ' + updateDir);
 console.log('Programmbasis: ' + runtimeKey);
 console.log(notes ? 'Änderungstext aus "update-notes.txt" ist enthalten.' : 'Kein Änderungstext (keine "update-notes.txt" gefunden).');
 console.log('');
-console.log('BITTE SO IN DEN UPDATE-ORDNER AUF DEM LAUFWERK KOPIEREN (Reihenfolge einhalten):');
+if (githubReleaseUrl) {
+    console.log('GitHub-Release veröffentlicht: ' + githubReleaseUrl);
+    console.log('');
+}
+console.log('FÜR DIE QUELLE „NETZLAUFWERK“: BITTE SO IN DEN UPDATE-ORDNER AUF DEM LAUFWERK KOPIEREN (Reihenfolge einhalten):');
 copyList.forEach((file, i) => console.log(`  ${i + 1}. ${file.name}  (${formatSize(file.size)})`));
 console.log(`  ${copyList.length + 1}. manifest.json   <- IMMER ZULETZT`);
 if (keepList.length > 0) {

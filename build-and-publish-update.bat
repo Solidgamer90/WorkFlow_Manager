@@ -27,6 +27,14 @@ echo Bitte nur eine Zahl von 0 bis 30 eingeben.
 goto askmand
 :mandok
 echo.
+echo Auch als GitHub-Release veroeffentlichen (Update-Quelle GitHub)?
+echo   Dafuer muss gh angemeldet sein und der Signaturschluessel vorhanden sein.
+choice /c JN /n /m "Auf GitHub veroeffentlichen? [J/N] "
+set "GHFLAG="
+if errorlevel 2 goto ghok
+set "GHFLAG=--github"
+:ghok
+echo.
 echo Schritt 1/2: npm run build
 echo.
 call npm run build
@@ -44,7 +52,7 @@ set "CONFIGPATH=C:\Users\lutte\Desktop\Updates\WorkFlow Manager"
 echo Das Paket wird lokal hier erstellt (Unterordner "update"): %CONFIGPATH%
 echo Den Inhalt danach von Hand in den Update-Ordner auf dem Laufwerk kopieren.
 echo.
-call npm run publish-update -- "%CONFIGPATH%" %MANDFLAG% %*
+call npm run publish-update -- "%CONFIGPATH%" %MANDFLAG% %GHFLAG% %*
 if errorlevel 1 (
     echo.
     echo Paket-Erstellung fehlgeschlagen - bitte Meldung oben pruefen.
@@ -52,6 +60,6 @@ if errorlevel 1 (
     exit /b 1
 )
 echo.
-echo Fertig. Bitte die Kopier-Reihenfolge oben beachten (manifest.json zuletzt).
+echo Fertig. Fuer das Netzlaufwerk bitte die Kopier-Reihenfolge oben beachten (manifest.json zuletzt).
 pause
 endlocal

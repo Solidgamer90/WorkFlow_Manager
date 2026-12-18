@@ -1,5 +1,5 @@
 // Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const os = require('os');
@@ -1205,7 +1205,11 @@ const DEFAULT_CONFIG = {
     // "Zeitstempel manuell waehlen" (seit 3.44.0, Testphase): Nutzer duerfen
     // einer Einzelbuchung einen anderen Zeitstempel (wann gearbeitet wurde)
     // geben. Der Erfassungszeitpunkt wird trotzdem immer automatisch gespeichert.
-    timeTrackingManualTimestamp: false
+    timeTrackingManualTimestamp: false,
+    // Woher Updates kommen: 'folder' = Ordner "update" im gemeinsamen Datenordner
+    // (Netzlaufwerk), 'github' = signierte Releases auf GitHub.
+    // Standard ist GitHub - auch wenn der Eintrag in einer bestehenden config.json fehlt.
+    updateSource: 'github'
 };
 
 function hashPassword(plainPassword) {
@@ -1676,6 +1680,11 @@ async function initializeApp() {
     runBackupCheck();
     setInterval(runBackupCheck, BACKUP_CHECK_INTERVAL_MS);
 
+    // Update-Quelle GitHub: einmal beim Start (auch Pflichtupdates), danach stuendlich.
+    // Ist die Quelle der Ordner, passiert hier nichts.
+    refreshGithubIfEnabled();
+    setInterval(refreshGithubIfEnabled, GITHUB_UPDATE_CHECK_INTERVAL_MS);
+
     await setStartupStatus('Workflow Manager wird gestartet …');
 }
 
@@ -1921,8 +1930,23 @@ ipcMain.handle('config:get', () => {
         templatesDir: typeof currentConfig.templatesDir === 'string' ? currentConfig.templatesDir : '',
         // Stammdatenfeld, in das der Barcode im Admin Bereich (2a) automatisch
         // uebernommen wird (seit 3.38.0). '' = aus.
-        barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : ''
+        barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
+        // Update-Quelle (seit 3.50.1, Standard GitHub seit 3.50.2): 'folder' (Netzlaufwerk) oder 'github'
+        updateSource: currentConfig.updateSource === 'folder' ? 'folder' : 'github'
     };
+});
+
+// Update-Quelle umschalten (Admin Bereich): gilt zentral fuer alle Nutzer.
+ipcMain.handle('config:setUpdateSource', async (event, source) => {
+    if (source !== 'folder' && source !== 'github') {
+        return { success: false, error: 'Ungültige Update-Quelle.' };
+    }
+    const result = await updateConfigAsAdmin(cfg => { cfg.updateSource = source; });
+    if (result.success) {
+        lastUpdateSourceRead = 0;
+        if (source === 'github') refreshGithubIfEnabled();
+    }
+    return result;
 });
 
 // Erlaubte Zielfelder fuer die automatische Barcode-Uebernahme. "feld6"
@@ -4344,6 +4368,8 @@ ipcMain.handle('export:print', async (event, { barcode, appVersion, appAuthor, o
 // verwendet (nicht das normale fs).
 const originalFs = require('original-fs');
 const updateShared = require('./update-shared');
+const { createGithubSource } = require('./update-github');
+const UPDATE_PUBLIC_KEY = require('./update-public-key');
 
 const UPDATE_STAGE_DIR_NAME = '_wfm_update_new';
 const UPDATE_OLD_DIR_NAME = '_wfm_update_old';
@@ -4352,6 +4378,104 @@ const UPDATE_MANIFEST_MAX_BYTES = 256 * 1024;
 let cachedRuntimeKey = null;
 let lastLoggedUpdateProblem = '';
 let updateInstallInProgress = false;
+
+// ---------- Update-Quelle: Ordner (Netzlaufwerk) oder GitHub ----------
+// GitHub-Modus: beim Start und danach stuendlich wird das signierte Manifest vom
+// neuesten Release geholt und im Speicher gehalten. update:checkStatus (vom
+// Renderer jede Minute aufgerufen) liest nur diesen Stand - kein Netzzugriff
+// pro Minute. Eine Pflichtsperre ueber die Datenbank (min_app_version) greift
+// dadurch trotzdem binnen einer Minute (siehe checkGithubStatus).
+const GITHUB_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
+const GITHUB_FIRST_CHECK_WAIT_MS = 10 * 1000;
+const UPDATE_SOURCE_REREAD_MS = 5 * 60 * 1000;
+
+const githubUpdate = {
+    manifest: null,     // zuletzt erfolgreich geladenes UND signaturgeprueftes Manifest
+    error: '',          // Meldung des letzten Fehlversuchs ('' = ok)
+    attempted: false,
+    promise: null
+};
+let lastUpdateSourceRead = 0;
+
+let githubSourceInstance = null;
+function getGithubSource() {
+    if (!githubSourceInstance) {
+        githubSourceInstance = createGithubSource({
+            // net.fetch nutzt den System-Proxy (Firmennetz), global fetch nicht.
+            fetchFn: (url, options) => net.fetch(url, options),
+            publicKey: UPDATE_PUBLIC_KEY,
+            fsImpl: originalFs,
+            repositoryUrl: process.env.WFM_UPDATE_GITHUB_URL || undefined
+        });
+    }
+    return githubSourceInstance;
+}
+
+// 'folder' oder 'github'. Die Einstellung steht zentral in der config.json; damit
+// laufende Instanzen eine Umstellung bemerken, wird sie alle paar Minuten neu gelesen.
+function getUpdateSource() {
+    const now = Date.now();
+    if (now - lastUpdateSourceRead > UPDATE_SOURCE_REREAD_MS) {
+        lastUpdateSourceRead = now;
+        try {
+            const fresh = loadConfigReadOnly();
+            if (fresh) currentConfig = fresh;
+        } catch (err) { /* letzten bekannten Stand behalten */ }
+    }
+    return currentConfig && currentConfig.updateSource === 'folder' ? 'folder' : 'github';
+}
+
+function refreshGithubManifest() {
+    if (githubUpdate.promise) return githubUpdate.promise;
+    githubUpdate.promise = (async () => {
+        try {
+            const { manifest } = await getGithubSource().fetchLatestManifest();
+            githubUpdate.manifest = manifest;
+            githubUpdate.error = '';
+            await syncMandatoryMinVersion(manifest);
+        } catch (err) {
+            githubUpdate.error = err && err.message ? err.message : String(err);
+            if (githubUpdate.error !== lastLoggedUpdateProblem) {
+                console.warn('[Update/GitHub] ' + githubUpdate.error);
+                lastLoggedUpdateProblem = githubUpdate.error;
+            }
+        } finally {
+            githubUpdate.attempted = true;
+            githubUpdate.promise = null;
+        }
+        return githubUpdate.manifest;
+    })();
+    return githubUpdate.promise;
+}
+
+// Pflichtupdate (GitHub-Modus): Laeuft DIESE App bereits auf der Version eines als
+// Pflicht markierten Releases, traegt sie diese als Mindestversion in die
+// Datenbank ein. Aeltere Apps sehen das beim naechsten Pruefen und sperren sich
+// (siehe checkGithubStatus). Der Wert steigt nur, nie sinkt er.
+async function syncMandatoryMinVersion(manifest) {
+    if (!usersDb || !updateShared.readMandatory(manifest)) return;
+    if (updateShared.compareVersions(app.getVersion(), manifest.version) === -1) return;
+    try {
+        if (await dbFunctions.raiseMinAppVersion(usersDb, manifest.version)) {
+            console.log('[Update] Mindestversion auf ' + manifest.version + ' angehoben (Pflichtupdate).');
+        }
+    } catch (err) {
+        console.warn('[Update] Mindestversion konnte nicht eingetragen werden:', err.message);
+    }
+}
+
+function refreshGithubIfEnabled() {
+    if (!app.isPackaged || getUpdateSource() !== 'github') return;
+    refreshGithubManifest();
+}
+
+function readMinAppVersion() {
+    try {
+        return usersDb ? dbFunctions.getMinAppVersion(usersDb) : null;
+    } catch (err) {
+        return null;
+    }
+}
 
 // Alles, was NICHT in der app.asar steckt: Electron-Version, SQLCipher-Modul und
 // die manuelle "runtimeRevision" aus package.json (siehe update-shared.js).
@@ -4442,6 +4566,7 @@ function readManifestPlan(paths) {
 // Ermittelt, was diese Installation aktuell installieren kann.
 // Rückgabe: { plan } oder { plan: null, reason, problem? } (siehe update-shared.js).
 function readUpdatePlan() {
+    if (getUpdateSource() === 'github') return readGithubPlan();
     const paths = getUpdatePaths();
     if (!paths) return { plan: null, reason: 'Es ist kein Datenordner gesetzt.' };
     try {
@@ -4449,6 +4574,18 @@ function readUpdatePlan() {
     } catch (err) {
         return { plan: null, reason: 'Der Update-Ordner ist nicht sicher lesbar: ' + err.message, problem: true };
     }
+}
+
+function readGithubPlan() {
+    if (!githubUpdate.manifest) {
+        return { plan: null, reason: githubUpdate.error || 'Die GitHub-Prüfung ist noch nicht abgeschlossen.', problem: !!githubUpdate.error };
+    }
+    return updateShared.evaluateManifest(githubUpdate.manifest, {
+        runningKey: getRunningRuntimeKey(),
+        installedVersion: app.getVersion(),
+        remoteFiles: true,
+        getFileSize: () => null
+    });
 }
 
 // Datum + Update-Notes der INSTALLIERTEN Version fuers "Über"-Fenster
@@ -4493,12 +4630,59 @@ ipcMain.handle('app:getThirdPartyNotices', () => {
     return [readText('LICENSE'), readText('THIRD-PARTY-NOTICES.txt')].filter(Boolean).join(separator);
 });
 
-ipcMain.handle('update:checkStatus', () => {
+// GitHub-Modus: Stand aus dem Speicher (siehe refreshGithubManifest) plus
+// Mindestversion aus der Datenbank. Ist die eigene Version kleiner als die
+// Mindestversion, ist das Update zwingend - auch wenn GitHub gerade nicht
+// erreichbar ist (dann meldet das Fenster, was fehlt).
+async function checkGithubStatus() {
+    // Beim allerersten Aufruf nach dem Start kurz auf die Erstpruefung warten,
+    // damit ein Pflichtupdate sofort beim Start erkannt wird.
+    if (!githubUpdate.attempted) {
+        await Promise.race([refreshGithubManifest(), delayMs(GITHUB_FIRST_CHECK_WAIT_MS)]);
+    }
+
+    const minVersion = readMinAppVersion();
+    const forced = updateShared.isBelowMinVersion(app.getVersion(), minVersion);
+    let { plan, reason, problem } = readGithubPlan();
+    // Gesperrt, aber das gemerkte Manifest (bis zu eine Stunde alt) kennt das
+    // Pflichtupdate noch nicht: sofort neu holen statt "nicht abrufbar" zu melden.
+    if (forced && (!plan || updateShared.isBelowMinVersion(plan.version, minVersion))) {
+        await Promise.race([refreshGithubManifest(), delayMs(GITHUB_FIRST_CHECK_WAIT_MS)]);
+        ({ plan, reason, problem } = readGithubPlan());
+    }
+
+    if (!plan && !forced) {
+        if (problem && reason !== lastLoggedUpdateProblem) {
+            console.warn('[Update/GitHub] ' + reason);
+            lastLoggedUpdateProblem = reason;
+        }
+        return { available: false };
+    }
+    if (plan) lastLoggedUpdateProblem = '';
+
+    return {
+        available: true,
+        source: 'github',
+        kind: plan ? plan.kind : 'asar',
+        newVersion: plan ? plan.version : minVersion,
+        currentVersion: app.getVersion(),
+        changelog: plan ? plan.changelog : '',
+        mandatory: forced
+            ? { blocking: true, deadline: null }
+            : updateShared.evaluateMandatory(plan.mandatory, APP_STARTED_AT, Date.now()),
+        forced,
+        // Pflicht, aber das Paket ist gerade nicht abrufbar (GitHub nicht erreichbar).
+        unavailableReason: plan ? '' : (githubUpdate.error || reason || '')
+    };
+}
+
+ipcMain.handle('update:checkStatus', async () => {
     // Auto-Update ergibt nur im gepackten Zustand Sinn (im Entwicklungsmodus
     // gibt es kein app.asar, aus dem/in das kopiert werden könnte).
     if (!app.isPackaged) {
         return { available: false };
     }
+    if (getUpdateSource() === 'github') return checkGithubStatus();
 
     const { plan, reason, problem } = readUpdatePlan();
     if (!plan) {
@@ -4855,7 +5039,37 @@ async function installRuntimeUpdate(plan) {
     return { success: true };
 }
 
+// GitHub-Modus: frisches Manifest holen, das Paket in einen Temp-Ordner laden
+// (Groesse + SHA-256 aus dem signierten Manifest) und dann wie beim Ordner-Update
+// installieren - ab hier ist der Ablauf identisch.
+async function installGithubUpdate() {
+    await refreshGithubManifest();
+    const { plan, reason } = readGithubPlan();
+    if (!plan) {
+        return { success: false, error: `Es steht kein installierbares Update bereit.\n${githubUpdate.error || reason || ''}`.trim() };
+    }
+
+    const downloadDir = path.join(os.tmpdir(), `workflow-manager-update-${process.pid}-${Date.now()}`);
+    fs.mkdirSync(downloadDir, { recursive: true });
+    try {
+        // Neutraler Dateiname: ".asar" im Namen wuerde Electrons fs als Archiv behandeln.
+        plan.filePath = path.join(downloadDir, 'package.bin');
+        try {
+            await getGithubSource().downloadAsset({
+                tag: plan.releaseTag, file: plan.file, size: plan.size, sha256: plan.sha256, destPath: plan.filePath
+            });
+        } catch (err) {
+            return { success: false, error: `${err.message}\n\nDie aktuell installierte Version läuft unverändert weiter.` };
+        }
+        return plan.kind === 'runtime' ? await installRuntimeUpdate(plan) : await installAsarUpdate(plan);
+    } finally {
+        // Beide install-Funktionen haben die Datei bis hierher bereits kopiert.
+        removeQuietly(downloadDir);
+    }
+}
+
 async function installUpdate() {
+    if (getUpdateSource() === 'github') return installGithubUpdate();
     const { plan, reason } = readUpdatePlan();
     if (!plan) {
         const paths = getUpdatePaths();

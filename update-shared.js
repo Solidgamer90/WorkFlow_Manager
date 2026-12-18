@@ -17,6 +17,8 @@
  * app.asar. Sonst braucht er das Runtime-Paket.
  */
 
+const crypto = require('crypto');
+
 const MANIFEST_SCHEMA = 1;
 const CHANGELOG_MAX_CHARS = 4000;
 
@@ -82,6 +84,7 @@ function isValidFileEntry(entry) {
  *   runningKey:       Runtime-Schluessel der laufenden Installation
  *   installedVersion: Versionsnummer der laufenden Installation
  *   getFileSize(name): Dateigroesse im update-Ordner oder null, wenn nicht vorhanden
+ *   remoteFiles:      true = GitHub-Quelle (Dateien liegen als Release-Assets, keine Groessenpruefung hier)
  * }
  *
  * Rueckgabe:
@@ -111,6 +114,40 @@ function evaluateMandatory(mandatory, appStartedAt, now) {
     const runningBeforePublish = publishedAt !== null && appStartedAt < publishedAt;
     const inGrace = runningBeforePublish && graceDays > 0 && now < deadline;
     return { blocking: !inGrace, deadline: inGrace ? deadline : null };
+}
+
+// ---------- GitHub-Quelle: Signatur, Release-Tags, Mindestversion ----------
+
+// Release-Tag, unter dem die Dateien einer Version auf GitHub liegen ("v3.51.0").
+function releaseTagFor(version) {
+    return 'v' + String(version || '').trim();
+}
+
+function isSafeReleaseTag(tag) {
+    return typeof tag === 'string' && /^v\d+\.\d+\.\d+$/.test(tag);
+}
+
+// Ed25519-Signatur ueber die exakten Bytes der manifest.json (Base64).
+function signBytes(bytes, privateKeyPem) {
+    return crypto.sign(null, Buffer.from(bytes), crypto.createPrivateKey(privateKeyPem)).toString('base64');
+}
+
+function verifySignature(bytes, signatureBase64, publicKeyPem) {
+    try {
+        const signature = Buffer.from(String(signatureBase64 || '').trim(), 'base64');
+        if (signature.length !== 64) return false;
+        return crypto.verify(null, Buffer.from(bytes), crypto.createPublicKey(publicKeyPem), signature);
+    } catch (err) {
+        return false;
+    }
+}
+
+// Mindestversion aus der Datenbank (Pflichtupdate im GitHub-Modus): blockiert,
+// wenn die installierte Version kleiner ist. Ungueltige Angaben blockieren nie
+// (fail-open - eine kaputte Zeile darf nicht alle aussperren).
+function isBelowMinVersion(installedVersion, minVersion) {
+    if (!minVersion) return false;
+    return compareVersions(installedVersion, minVersion) === -1;
 }
 
 function evaluateManifest(manifest, ctx) {
@@ -152,12 +189,21 @@ function evaluateManifest(manifest, ctx) {
     if (cmp === null) return none(`Ungueltige Versionsangabe (Update: "${version}", installiert: "${ctx.installedVersion}").`, true);
     if (cmp <= 0) return none(`Das bereitgestellte Update (${version}) ist nicht neuer als die installierte Version (${ctx.installedVersion}).`);
 
-    const actualSize = ctx.getFileSize(entry.file);
-    if (actualSize === null || actualSize === undefined) {
-        return none(`Update-Datei ${entry.file} fehlt im Update-Ordner (wird evtl. gerade noch kopiert).`);
-    }
-    if (actualSize !== entry.size) {
-        return none(`Update-Datei ${entry.file} hat ${actualSize} statt ${entry.size} Bytes (wird evtl. gerade noch kopiert).`);
+    // GitHub-Quelle: Die Dateien liegen als Release-Assets und werden erst beim
+    // Installieren geladen (und dort gegen Groesse + SHA-256 geprueft).
+    const releaseTag = ctx.remoteFiles
+        ? (entry.releaseTag || releaseTagFor(kind === 'runtime' ? version : manifest.version))
+        : null;
+    if (ctx.remoteFiles) {
+        if (!isSafeReleaseTag(releaseTag)) return none(`manifest.json: ungueltiger Release-Tag "${releaseTag}".`, true);
+    } else {
+        const actualSize = ctx.getFileSize(entry.file);
+        if (actualSize === null || actualSize === undefined) {
+            return none(`Update-Datei ${entry.file} fehlt im Update-Ordner (wird evtl. gerade noch kopiert).`);
+        }
+        if (actualSize !== entry.size) {
+            return none(`Update-Datei ${entry.file} hat ${actualSize} statt ${entry.size} Bytes (wird evtl. gerade noch kopiert).`);
+        }
     }
 
     return {
@@ -169,6 +215,7 @@ function evaluateManifest(manifest, ctx) {
             size: entry.size,
             sha256: entry.sha256,
             runtimeKey: manifest.runtimeKey,
+            releaseTag,
             changelog: truncateChangelog(manifest.changelog),
             mandatory: readMandatory(manifest)
         }
@@ -300,6 +347,11 @@ module.exports = {
     isSafeUpdateFileName,
     isValidFileEntry,
     evaluateManifest,
+    releaseTagFor,
+    isSafeReleaseTag,
+    signBytes,
+    verifySignature,
+    isBelowMinVersion,
     planSignature,
     isSafeItemName,
     buildRuntimeSwapBatch

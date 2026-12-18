@@ -1,3 +1,25 @@
+Version 3.50.3
+
+Behoben:
+- Pflichtupdate über GitHub: Gesperrte Programme melden nicht mehr fälschlich, das Update sei nicht abrufbar.
+
+----------------------------------------
+
+Version 3.50.2
+
+Geändert:
+- Updates kommen jetzt standardmäßig von GitHub; im Admin Bereich lässt sich auf das Netzlaufwerk zurückstellen.
+
+----------------------------------------
+
+Version 3.50.1
+
+Neu:
+- Updates: Im Admin Bereich lässt sich die Update-Quelle zwischen Netzlaufwerk und GitHub umstellen (GitHub: Prüfung beim Start und stündlich, signierte Updates).
+- Pflichtupdate über GitHub: Ältere Programme sperren sich, bis sie aktualisiert sind.
+
+----------------------------------------
+
 Version 3.50.0
 
 Neu:

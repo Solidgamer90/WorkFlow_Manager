@@ -2368,6 +2368,16 @@ function initUsersDatabase(dbPath, dbKey) {
         );
     `);
 
+    // Kleine Schluessel/Wert-Tabelle fuer globale App-Angaben. Aktuell nur
+    // "min_app_version": Mindestversion, die nach einem Pflichtupdate (GitHub-
+    // Quelle) alle Instanzen haben muessen - aeltere Apps sperren sich dann.
+    db.exec(`
+        CREATE TABLE IF NOT EXISTS app_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT
+        );
+    `);
+
         return db;
     } catch (err) {
         try { if (db) db.close(); } catch (closeErr) { /* Originalfehler behalten */ }
@@ -2409,6 +2419,43 @@ function getUserSessions(usersDb) {
     return withRetry(() => {
         return usersDb.prepare('SELECT username, last_seen, app_version FROM user_sessions ORDER BY last_seen DESC').all();
     }, 'getUserSessions');
+}
+
+// Mindestversion nach einem Pflichtupdate (GitHub-Quelle). Wird NUR erhoeht,
+// nie gesenkt - sonst koennte ein alter Rechner die Sperre aufheben.
+const MIN_VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
+
+function compareSemver(a, b) {
+    const pa = MIN_VERSION_PATTERN.exec(a);
+    const pb = MIN_VERSION_PATTERN.exec(b);
+    if (!pa || !pb) return null;
+    for (let i = 1; i <= 3; i++) {
+        const diff = Number(pa[i]) - Number(pb[i]);
+        if (diff !== 0) return diff > 0 ? 1 : -1;
+    }
+    return 0;
+}
+
+function getMinAppVersion(usersDb) {
+    const row = usersDb.prepare("SELECT value FROM app_meta WHERE key = 'min_app_version'").get();
+    return row && MIN_VERSION_PATTERN.test(String(row.value)) ? String(row.value) : null;
+}
+
+// Rueckgabe: true, wenn der Wert erhoeht wurde.
+function raiseMinAppVersion(usersDb, version) {
+    return withRetry(() => {
+        if (!MIN_VERSION_PATTERN.test(String(version))) throw new Error('Ungültige Versionsnummer: ' + version);
+        const apply = usersDb.transaction(() => {
+            const current = getMinAppVersion(usersDb);
+            if (current && compareSemver(version, current) !== 1) return false;
+            usersDb.prepare(`
+                INSERT INTO app_meta (key, value) VALUES ('min_app_version', ?)
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            `).run(String(version));
+            return true;
+        });
+        return apply.immediate();
+    }, 'raiseMinAppVersion');
 }
 
 // Prueft, ob der uebergebene Windows-Nutzer der Nutzungsvereinbarung (siehe
@@ -3183,6 +3230,8 @@ module.exports = {
     initUsersDatabase,
     recordUserHeartbeat,
     getUserSessions,
+    getMinAppVersion,
+    raiseMinAppVersion,
     hasAcceptedTerms,
     recordTermsAcceptance,
     getOrCreateOpenPeriod,

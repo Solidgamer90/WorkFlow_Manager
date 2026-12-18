@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     acceptTerms: () => ipcRenderer.invoke('terms:accept'),
     setHeaderInfo: (text) => ipcRenderer.invoke('config:setHeaderInfo', text),
     setChatEnabled: (enabled) => ipcRenderer.invoke('config:setChatEnabled', enabled),
+    setUpdateSource: (source) => ipcRenderer.invoke('config:setUpdateSource', source),
     setMultiCopyRequiresAdmin: (requiresAdmin) => ipcRenderer.invoke('config:setMultiCopyRequiresAdmin', requiresAdmin),
     getMultiCopyRequiresAdmin: () => ipcRenderer.invoke('config:getMultiCopyRequiresAdmin'),
     setMasterStatusRequiresAdmin: (requiresAdmin) => ipcRenderer.invoke('config:setMasterStatusRequiresAdmin', requiresAdmin),

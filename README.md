@@ -127,6 +127,43 @@ Daten nicht mehr richtig lesen können (so war es bei 3.49.0 mit den Kontorechte
 
 Den Ablauf testet `npm run test:update`.
 
+### Update-Quelle GitHub
+
+Im Admin Bereich (Karte „Update-Quelle“) lässt sich zwischen **Netzlaufwerk** (wie oben)
+und **GitHub** umstellen. Die Einstellung gilt für alle Nutzer. **Standard ist GitHub**, auch bei bestehenden Installationen ohne Eintrag in der `config.json`.
+
+Bei GitHub holt jedes Programm beim Start und danach stündlich `manifest.json` und
+`manifest.sig` vom neuesten Release (`releases/latest/download/…`). Ohne gültige
+Ed25519-Signatur wird nichts beachtet. Das Paket selbst wird erst beim Installieren
+geladen und gegen Größe und SHA-256 aus dem signierten Manifest geprüft.
+
+Einmalig den Signaturschlüssel erzeugen:
+
+```
+node tools/update-keygen.js        # privat: %USERPROFILE%\.workflow-manager\update-signing-key.pem
+```
+
+Der **private Schlüssel** bleibt nur auf dem Verteiler-Rechner (Backup anlegen, nie ins
+Repo). Der öffentliche steht in `update-public-key.js` und ist in die App eingebaut.
+
+Veröffentlichen (benötigt die GitHub-CLI `gh`, angemeldet):
+
+```
+npm run build
+npm run publish-update -- --github                 # kleines Update als Release v<version>
+npm run publish-update -- --github --runtime       # großes Update
+npm run publish-update -- --github --mandatory     # Pflichtupdate
+```
+
+Das Release wird zuerst als Entwurf hochgeladen und erst danach veröffentlicht, damit
+kein Programm ein halbes Release sieht. Ohne `--github` wird nichts hochgeladen.
+
+**Pflichtupdate bei GitHub:** Läuft ein Programm bereits auf der Version eines
+Pflicht-Releases, trägt es sie als Mindestversion in `USERS.sqlite` ein (`app_meta`,
+steigt nur). Ältere Programme sehen das beim Prüfen (jede Minute) und zeigen das
+Update-Fenster ohne „Später“. Ist GitHub dann nicht erreichbar, steht der Grund im
+Fenster. Der Test dazu: `npm run test:min-version`.
+
 ## Mehrbenutzerbetrieb auf einem Netzlaufwerk
 
 Jeder Nutzer startet die App lokal, alle öffnen dieselbe Datenbankdatei. Dafür
