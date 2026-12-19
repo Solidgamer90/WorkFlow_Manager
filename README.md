@@ -18,7 +18,7 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - PDF-Export, Druck und Team-Chat
 - Nutzerkonten mit Passwort, Datenbank AES-256-verschlüsselt (SQLCipher)
 - Automatische, verschlüsselte Backups
-- Updates ohne Installer über einen Ordner im gemeinsamen Datenverzeichnis
+- Updates ohne Installer, im Normalfall über GitHub
 
 ## Voraussetzungen
 
@@ -58,105 +58,30 @@ abgelegt, nicht auf dem Netzlaufwerk. Der Nutzer braucht Schreibrechte auf
 diesen Ordner, weil dort `local-settings.json` liegt und Updates die
 `resources/app.asar` tauschen.
 
-## Updates verteilen
+## Updates
 
-```
-npm run build
-npm run publish-update                 # kleines Update (nur app.asar)
-npm run publish-update -- --runtime    # großes Update (kompletter Programmordner)
-```
+Updates kommen im Normalfall über GitHub. Alternativ kann ein Admin im Admin Bereich
+(Karte „Update-Quelle“) auf das Netzlaufwerk umstellen. Die Einstellung gilt für alle Nutzer.
 
-Das Skript schreibt das Paket nach `update-package/update/` und gibt die
-Kopier-Reihenfolge aus. Den Inhalt in den Ordner `update` im gemeinsamen
-Datenordner kopieren, **`manifest.json` immer zuletzt**. Die Clients prüfen
-Größe und SHA-256 jeder Datei, bevor sie ein Update installieren. Ein großes
-Update ist nötig, wenn sich Electron oder das SQLCipher-Modul ändert. Das
-Skript erkennt das selbst und bricht sonst ab.
+**Normales Update (GitHub oder Netzlaufwerk):** Die App meldet „Update verfügbar“ mit dem
+Änderungstext. Der Nutzer kann mit **Jetzt installieren** sofort aktualisieren oder mit
+**Später** weiterarbeiten. Bei der Installation beendet sich die App, tauscht die
+`resources/app.asar` aus und startet neu. Nur bei Änderungen an Electron oder am
+SQLCipher-Modul wird der ganze Programmordner ausgetauscht. Schlägt der Austausch fehl,
+wird die alte Version wiederhergestellt.
 
-Den Änderungstext für das Update pflegt man in `update-notes.txt`, neueste
-Version oben.
+**Pflichtupdate über das Netzlaufwerk:** Das Programm prüft jede Minute den Ordner `update`.
+Bei einem Pflichtupdate muss sofort installiert werden, weiterarbeiten ist nicht möglich.
 
-### Ablauf für den Verteiler
+**Pflichtupdate über GitHub:** Die App sucht beim Start und danach alle 60 Minuten nach
+Updates. Bei einem Pflichtupdate wird das Update angezeigt und die App gesperrt, bis der
+Nutzer auf Installieren klickt. Läuft eine App auf der neuen Version, trägt sie diese als
+Mindestversion in die Datenbank ein. Alle anderen Instanzen mit demselben
+Konfigurationsordner sperren sich dann und müssen ebenfalls aktualisieren.
 
-1. Versionsnummer in `package.json` und `APP_VERSION` in `workflow-manager.html`
-   erhöhen, Änderungen in `update-notes.txt` eintragen.
-2. `npm run build`, danach `npm run publish-update`.
-3. Den Inhalt von `update-package/update/` in den Ordner `update` im gemeinsamen
-   Datenordner kopieren, `manifest.json` zuletzt. Dateien, die noch kopiert
-   werden oder deren Größe/Prüfsumme nicht passt, installiert kein Client.
-
-Die neue Version muss höher sein als die installierte, sonst wird sie ignoriert.
-
-### Pflichtupdate
-
-Mit `--mandatory` wird das Update zur Pflicht. Ohne Zahl gilt es sofort,
-mit `--mandatory=<Tage>` (1 bis 30) haben bereits laufende Programme so lange
-Zeit. Neu gestartete Programme müssen immer sofort aktualisieren.
-
-```
-npm run publish-update -- --mandatory        # sofort für alle
-npm run publish-update -- --mandatory=3      # 3 Tage Frist für laufende Programme
-```
-
-Die Bat-Dateien fragen nur „Pflichtupdate? [J/N]“ (J = sofort). Eine Frist ist nur beim
-Netzlaufwerk sinnvoll: Bei GitHub sperren sich alle, sobald der Erste aktualisiert hat.
-
-Hat jemand ungespeicherte Änderungen (Arbeitsschritt, Stammdaten, Zeitbuchungen), bietet
-das Update-Fenster „Erst speichern“ an.
-
-Nutze das zum Beispiel, wenn sich das Datenformat ändert und alte Versionen die
-Daten nicht mehr richtig lesen können (so war es bei 3.49.0 mit den Kontorechten).
-
-### Was der Nutzer sieht
-
-- Jedes Programm prüft etwa einmal pro Minute, ob im Ordner `update` eine neuere
-  Version liegt. Auch beim Start wird geprüft.
-- Gibt es eine, erscheint das Fenster „Update verfügbar“ mit dem Änderungstext
-  aus `update-notes.txt`. Mit **Jetzt installieren** lädt das Programm die Dateien,
-  beendet sich, tauscht sie aus und startet sich selbst neu. Mit **Später** kann
-  der Nutzer weiterarbeiten. Über das Update-Symbol, das danach in der Kopfzeile erscheint, lässt sich
-  das Fenster jederzeit wieder öffnen.
-- Bei einem Pflichtupdate nach Ablauf der Frist lässt sich das Fenster nicht mehr
-  wegklicken.
-
-### Sicherheit beim Austausch
-
-- Beim kleinen Update wird die alte `app.asar` erst zu `app.asar.bak` umbenannt
-  und erst nach erfolgreichem Austausch gelöscht. Schlägt der Austausch fehl,
-  wird sie automatisch wiederhergestellt, das Programm startet weiter.
-- Beim großen Update wird der Programmordner ausgetauscht. Bei einem Fehler wird
-  die alte Version zurückgespielt und der Vorgang im Log vermerkt.
-- Vor dem Laden prüft das Programm, ob es aus demselben Ordner noch einmal läuft,
-  und bricht dann mit einem Hinweis ab. Scheitert der Austausch trotzdem, steht der
-  Grund beim nächsten Start im Update-Fenster.
-- Die Prüfung nutzt PowerShell und entfällt, wenn PowerShell auf dem PC gesperrt ist.
-  Entpackt wird in der App selbst, für den Austausch wird nur `cmd.exe` gebraucht.
-- Die Daten (Datenbanken, `config.json`, `local-settings.json`) liegen außerhalb
-  und werden nie angetastet.
-- Ein Update kann ohne Netzlaufwerk-Zugriff nicht installiert werden. Der Nutzer
-  braucht Schreibrechte auf den Programmordner.
-
-Den Ablauf testet `npm run test:update`.
-
-### Update-Quelle GitHub
-
-Im Admin Bereich (Karte „Update-Quelle“) lässt sich zwischen **Netzlaufwerk** (wie oben)
-und **GitHub** umstellen. Die Einstellung gilt für alle Nutzer. **Standard ist GitHub**, solange kein Admin umstellt. Sie liegt in der verschlüsselten
-Datenbank, damit sie niemand mit einem Editor ändern kann: Der Ordner `update` prüft keine
-Signatur, dort sollte nur der Verteiler Schreibrechte haben.
-
-Bei GitHub holt jedes Programm beim Start und danach stündlich `manifest.json` und
-`manifest.sig` vom neuesten Release (`releases/latest/download/…`). Ohne gültige
-Ed25519-Signatur wird nichts beachtet. Das Paket selbst wird erst beim Installieren
-geladen und gegen Größe und SHA-256 aus dem signierten Manifest geprüft.
-
-Die Releases signiert der Betreiber des Repositorys mit einem privaten Schlüssel, der nicht im Repo liegt. Wer den Workflow Manager selbst baut und verteilt, stellt im Admin Bereich auf **Netzlaufwerk** um und nutzt die Anleitung oben.
-
-**Pflichtupdate bei GitHub:** Läuft ein Programm bereits auf der Version eines
-Pflicht-Releases, trägt es sie als Mindestversion in `USERS.sqlite` ein (`app_meta`,
-steigt nur). Ältere Programme sehen das beim Prüfen (jede Minute) und zeigen das
-Update-Fenster ohne „Später“. Ist GitHub dann nicht erreichbar, steht der Grund im
-Fenster. Der Test dazu: `npm run test:min-version`.
+Hat jemand ungespeicherte Änderungen, bietet das Update-Fenster „Erst speichern“ an.
+Die Daten (Datenbanken, `config.json`, `local-settings.json`) liegen außerhalb des
+Programmordners und werden nie angetastet.
 
 ## Mehrbenutzerbetrieb auf einem Netzlaufwerk
 
@@ -213,7 +138,7 @@ die `Key.txt` sicher und nicht im Datenordner.
 | `Chat.sqlite`, `USERS.sqlite` | Datenordner | Team-Chat, Anmeldeliste und Online-Status |
 | `accounts.sqlite` | Datenordner | Konten mit verpacktem Datenbankschlüssel |
 | `config.json` | Datenordner | gemeinsame Einstellungen |
-| `attachments/`, `backups/`, `update/` | Datenordner | Anhänge, Backups, Update-Pakete |
+| `attachments/`, `backups/` | Datenordner | Anhänge, Backups |
 | `local-settings.json` | Programmordner | Pfad zum Datenordner |
 
 ## Tests
