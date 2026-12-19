@@ -23,6 +23,7 @@ let passed = 0;
 const pass = (name) => { passed++; console.log(`PASS: ${name}`); };
 
 app.whenReady().then(async () => {
+    let exitCode = 0;
     let db;
     let win;
     try {
@@ -181,6 +182,7 @@ app.whenReady().then(async () => {
         assert.deepEqual([labels.feld1, labels.feld4, labels.feld7, labels.feld9, labels.feld2], ['Kennung', 'Partner', 'Nr.', 'Ref', 'Feld 2']);
         pass('Backend laedt eigene Namen, sonst "Feld N"');
 
+        grab(/function normalizeReportOptions\([\s\S]*?\n\}\n/);
         grab(/function buildReportHtml\([\s\S]*?\n\}\n/);
         const html = vm.runInContext(
             `buildReportHtml(${JSON.stringify({ barcode: 'L1', feld1: 'a1', feld2: 'a2', feld3: 'a3', feld4: 'a4', feld5: 'a5', feld6: 'a6', feld7: 'a7', feld8: 'a8', feld9: 'a9', feld10: 'a10', eintraege: [] })}, {}, null, '3.46.0', 'XY', ${JSON.stringify(labels)})`,
@@ -339,11 +341,12 @@ app.whenReady().then(async () => {
         console.log(`\n${passed} Pruefungen bestanden.`);
     } catch (err) {
         console.error('FEHLER:', err && err.stack || err);
-        process.exitCode = 1;
+        exitCode = 1;
     } finally {
         try { if (win) win.destroy(); } catch (e) { /* egal */ }
         try { if (db) db.close(); } catch (e) { /* egal */ }
         try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch (e) { /* egal */ }
-        app.quit();
+        // app.exit statt app.quit: Electron ueberschreibt process.exitCode beim Beenden mit 0.
+        app.exit(exitCode);
     }
 });

@@ -16,6 +16,7 @@ let passed = 0;
 const pass = (name) => { passed++; console.log(`PASS: ${name}`); };
 
 app.whenReady().then(async () => {
+    let exitCode = 0;
     let win;
     try {
         win = new BrowserWindow({ width: 1400, height: 900, show: false,
@@ -73,9 +74,9 @@ app.whenReady().then(async () => {
         console.log(`\n${passed} Pruefungen bestanden.`);
     } catch (err) {
         console.error('FEHLER:', err && err.stack || err);
-        process.exitCode = 1;
+        exitCode = 1;
     } finally {
         try { if (win) win.destroy(); } catch (e) { /* egal */ }
-        app.quit();
+        app.exit(exitCode); // nicht app.quit(): Electron setzt process.exitCode dabei auf 0
     }
 });
