@@ -150,26 +150,7 @@ Bei GitHub holt jedes Programm beim Start und danach stündlich `manifest.json` 
 Ed25519-Signatur wird nichts beachtet. Das Paket selbst wird erst beim Installieren
 geladen und gegen Größe und SHA-256 aus dem signierten Manifest geprüft.
 
-Einmalig den Signaturschlüssel erzeugen:
-
-```
-node tools/update-keygen.js        # privat: %USERPROFILE%\.workflow-manager\update-signing-key.pem
-```
-
-Der **private Schlüssel** bleibt nur auf dem Verteiler-Rechner (Backup anlegen, nie ins
-Repo). Der öffentliche steht in `update-public-key.js` und ist in die App eingebaut.
-
-Veröffentlichen (benötigt die GitHub-CLI `gh`, angemeldet):
-
-```
-npm run build
-npm run publish-update -- --github                 # kleines Update als Release v<version>
-npm run publish-update -- --github --runtime       # großes Update
-npm run publish-update -- --github --mandatory     # Pflichtupdate
-```
-
-Das Release wird zuerst als Entwurf hochgeladen und erst danach veröffentlicht, damit
-kein Programm ein halbes Release sieht. Ohne `--github` wird nichts hochgeladen.
+Die Releases signiert der Betreiber des Repositorys mit einem privaten Schlüssel, der nicht im Repo liegt. Wer den Workflow Manager selbst baut und verteilt, stellt im Admin Bereich auf **Netzlaufwerk** um und nutzt die Anleitung oben.
 
 **Pflichtupdate bei GitHub:** Läuft ein Programm bereits auf der Version eines
 Pflicht-Releases, trägt es sie als Mindestversion in `USERS.sqlite` ein (`app_meta`,
