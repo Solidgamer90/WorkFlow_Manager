@@ -47,6 +47,8 @@ function createStartupWindow() {
         fullscreenable: false,
         autoHideMenuBar: true,
         backgroundColor: startupDark ? DARK_WINDOW_BACKGROUND : '#f8fafc',
+        // Aus der app.asar statt aus der EXE: kleine Updates tauschen die EXE nicht aus.
+        icon: path.join(__dirname, 'icon.ico'),
         webPreferences: {
             preload: path.join(__dirname, 'startup-preload.js'),
             contextIsolation: true,
@@ -1517,6 +1519,7 @@ async function createWindow() {
         height: 900,
         show: false,
         backgroundColor: isDarkModePreferred() ? DARK_WINDOW_BACKGROUND : '#f3f4f6',
+        icon: path.join(__dirname, 'icon.ico'),
         autoHideMenuBar: true,
         webPreferences: {
             preload: path.join(__dirname, 'preload.js'),
@@ -4179,7 +4182,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         table.arbeitsschritte tr:nth-child(even) { background: #f9fafb; }
         .footer { margin-top: 24px; color: #9ca3af; font-size: 10px; }
         .report-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
-        .report-logo { width: 48px; height: 48px; object-fit: contain; flex-shrink: 0; }
+        .report-logo { width: auto; height: 44px; flex-shrink: 0; }
         .report-header-text h1 { margin: 0; }
         .report-header-text .subtitle { margin: 0; }
     </style>

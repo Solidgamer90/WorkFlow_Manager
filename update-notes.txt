@@ -1,3 +1,10 @@
+Version 3.50.7
+
+Geändert:
+- Neues Logo in der App, auf Ausdrucken und als Programmsymbol.
+
+----------------------------------------
+
 Version 3.50.6
 
 Behoben:

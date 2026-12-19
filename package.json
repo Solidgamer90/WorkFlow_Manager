@@ -1,7 +1,7 @@
 {
   "name": "workflow-manager",
-  "version": "3.50.6",
-  "runtimeRevision": 1,
+  "version": "3.50.7",
+  "runtimeRevision": 3,
   "description": "Workflow Manager - Electron App mit SQLCipher-verschlüsseltem SQLite",
   "author": "Kevin Lutter",
   "license": "MIT",
@@ -60,6 +60,8 @@
       "tailwind-local.css",
       "workflow-manager.html",
       "logo.png",
+      "logo-header.png",
+      "icon.ico",
       "LICENSE",
       "THIRD-PARTY-NOTICES.txt",
       "node_modules/**/*"

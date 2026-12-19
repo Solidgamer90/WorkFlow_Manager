@@ -50,6 +50,10 @@
            ================================================================ */
         body.dark { background-color: #0f172a; color: #e2e8f0; color-scheme: dark; }
 
+        /* Logo: logo.png fuer hellen, logo-header.png fuer dunklen Grund */
+        .logo-dark, body.dark .logo-light { display: none; }
+        body.dark .logo-dark { display: block; }
+
         /* Hintergruende */
         body.dark .bg-white { background-color: #1e293b; }
         body.dark .bg-gray-50 { background-color: #24324a; }
@@ -207,8 +211,9 @@
     <!-- Navigation / Header -->
     <header class="bg-slate-800 text-white p-4 shadow-md flex justify-between items-center z-20 header-relative">
         <div class="flex items-center gap-2 cursor-pointer" onclick="switchView('main')">
-            <img src="logo.png" alt="Logo" class="w-8 h-8">
-            <h1 class="text-xl font-bold">Workflow Manager</h1>
+            <!-- WFM-Zeichen statt Text (wie HintHub/UnitHub). Weisse Anteile, daher
+                 nur auf dunklem Grund - auf hellem Grund logo.png. -->
+            <h1 title="Workflow Manager"><img src="logo-header.png" alt="Workflow Manager" style="height: 48px; width: auto;"></h1>
             <!-- Versionsnummer + (nur bei zuvor auf "Später" geschobenem Update)
                  ein Button, der das Update-Fenster erneut oeffnet. Der Klick darf
                  NICHT bis zum umgebenden div durchschlagen (dort haengt
@@ -2153,7 +2158,8 @@
                 <!-- Linke Spalte: App-Info + Kurzbeschreibung (fester Text) -->
                 <div>
                     <div class="flex items-center gap-3 mb-4">
-                        <img src="logo.png" alt="Logo" class="w-12 h-12 flex-shrink-0">
+                        <img src="logo.png" alt="Logo" class="logo-light flex-shrink-0" style="height: 48px; width: auto;">
+                        <img src="logo-header.png" alt="Logo" class="logo-dark flex-shrink-0" style="height: 48px; width: auto;">
                         <div>
                             <h3 class="text-lg font-bold text-gray-800">Workflow Manager</h3>
                             <p id="aboutVersionText" class="text-sm text-gray-500"></p>
@@ -2346,7 +2352,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.50.6";
+        const APP_VERSION = "3.50.7";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.

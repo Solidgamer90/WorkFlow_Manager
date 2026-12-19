@@ -11,7 +11,8 @@
     body { margin: 0; color-scheme: light; font-family: Arial, Helvetica, sans-serif; background: #f8fafc; color: #1f2937; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
     .shell { width: 100%; padding: 34px; }
     .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 26px; }
-    .brand img { width: 64px; height: 64px; object-fit: contain; }
+    .brand img { height: 56px; width: auto; }
+    .brand .logo-dark { display: none; }
     h1 { font-size: 24px; margin: 0 0 5px; }
     .subtitle { color: #64748b; font-size: 14px; }
     .card { background: white; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 10px 30px rgba(15,23,42,.08); padding: 22px; }
@@ -49,6 +50,8 @@
        eingeschaltet ist (local-settings.json -> uiPrefs.darkMode). */
     html.dark, html.dark body { color-scheme: dark; }
     html.dark body { background: #0f172a; color: #e2e8f0; }
+    html.dark .brand .logo-light { display: none; }
+    html.dark .brand .logo-dark { display: block; }
     html.dark .subtitle, html.dark #statusDetail { color: #94a3b8; }
     html.dark .card { background: #1e293b; border-color: #334155; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
     html.dark .spinner { border-color: #475569; border-top-color: #818cf8; }
@@ -72,7 +75,8 @@
 <body>
 <div class="shell">
     <div class="brand">
-        <img src="logo.png" alt="Workflow Manager">
+        <img src="logo.png" alt="Workflow Manager" class="logo-light">
+        <img src="logo-header.png" alt="Workflow Manager" class="logo-dark">
         <div><h1>Workflow Manager</h1><div class="subtitle">Sicherer Programmstart</div></div>
     </div>
     <div class="card">
