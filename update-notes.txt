@@ -1,3 +1,10 @@
+Version 3.50.9
+
+Behoben:
+- Logo: Die Spitze des Pfeils war abgeschnitten.
+
+----------------------------------------
+
 Version 3.50.8
 
 Geändert:
