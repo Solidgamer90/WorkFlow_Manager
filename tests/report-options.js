@@ -28,7 +28,8 @@ const dataset = {
 };
 const labels = { feld1: 'Eins', feld2: 'Zwei', feld3: 'Drei', feld4: 'Vier', feld5: 'Fuenf', feld6: 'Sechs', feld7: 'Sieben', feld8: 'Acht', feld9: 'Neun', feld10: 'Zehn' };
 const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(' -webkit-print-color-adjust: exact; print-color-adjust: exact;', '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr')
-    .replace(/\.report-logo \{[^}]*\}/, ''); // Logo-Groesse gehoert zum neuen, breiteren Logo
+    .replace(/\.report-logo \{[^}]*\}/, '') // Logo-Groesse gehoert zum neuen, breiteren Logo
+    .replace('<h1>Datensatz-Export</h1>', '<h1>Workflow Manager - Datensatz-Export</h1>'); // Titel ohne App-Namen (seit 3.50.8)
 const labelCells = html => [...html.matchAll(/<td class="label">([^<]*)<\/td>/g)].map(m => m[1]);
 
 assert.equal(build(current), build(before), 'Standard ohne Optionen muss wie bisher aussehen');

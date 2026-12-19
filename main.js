@@ -4191,7 +4191,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         <div class="report-header">
             ${logoHtml}
             <div class="report-header-text">
-                <h1>Workflow Manager - Datensatz-Export</h1>
+                <h1>Datensatz-Export</h1>
                 <p class="subtitle">Erstellt am ${heute} um ${uhrzeit} Uhr</p>
             </div>
         </div>

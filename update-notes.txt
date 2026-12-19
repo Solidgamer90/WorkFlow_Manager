@@ -1,3 +1,11 @@
+Version 3.50.8
+
+Geändert:
+- Neues Logo in der Kopfzeile, den Fenstern und als Programmsymbol.
+- Ausdruck und PDF: Der Titel lautet nur noch „Datensatz-Export“.
+
+----------------------------------------
+
 Version 3.50.7
 
 Geändert:
