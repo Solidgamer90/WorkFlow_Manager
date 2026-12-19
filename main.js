@@ -4368,6 +4368,7 @@ ipcMain.handle('export:print', async (event, { barcode, appVersion, appAuthor, o
 const originalFs = require('original-fs');
 const updateShared = require('./update-shared');
 const { createGithubSource } = require('./update-github');
+const { extractZip } = require('./update-unzip');
 const UPDATE_PUBLIC_KEY = require('./update-public-key');
 
 const UPDATE_STAGE_DIR_NAME = '_wfm_update_new';
@@ -4834,14 +4835,21 @@ function launchSwapBatch(batchContent, env, version) {
     }
     const batchPath = path.join(os.tmpdir(), `workflow-manager-update-${process.pid}-${Date.now()}.bat`);
     fs.writeFileSync(batchPath, batchContent, 'ascii');
-    require('child_process').spawn('cmd.exe', ['/c', batchPath], {
-        detached: true,
-        stdio: 'ignore',
-        windowsHide: true,
-        // Nicht im Programmordner starten, der gleich umbenannt wird.
-        cwd: os.tmpdir(),
-        env: { ...process.env, WFM_UPDATE_RESULT: resultFile, ...env }
-    }).unref();
+    try {
+        require('child_process').spawn('cmd.exe', ['/c', batchPath], {
+            detached: true,
+            stdio: 'ignore',
+            windowsHide: true,
+            // Nicht im Programmordner starten, der gleich umbenannt wird.
+            cwd: os.tmpdir(),
+            env: { ...process.env, WFM_UPDATE_RESULT: resultFile, ...env }
+        }).unref();
+    } catch (err) {
+        // Der Austausch findet nicht statt - ohne Merkzettel meldet ihn der naechste Start nicht nochmal.
+        removeQuietly(pendingFile);
+        removeQuietly(batchPath);
+        throw new Error(`cmd.exe konnte nicht gestartet werden (${err.message}).`);
+    }
 }
 
 // Beim Start: Hat der letzte Austausch nicht geklappt? Liefert die Meldung fuers
@@ -4881,6 +4889,8 @@ function findOtherRunningInstances() {
         + " '{0};{1};{2}' -f $_.ProcessId, $_.ParentProcessId, $t }";
     const powershell = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
     return new Promise(resolve => {
+        // Manche Startfehler (z.B. "spawn UNKNOWN") wirft execFile sofort, statt sie
+        // dem Callback zu melden - die faengt der catch unten ab.
         require('child_process').execFile(powershell, ['-NoProfile', '-NonInteractive', '-Command', script], {
             windowsHide: true,
             timeout: 15 * 1000,
@@ -4893,6 +4903,9 @@ function findOtherRunningInstances() {
             }
             resolve(updateShared.findOtherInstances(stdout, process.pid, app.getAppMetrics().map(metric => metric.pid)));
         });
+    }).catch(err => {
+        console.warn('[Update] Laufende Programme konnten nicht geprüft werden:', err.message);
+        return null;
     });
 }
 
@@ -4976,20 +4989,6 @@ async function installAsarUpdate(plan) {
     return { success: true };
 }
 
-function extractZip(tarPath, zipPath, destDir) {
-    return new Promise((resolve, reject) => {
-        require('child_process').execFile(
-            tarPath,
-            ['-xf', zipPath, '-C', destDir],
-            { windowsHide: true, timeout: 10 * 60 * 1000, maxBuffer: 10 * 1024 * 1024 },
-            (err, stdout, stderr) => {
-                if (err) reject(new Error('Entpacken fehlgeschlagen: ' + (String(stderr || '').trim() || err.message)));
-                else resolve();
-            }
-        );
-    });
-}
-
 // GROSSES Update: kompletter Programmordner. Das Zip wird lokal geholt und
 // geprüft, in einen Unterordner des Programmordners ENTPACKT (gleiches
 // Laufwerk -> spaeter nur Umbenennen, keine Schreibrechte im Elternordner
@@ -5001,16 +5000,7 @@ async function installRuntimeUpdate(plan) {
     const exeName = path.basename(process.execPath);
     const stageDir = path.join(installDir, UPDATE_STAGE_DIR_NAME);
     const oldDir = path.join(installDir, UPDATE_OLD_DIR_NAME);
-    // Explizit die Windows-eigene tar.exe (bsdtar) - im PATH koennte ein anderes tar liegen.
-    const tarPath = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
     const zipPath = path.join(os.tmpdir(), `workflow-manager-runtime-${process.pid}-${Date.now()}.zip`);
-
-    if (!fs.existsSync(tarPath)) {
-        return {
-            success: false,
-            error: 'tar.exe wurde nicht gefunden (benötigt Windows 10 ab Version 1803). Das Programm-Update kann auf diesem PC nicht automatisch installiert werden.'
-        };
-    }
 
     // Reste eines frueheren, abgebrochenen Updates entfernen. Die App laeuft gerade
     // (ihre EXE existiert also), ein altes Backup ist damit nicht mehr noetig.
@@ -5038,7 +5028,7 @@ async function installRuntimeUpdate(plan) {
         }
 
         fs.mkdirSync(stageDir, { recursive: true });
-        await extractZip(tarPath, zipPath, stageDir);
+        await extractZip(originalFs, zipPath, stageDir);
         removeQuietly(zipPath); // Platz frei geben, das Zip wird nicht mehr gebraucht
 
         // Plausibilitaet: ein Programmordner braucht mindestens die EXE und die app.asar.

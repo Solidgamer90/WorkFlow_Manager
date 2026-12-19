@@ -129,6 +129,8 @@ Daten nicht mehr richtig lesen können (so war es bei 3.49.0 mit den Kontorechte
 - Vor dem Laden prüft das Programm, ob es aus demselben Ordner noch einmal läuft,
   und bricht dann mit einem Hinweis ab. Scheitert der Austausch trotzdem, steht der
   Grund beim nächsten Start im Update-Fenster.
+- Die Prüfung nutzt PowerShell und entfällt, wenn PowerShell auf dem PC gesperrt ist.
+  Entpackt wird in der App selbst, für den Austausch wird nur `cmd.exe` gebraucht.
 - Die Daten (Datenbanken, `config.json`, `local-settings.json`) liegen außerhalb
   und werden nie angetastet.
 - Ein Update kann ohne Netzlaufwerk-Zugriff nicht installiert werden. Der Nutzer

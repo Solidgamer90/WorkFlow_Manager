@@ -1,3 +1,10 @@
+Version 3.50.6
+
+Behoben:
+- Updates: Die Installation bricht nicht mehr mit „spawn UNKNOWN“ ab, wenn PowerShell oder tar.exe auf dem PC gesperrt sind.
+
+----------------------------------------
+
 Version 3.50.5
 
 Neu:
