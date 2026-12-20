@@ -5,6 +5,8 @@ Neu:
 - Drucken und PDF: Master und Slave sind mit M und S markiert (abschaltbar).
 - Kanban: Beim Verschieben werden nicht erlaubte Status ausgegraut.
 - Sieben weitere Farben für Status.
+- Anmeldefenster: Haken „Automatisch anmelden“.
+- Anmeldefenster: Beim Wechsel auf einen anderen Nutzer holt ein Button den gespeicherten Nutzer zurück.
 
 Geändert:
 - „Admin Bereich“ heißt jetzt „Einstellungen“, „Kopfzeilen-Info“ heißt „Header Text“.

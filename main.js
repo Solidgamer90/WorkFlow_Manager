@@ -36,9 +36,9 @@ function createStartupWindow() {
     const startupDark = isDarkModePreferred();
     startupWindow = new BrowserWindow({
         width: 620,
-        // 470 statt 420: der Login-Dialog (2 Felder + 2 Checkboxen) fuellt seit
-        // 3.36.0 das ganze Fenster aus und passt so ohne Scrollen hinein.
-        height: 470,
+        // Der Login-Dialog (2 Felder + 3 Checkboxen) fuellt das ganze Fenster
+        // aus und passt so ohne Scrollen hinein.
+        height: 500,
         minWidth: 520,
         minHeight: 360,
         show: false,
@@ -783,8 +783,8 @@ async function prepareDatabaseEncryption() {
 // Ersetzt die bisherige Key.txt-Verteilung: statt den rohen SQLCipher-
 // Schluessel als Datei zu kopieren, meldet sich jeder Nutzer bei JEDEM Start
 // mit einem eigenen Konto (Nutzername + Passwort) an. Der Login liefert
-// direkt den entpackten Datenbank-Schluessel (siehe dbFunctions.unwrapDbKey)
-// - kein "angemeldet bleiben".
+// direkt den entpackten Datenbank-Schluessel (siehe dbFunctions.unwrapDbKey).
+// Mit dem Haken "Automatisch anmelden" laeuft das ohne Formular.
 // Gilt fuer neu vergebene Konto-Passwoerter und das Admin-Kennwort (bis 3.48: 3).
 // Bestehende kuerzere Passwoerter funktionieren weiter.
 const MIN_ACCOUNT_PASSWORD_LENGTH = 8;
@@ -827,6 +827,17 @@ function getRememberedPassword() {
     }
 }
 
+// "Automatisch anmelden": nur ein lokales Flag (zusaetzlich zum gespeicherten
+// Passwort). Ist es gesetzt, wird das Anmeldefenster beim Start uebersprungen.
+function getAutoLogin() {
+    const settings = loadLocalSettings();
+    return !!(settings && settings.autoLogin === true);
+}
+
+function setAutoLogin(enabled) {
+    saveLocalSettings({ autoLogin: !!enabled });
+}
+
 function setRememberedPassword(password) {
     if (!password || !safeStorage.isEncryptionAvailable()) {
         saveLocalSettings({ rememberedPasswordEncrypted: '' });
@@ -867,10 +878,10 @@ async function tryLoginWithCredentials(accountsDbHandle, username, password) {
 // nicht ausspaehen laesst, welche Nutzernamen es gibt.
 async function promptLogin(accountsDbHandle) {
     let detail = 'Noch kein Konto? Bitte vom Admin in den Einstellungen ein Konto anlegen lassen.';
-    // Vorbefuellung aus local-settings.json. Bewusst KEINE stille automatische
-    // Anmeldung ohne Formular (auch mit gespeichertem Passwort) - das
-    // Anmeldefenster erscheint immer, damit sich bei Bedarf problemlos jemand
-    // anderes anmelden kann, indem er Nutzername/Passwort einfach ueberschreibt.
+    // Vorbefuellung aus local-settings.json. Ein gespeichertes Passwort allein
+    // meldet NICHT still an - das Formular entfaellt nur mit dem Haken
+    // "Automatisch anmelden". Fuer ein anderes Konto: abmelden (schaltet den
+    // Haken aus) und Nutzername/Passwort ueberschreiben.
     // Gespeichertes Passwort fuellt nur EINMAL (erster Durchlauf) vor - nach
     // einem Fehlversuch bleibt nur der Nutzername erhalten, das Passwortfeld
     // ist dann leer (normales Login-Verhalten).
@@ -882,6 +893,27 @@ async function promptLogin(accountsDbHandle) {
     // das sperrt die Nutzername-Checkbox in der Oberflaeche entsprechend).
     let rememberUsernameChecked = !!usernameValue || !!passwordValue;
     let rememberPasswordChecked = !!passwordValue;
+    let autoLoginChecked = !!passwordValue && getAutoLogin();
+    // Gespeicherter Zustand fuer den "wieder eintragen"-Button im Formular
+    // (siehe spec.restore in startup.html), solange ein Nutzername gespeichert ist.
+    const savedState = usernameValue ? {
+        username: usernameValue,
+        values: { password: passwordValue, rememberUsername: rememberUsernameChecked, rememberPassword: rememberPasswordChecked, autoLogin: autoLoginChecked }
+    } : null;
+
+    // Automatische Anmeldung: stiller Versuch ohne Formular. Schlaegt er fehl
+    // (z.B. Passwort geaendert), erscheint ganz normal das Formular.
+    if (autoLoginChecked && usernameValue) {
+        const autoSession = await tryLoginWithCredentials(accountsDbHandle, usernameValue, passwordValue);
+        if (autoSession) return autoSession;
+        setAutoLogin(false);
+        autoLoginChecked = false;
+        // Das gespeicherte Passwort passt nicht mehr - nicht erneut anbieten.
+        passwordValue = '';
+        savedState.values.password = '';
+        savedState.values.autoLogin = false;
+        detail = 'Automatische Anmeldung fehlgeschlagen. Bitte neu anmelden.';
+    }
 
     while (true) {
         const result = await showStartupMessageBox({
@@ -890,10 +922,11 @@ async function promptLogin(accountsDbHandle) {
             message: 'Bitte mit deinem Konto anmelden.',
             detail,
             inputs: [
-                { name: 'username', label: 'Nutzername', type: 'text', value: usernameValue, autofocus: !usernameValue, placeholder: 'z.B. m.mustermann' },
+                { name: 'username', label: 'Nutzername', type: 'text', value: usernameValue, autofocus: !usernameValue, placeholder: 'z.B. m.mustermann', restore: savedState },
                 { name: 'password', label: 'Passwort', type: 'password', value: passwordValue, autofocus: !!usernameValue && !passwordValue },
                 { name: 'rememberUsername', label: 'Nutzernamen auf diesem PC merken', type: 'checkbox', checked: rememberUsernameChecked },
-                { name: 'rememberPassword', label: 'Nutzernamen & Passwort speichern', type: 'checkbox', checked: rememberPasswordChecked, forceChecked: 'rememberUsername' }
+                { name: 'rememberPassword', label: 'Nutzernamen & Passwort speichern', type: 'checkbox', checked: rememberPasswordChecked, forceChecked: 'rememberUsername' },
+                { name: 'autoLogin', label: 'Automatisch anmelden', type: 'checkbox', checked: autoLoginChecked, forceChecked: 'rememberPassword' }
             ],
             buttons: ['Anmelden', 'Beenden'],
             defaultId: 0,
@@ -907,14 +940,21 @@ async function promptLogin(accountsDbHandle) {
         const username = String((result.values || {}).username || '').trim();
         const password = String((result.values || {}).password || '');
         rememberUsernameChecked = !!(result.values || {}).rememberUsername;
-        rememberPasswordChecked = !!(result.values || {}).rememberPassword;
+        autoLoginChecked = !!(result.values || {}).autoLogin;
+        rememberPasswordChecked = !!(result.values || {}).rememberPassword || autoLoginChecked;
         usernameValue = username; // bei einem Fehlversuch fuer den naechsten Durchlauf erhalten
 
         const session = await tryLoginWithCredentials(accountsDbHandle, username, password);
         if (session) {
             const shouldRememberUsername = rememberUsernameChecked || rememberPasswordChecked;
-            setRememberedUsername(shouldRememberUsername ? session.username : null);
-            setRememberedPassword(rememberPasswordChecked ? password : null);
+            // Meldet sich jemand anderes ohne Haken an, bleibt der gespeicherte
+            // Nutzer dieses PCs erhalten.
+            const isOtherUser = !!savedState && savedState.username.toLowerCase() !== session.username.toLowerCase();
+            if (shouldRememberUsername || !isOtherUser) {
+                setRememberedUsername(shouldRememberUsername ? session.username : null);
+                setRememberedPassword(rememberPasswordChecked ? password : null);
+                setAutoLogin(autoLoginChecked);
+            }
             return session;
         }
 
@@ -3568,13 +3608,11 @@ ipcMain.handle('session:getInfo', () => {
 // robuster als ein "live"-Zuruecksetzen aller Sitzungsvariablen und offenen
 // Datenbankverbindungen mitten im laufenden Betrieb.
 //
-// Ein zuvor gespeichertes Passwort (siehe "Passwort ebenfalls speichern")
-// wird dabei verworfen - sonst wuerde das Anmeldeformular direkt wieder mit
-// dem eigenen Passwort vorbefuellt erscheinen und das Abmelden liefe ins
-// Leere. Der gemerkte Nutzername bleibt bewusst stehen (reine
-// Komfortfunktion, kein Geheimnis).
+// Gespeicherter Nutzername und gespeichertes Passwort bleiben erhalten, das
+// Formular erscheint vorbefuellt. Nur "Automatisch anmelden" wird
+// abgeschaltet - sonst liefe das Abmelden ins Leere.
 ipcMain.handle('session:logout', () => {
-    setRememberedPassword(null);
+    setAutoLogin(false);
     app.relaunch();
     app.exit(0);
     return { success: true };

@@ -175,8 +175,11 @@
                         const target = document.getElementById(`modalInput_${spec.forceChecked}`);
                         if (!target) return;
                         if (input.checked) {
+                            const wasChecked = target.checked;
                             target.checked = true;
                             target.disabled = true;
+                            // Kette (Automatisch anmelden -> Passwort -> Nutzername)
+                            if (!wasChecked) target.dispatchEvent(new Event('change'));
                         } else {
                             target.disabled = false;
                         }
@@ -213,6 +216,52 @@
                 firstNeutralField = input;
             }
         });
+        // Optional (spec.restore = {username, values}): Weicht der eingegebene
+        // Nutzername vom gespeicherten ab (Anmeldung fuer jemand anderen),
+        // werden alle Haken entfernt und die uebrigen Felder geleert. Ein
+        // kleiner Button neben dem Feld traegt den gespeicherten Nutzer samt
+        // Passwort und Haken wieder ein.
+        const restoreSpec = inputs.find(s => s.restore && s.restore.values);
+        if (restoreSpec) {
+            const userEl = document.getElementById(`modalInput_${restoreSpec.name}`);
+            const original = userEl.parentElement;
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;gap:6px;align-items:center';
+            const restoreBtn = document.createElement('button');
+            restoreBtn.type = 'button';
+            restoreBtn.textContent = '\u21BA';
+            restoreBtn.title = `Gespeicherten Nutzer „${restoreSpec.restore.username}“ wieder eintragen`;
+            restoreBtn.style.cssText = 'display:none;padding:7px 11px;flex:0 0 auto';
+            row.appendChild(userEl);
+            row.appendChild(restoreBtn);
+            original.appendChild(row);
+            const differs = () => userEl.value.trim().toLowerCase() !== String(restoreSpec.restore.username).toLowerCase();
+            // Nach einem Fehlversuch mit anderem Namen steht dieser schon im
+            // Feld - der Button muss dann sofort sichtbar sein.
+            let cleared = differs();
+            if (cleared) restoreBtn.style.display = '';
+            userEl.addEventListener('input', () => {
+                if (differs() && !cleared) {
+                    cleared = true;
+                    inputsContainer.querySelectorAll('input').forEach(el => {
+                        if (el === userEl) return;
+                        if (el.type === 'checkbox') { el.checked = false; el.disabled = false; } else { el.value = ''; }
+                    });
+                    restoreBtn.style.display = '';
+                }
+            });
+            restoreBtn.addEventListener('click', () => {
+                userEl.value = restoreSpec.restore.username;
+                Object.entries(restoreSpec.restore.values).forEach(([name, val]) => {
+                    const el = document.getElementById(`modalInput_${name}`);
+                    if (!el) return;
+                    if (el.type === 'checkbox') el.checked = !!val; else el.value = val || '';
+                });
+                inputsContainer.querySelectorAll('input[type=checkbox]').forEach(el => el.dispatchEvent(new Event('change')));
+                cleared = false;
+                restoreBtn.style.display = 'none';
+            });
+        }
         if (!explicitAutofocusRequested) autofocusEl = firstNeutralField;
         inputsContainer.style.display = inputs.length ? 'flex' : 'none';
 
