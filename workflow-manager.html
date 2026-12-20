@@ -1147,7 +1147,7 @@
                         <input type="radio" name="admin_update_source" id="admin_update_source_github" value="github" onchange="changeUpdateSource('github')" class="w-4 h-4 accent-indigo-600 cursor-pointer">
                         <span class="text-sm text-gray-700">GitHub (signierte Releases, Prüfung beim Start und stündlich)</span>
                     </label>
-                    <p class="text-xs text-gray-500">Bei GitHub wird ein Pflichtupdate zusätzlich als Mindestversion in der Datenbank vermerkt: Ältere Programme sperren sich dann, bis sie aktualisiert sind.</p>
+                    <p class="text-xs text-gray-500">Bei GitHub wird ein Pflichtupdate zusätzlich als Mindestversion in der Datenbank vermerkt: Ältere Programme sperren sich dann, bis sie aktualisiert sind. Beim Netzlaufwerk gilt diese Sperre nicht: Wer umstellt, sollte die aktuellsten Update-Dateien von GitHub in den Ordner „update“ legen, sonst können Nutzer mit alter Version die Datenbank gefährden.</p>
                     </div>
                 </div>
 
@@ -2220,6 +2220,27 @@
         </div>
     </div>
 
+    <!-- Warnung beim Umstellen der Update-Quelle auf das Netzlaufwerk -->
+    <div id="updateSourceWarnModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="alert-triangle" class="w-6 h-6 text-red-600"></i>
+                </div>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-3">Auf Netzlaufwerk umstellen?</h3>
+                <p class="text-sm text-gray-700 mb-2">Diese Einstellung sollten nur Personen ändern, die genau wissen, was sie tun. Im Zweifel bleibt GitHub die sichere und empfohlene Wahl.</p>
+                <p class="text-sm text-gray-700 mb-2">Programme, die noch nicht auf dem aktuellen Stand sind (z.&nbsp;B. weil der Nutzer gerade nicht da war), werden auf dem Netzlaufwerk nur aktualisiert, wenn im Ordner „update“ ein Update liegt. Die bisherige Pflichtupdate-Sperre aus der Datenbank greift dann nicht mehr.</p>
+                <p class="text-sm text-red-700 font-medium mb-2">Dadurch können Nutzer mit einer alten Programmversion auf die Datenbank zugreifen. Das kann die Datenbank beschädigen.</p>
+                <p class="text-sm text-gray-700 mb-4">Empfehlung: Vorher die aktuellsten Update-Dateien von GitHub herunterladen und in den Ordner „update“ legen.</p>
+                <p class="text-sm font-bold text-center text-red-700 mb-4">Umstellen auf eigene Gefahr!</p>
+                <div class="flex gap-2">
+                    <button onclick="cancelUpdateSourceFolder()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
+                    <button onclick="confirmUpdateSourceFolder()" class="flex-1 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition font-medium">Auf eigene Gefahr umstellen</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- "Über"-Modal: erreichbar per Klick auf die Versionsnummer im Header
          (Logo/Titel daneben loesen weiterhin switchView('main') aus - der
          Klick auf die Versionsnummer selbst stoppt die Propagation dafuer). -->
@@ -2427,7 +2448,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "4.0.0";
+        const APP_VERSION = "4.0.1";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -5049,7 +5070,28 @@
                 : 'Fenster "Master Status" ist deaktiviert.');
         }
 
-        async function changeUpdateSource(source) {
+        // Umstellen auf das Netzlaufwerk nur nach Warnung: Die Mindestversion
+        // (Pflichtupdate-Sperre) wird dort nicht ausgewertet, alte Programme
+        // koennten die Datenbank weiter nutzen.
+        function changeUpdateSource(source) {
+            if (source === 'folder') {
+                document.getElementById('updateSourceWarnModal').classList.remove('hidden');
+                return;
+            }
+            return applyUpdateSource(source);
+        }
+
+        async function cancelUpdateSourceFolder() {
+            document.getElementById('updateSourceWarnModal').classList.add('hidden');
+            await syncConfigUI(); // Auswahl auf den gespeicherten Stand zurueck
+        }
+
+        async function confirmUpdateSourceFolder() {
+            document.getElementById('updateSourceWarnModal').classList.add('hidden');
+            await applyUpdateSource('folder');
+        }
+
+        async function applyUpdateSource(source) {
             const result = await window.electronAPI.setUpdateSource(source);
             if (!result.success) {
                 showToast(result.error || 'Konnte Update-Quelle nicht speichern.');

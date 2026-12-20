@@ -1,3 +1,10 @@
+Version 4.0.1
+
+Geändert:
+- Einstellungen: Beim Umstellen der Update-Quelle auf das Netzlaufwerk erscheint eine Warnung.
+
+----------------------------------------
+
 Version 4.0.0
 
 Geändert:
