@@ -65,7 +65,7 @@ function makeScenario(name) {
 
     // Fake-"EXE" fuer den Neustart: schreibt nur eine Markierung.
     const relaunchCmd = path.join(root, 'relaunch.cmd');
-    write(relaunchCmd, '@echo off\r\necho gestartet> "%~dp0relaunched.txt"\r\n');
+    write(relaunchCmd, '@echo off\r\necho gestartet> "%~dp0relaunched.txt"\r\nexit\r\n');
 
     return { root, install, stage, old, relaunchCmd, marker: path.join(root, 'relaunched.txt'), log: path.join(root, 'update.log') };
 }
@@ -168,7 +168,7 @@ async function testAsar(locked) {
     const file = name => path.join(root, name);
     write(file('app.asar'), 'old-asar');
     write(file('app.asar.update'), 'new-asar');
-    write(file('relaunch.cmd'), '@echo off\r\necho gestartet> "%~dp0relaunched.txt"\r\n');
+    write(file('relaunch.cmd'), '@echo off\r\necho gestartet> "%~dp0relaunched.txt"\r\nexit\r\n');
     write(file('swap.bat'), buildAsarSwapBatch({ initialWaitSeconds: 1, retries: 2 }));
 
     // Sperre wie durch ein noch laufendes Programm: Datei ohne Freigabe geoeffnet.
