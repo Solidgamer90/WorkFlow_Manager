@@ -1,7 +1,7 @@
 {
   "name": "workflow-manager",
-  "version": "3.50.11",
-  "runtimeRevision": 4,
+  "version": "4.0.0",
+  "runtimeRevision": 5,
   "description": "Workflow Manager - Electron App mit SQLCipher-verschlüsseltem SQLite",
   "author": "Kevin Lutter",
   "license": "MIT",

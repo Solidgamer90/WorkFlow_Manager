@@ -1,3 +1,10 @@
+Version 4.0.0
+
+Geändert:
+- Großes Update: Das Programm wird einmal komplett erneuert, alle Daten und Einstellungen bleiben erhalten.
+
+----------------------------------------
+
 Version 3.50.11
 
 Neu:
