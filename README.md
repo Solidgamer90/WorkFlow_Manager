@@ -62,10 +62,6 @@ diesen Ordner, weil dort `local-settings.json` liegt und Updates die
 
 Updates kommen im Normalfall über GitHub. Alternativ kann ein Admin im Admin Bereich
 (Karte „Update-Quelle“) auf das Netzlaufwerk umstellen. Die Einstellung gilt für alle Nutzer.
-Für ein Update über das Netzlaufwerk können die Update Dateien von GitHub heruntergeladen werden 
-und in den update Ordner kopiert werden. Die benötigten Dateien sind die .asar und Manifest Datei
-und,wenn vorhanden, die Runtime.zip Datei. 
-
 **Update über das Netzlaufwerk bereitstellen:** Die Update-Dateien werden aus dem
 GitHub-Release der gewünschten Version heruntergeladen und in den Ordner `update`
 im gemeinsamen Datenordner kopiert. Benötigt werden:
