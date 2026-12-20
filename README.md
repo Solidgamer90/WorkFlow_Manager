@@ -66,6 +66,19 @@ Für ein Update über das Netzlaufwerk können die Update Dateien von GitHub her
 und in den update Ordner kopiert werden. Die benötigten Dateien sind die .asar und Manifest Datei
 und,wenn vorhanden, die Runtime.zip Datei. 
 
+**Update über das Netzlaufwerk bereitstellen:** Die Update-Dateien werden aus dem
+GitHub-Release der gewünschten Version heruntergeladen und in den Ordner `update`
+im gemeinsamen Datenordner kopiert. Benötigt werden:
+
+- `app-<Version>.asar` (das normale Update)
+- `manifest.json`
+- `runtime-<Version>.zip`, nur wenn das Release eine enthält (Änderung an Electron oder
+  am SQLCipher-Modul)
+
+`manifest.sig` wird für das Netzlaufwerk nicht gebraucht. Die `manifest.json` immer
+**zuletzt** kopieren, weil die App sie als Startsignal für das Update liest. Alte Dateien
+im Ordner dürfen liegen bleiben.
+
 **Normales Update (GitHub oder Netzlaufwerk):** Die App meldet „Update verfügbar“ mit dem
 Änderungstext. Der Nutzer kann mit **Jetzt installieren** sofort aktualisieren oder mit
 **Später** weiterarbeiten. Bei der Installation beendet sich die App, tauscht die
