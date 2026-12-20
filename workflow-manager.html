@@ -25,8 +25,61 @@
         /* Versionsnummer + "i"-Symbol in der Kopfzeile (wie HintHub/UnitHub) */
         .app-version-link { cursor: pointer; transition: color 0.15s; }
         .app-version-link:hover { color: #ffffff; text-decoration: underline; }
-        .app-version-icon { width: 13px; height: 13px; color: #a5b4fc; flex-shrink: 0; }
+        .app-version-icon { width: 12px; height: 12px; color: #64748b; flex-shrink: 0; }
         .app-version-link:hover .app-version-icon { color: #ffffff; }
+
+        /* Weitere Status-Farben (nicht in tailwind-local.css enthalten) */
+        .bg-lime-100 { background-color: #ecfccb; } .text-lime-800 { color: #3f6212; } .border-lime-200 { border-color: #d9f99d; }
+        body.dark .bg-lime-100 { background-color: #2d3f10; } body.dark .text-lime-800 { color: #bef264; } body.dark .border-lime-200 { border-color: #3f6212; }
+        .bg-emerald-100 { background-color: #d1fae5; } .text-emerald-800 { color: #065f46; } .border-emerald-200 { border-color: #a7f3d0; }
+        body.dark .bg-emerald-100 { background-color: #0f3d2e; } body.dark .text-emerald-800 { color: #6ee7b7; } body.dark .border-emerald-200 { border-color: #065f46; }
+        .bg-sky-100 { background-color: #e0f2fe; } .text-sky-800 { color: #075985; } .border-sky-200 { border-color: #bae6fd; }
+        body.dark .bg-sky-100 { background-color: #0c3a55; } body.dark .text-sky-800 { color: #7dd3fc; } body.dark .border-sky-200 { border-color: #075985; }
+        .bg-amber-100 { background-color: #fef3c7; } .text-amber-800 { color: #92400e; } .border-amber-200 { border-color: #fde68a; }
+        body.dark .bg-amber-100 { background-color: #4a3410; } body.dark .text-amber-800 { color: #fcd34d; } body.dark .border-amber-200 { border-color: #92400e; }
+        .bg-rose-100 { background-color: #ffe4e6; } .text-rose-800 { color: #9f1239; } .border-rose-200 { border-color: #fecdd3; }
+        body.dark .bg-rose-100 { background-color: #4c1424; } body.dark .text-rose-800 { color: #fda4af; } body.dark .border-rose-200 { border-color: #9f1239; }
+        .bg-fuchsia-100 { background-color: #fae8ff; } .text-fuchsia-800 { color: #86198f; } .border-fuchsia-200 { border-color: #f5d0fe; }
+        body.dark .bg-fuchsia-100 { background-color: #4a1552; } body.dark .text-fuchsia-800 { color: #f0abfc; } body.dark .border-fuchsia-200 { border-color: #86198f; }
+        .bg-violet-100 { background-color: #ede9fe; } .text-violet-800 { color: #5b21b6; } .border-violet-200 { border-color: #ddd6fe; }
+        body.dark .bg-violet-100 { background-color: #2e1f5e; } body.dark .text-violet-800 { color: #c4b5fd; } body.dark .border-violet-200 { border-color: #5b21b6; }
+
+        /* Nutzer-Menue in der Kopfzeile (immer dunkel, eigene Regeln, weil die
+           passenden Klassen in tailwind-local.css fehlen) */
+        .user-menu { right: 0; min-width: 11rem; z-index: 50; border-color: #475569; box-shadow: 0 10px 25px rgba(0, 0, 0, 0.35); }
+        .user-menu-item:hover { background-color: #334155; }
+
+        /* Header Text (Admin-Einstellung) als grosse Pille in der Kopfzeile; ohne Text
+           (leer) wird nichts angezeigt. */
+        #headerInfoText { color: #1c90f8; background: rgba(28, 144, 248, 0.14); border: 1px solid rgba(28, 144, 248, 0.5); border-radius: 9999px; padding: 0.375rem 1.25rem; max-width: 45vw; text-align: center; line-height: 1.3; }
+        #headerInfoText:empty { display: none; }
+
+        /* Master/Slave-Markierung: schmaler farbiger Streifen am linken Rand der Karte
+           plus kleines Kuerzel (M / S) im Kreis. Der Tooltip nennt die Rolle. */
+        li[data-role] { position: relative; }
+        li[data-role]::before { content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; }
+        li[data-role="master"]::before { background: #10b981; }
+        li[data-role="slave"]::before { background: #f59e0b; }
+        .role-dot { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 9999px; border: 1px solid; font-size: 0.625rem; font-weight: 700; line-height: 1; flex-shrink: 0; }
+        .role-dot-master { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+        .role-dot-slave { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+        body.dark .role-dot-master { background: #0f3d2e; color: #6ee7b7; border-color: #065f46; }
+        body.dark .role-dot-slave { background: #4a3410; color: #fcd34d; border-color: #92400e; }
+
+        /* Status als Pille: abgerundete Marke mit Farbpunkt (Farben kommen weiter
+           aus den Tailwind-Klassen des Status, der Punkt uebernimmt die Textfarbe). */
+        .status-pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; border: 1px solid transparent; padding: 0.125rem 0.625rem; font-weight: 700; text-transform: uppercase; }
+        .status-pill::before { content: ''; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
+
+        /* Kanban: beim Ziehen eines Arbeitsschritts sind Spalten, in die er nicht
+           verschoben werden darf (Status fuer seine Art nicht freigegeben), ausgegraut. */
+        .kanban-col-blocked { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
+        .kanban-col-blocked * { cursor: not-allowed; }
+
+        /* Weichere Karten und Dialoge: groessere Rundung, sanfterer Schatten */
+        .bg-white.rounded-lg { border-radius: 0.75rem; }
+        .bg-white.rounded-lg.shadow, .bg-white.rounded-lg.shadow-sm { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06); }
+        .bg-white.rounded-lg.shadow-2xl { box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.35); }
 
         /* Aufklappbare Admin-Kacheln (seit 3.39.1, wie HintHub/UnitHub): zugeklappt
            ist die ganze Kachel anklickbar, aufgeklappt nur die Kopfzeile. */
@@ -189,6 +242,7 @@
         /* Kopfzeile ist immer dunkel - Originalfarben beibehalten */
         body.dark header .text-gray-300 { color: #d1d5db; }
         body.dark header .text-gray-400 { color: #9ca3af; }
+        body.dark header .text-gray-500 { color: #6b7280; }
         body.dark header .bg-orange-100 { background-color: #ffedd5; }
         body.dark header .text-orange-800 { color: #9a3412; }
         body.dark header .border-orange-200 { border-color: #fed7aa; }
@@ -223,7 +277,7 @@
                      nur appVersionText gesetzt, das Symbol bleibt erhalten. -->
                 <span id="appVersionBadge" onclick="event.stopPropagation(); openAboutModal()"
                       title="Informationen zum Workflow Manager und den letzten Änderungen"
-                      class="app-version-link text-xs text-gray-400 font-mono flex items-center gap-1"><span id="appVersionText"></span><i data-lucide="info" class="app-version-icon"></i></span>
+                      class="app-version-link text-gray-500 font-mono flex items-center gap-1" style="font-size: 0.6875rem;"><span id="appVersionText"></span><i data-lucide="info" class="app-version-icon"></i></span>
                 <button id="headerUpdateBtn" onclick="event.stopPropagation(); openUpdateModalManually()"
                         title="Ein Update steht bereit - hier klicken, um es zu installieren"
                         class="hidden inline-flex items-center gap-1 mt-1 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 transition rounded"
@@ -232,18 +286,28 @@
                 </button>
             </div>
         </div>
-        <div id="headerInfoText" class="font-bold text-lg header-center-text" style="color: #1c90f8;"></div>
+        <div id="headerInfoText" class="font-bold text-lg header-center-text"></div>
         <div class="flex gap-2 items-center">
-            <div class="flex flex-col gap-1 text-xs" style="background: #334155; border-radius: 0.375rem; padding: 0.375rem 0.75rem;">
-                <span class="text-white truncate" style="max-width: 9rem; display: inline-block;" title="Wird für die Protokollierung von Änderungen verwendet">Nutzer: <strong id="windowsUsernameDisplay">–</strong></span>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="event.stopPropagation(); openChangePasswordModal()" class="text-xs text-indigo-400 hover:text-gray-200 transition text-left">Passwort ändern</button>
-                    <span class="text-slate-500">·</span>
-                    <button type="button" onclick="event.stopPropagation(); logoutAccount()" title="Meldet dieses Konto ab und zeigt das Anmelde-Fenster erneut an" class="text-xs text-red-400 hover:text-red-300 transition text-left">Abmelden</button>
+            <!-- Nutzer-Menue: Initialen-Kreis + Name, Klick oeffnet Passwort aendern / Abmelden -->
+            <div class="relative" id="userMenuWrap">
+                <button type="button" id="userMenuBtn" onclick="event.stopPropagation(); toggleUserMenu()" aria-haspopup="true" aria-expanded="false"
+                        title="Angemeldeter Nutzer (wird für die Protokollierung von Änderungen verwendet) - Klicken für Passwort ändern und Abmelden"
+                        class="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 rounded-full transition text-sm" style="padding: 0.25rem 0.75rem 0.25rem 0.25rem;">
+                    <span id="userMenuInitial" class="flex items-center justify-center rounded-full font-bold text-white" style="width: 1.75rem; height: 1.75rem; background: #1c90f8;">?</span>
+                    <span id="windowsUsernameDisplay" class="text-white truncate" style="max-width: 9rem;">–</span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-300"></i>
+                </button>
+                <div id="userMenuDropdown" class="user-menu hidden absolute mt-2 bg-slate-800 border rounded-lg overflow-hidden text-sm">
+                    <button type="button" onclick="closeUserMenu(); openChangePasswordModal()" class="user-menu-item w-full flex items-center gap-2 px-3 py-2 transition text-left">
+                        <i data-lucide="key" class="w-4 h-4"></i> Passwort ändern
+                    </button>
+                    <button type="button" onclick="closeUserMenu(); logoutAccount()" title="Meldet dieses Konto ab und zeigt das Anmelde-Fenster erneut an" class="user-menu-item w-full flex items-center gap-2 px-3 py-2 text-red-400 hover:text-red-300 transition text-left">
+                        <i data-lucide="log-out" class="w-4 h-4"></i> Abmelden
+                    </button>
                 </div>
             </div>
             <span id="readOnlyBadge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold bg-orange-100 text-orange-800 border border-orange-200"
-                  title="Nur Leserechte - Änderungen sind nicht möglich. Freischalten über den Admin Bereich oder einen Neustart der App.">
+                  title="Nur Leserechte - Änderungen sind nicht möglich. Freischalten über die Einstellungen oder einen Neustart der App.">
                 <i data-lucide="lock" class="w-3.5 h-3.5"></i> Nur Leserechte
             </span>
             <div id="dbStatusIndicator" title="Datenbank-Verbindung wird geprüft..." class="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium bg-slate-700 text-gray-300">
@@ -259,7 +323,7 @@
                     class="flex items-center bg-orange-500 hover:bg-orange-600 px-3 py-2 rounded transition shadow">
                 <i id="adminLevelIcon" data-lucide="lock" class="w-4 h-4"></i>
             </button>
-            <button onclick="checkAdminAccess()" title="Klicken für den Adminbereich und Einstellungen" aria-label="Adminbereich und Einstellungen"
+            <button onclick="checkAdminAccess()" title="Klicken für die Einstellungen" aria-label="Einstellungen"
                     class="flex items-center bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition">
                 <i data-lucide="settings" class="w-4 h-4"></i>
             </button>
@@ -381,7 +445,7 @@
                         <button onclick="promptDeleteDataset()" class="text-sm bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 hover:border-red-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
                             <i data-lucide="trash-2" class="w-4 h-4"></i> Datensatz löschen
                         </button>
-                        <button id="saveStammdatenBtn" onclick="saveStammdaten()" class="text-sm bg-gray-100 hover:bg-blue-50 text-blue-700 border border-gray-200 hover:border-blue-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button id="saveStammdatenBtn" onclick="saveStammdaten()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
                             <i data-lucide="save" class="w-4 h-4"></i> Stammdaten speichern
                         </button>
                         <button onclick="toggleStammdatenCollapse()" id="stammdatenCollapseBtn" title="Stammdaten ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition ml-1">
@@ -743,7 +807,7 @@
         <div class="flex justify-between items-end border-b border-gray-300 pb-4">
             <div>
                 <h2 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                    <i data-lucide="shield" class="text-indigo-600"></i> Administration
+                    <i data-lucide="shield" class="text-indigo-600"></i> Einstellungen
                 </h2>
                 <p class="text-gray-500 text-sm mt-1">DB Einstellungen anpassen, Nutzerkonten, Backups und mehr. Datensätze anlegen und importieren geht über den Knopf „Anlegen“ auf der Startseite.</p>
             </div>
@@ -759,7 +823,7 @@
                 <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                     <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
                         <span class="flex items-center gap-2">
-                            <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Kopfzeilen-Info
+                            <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Header Text
                         </span>
                         <button onclick="toggleAdminCard('headerInfo')" id="headerInfoToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
                             <i data-lucide="chevron-down" class="w-5 h-5"></i>
@@ -791,7 +855,7 @@
                 </h3>
 
                 <div id="stammdatenFieldSettingsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen eines neuen Barcodes im Admin Bereich ausgefüllt sein. Feld 1 ist immer ein Pflichtfeld. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
+                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen eines neuen Barcodes in den Einstellungen ausgefüllt sein. Feld 1 ist immer ein Pflichtfeld. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
 
                 <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
                     <!-- Feld-Zeilen werden hier per JS eingefügt -->
@@ -824,7 +888,7 @@
                 </h3>
 
                 <div id="timeTrackingCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Nutzer können pro Arbeitsschritt ihre Zeit in Minuten erfassen. Jeder sieht dabei nur die eigenen Zeiten - hier im Admin Bereich sind alle Zeiten aller Nutzer einsehbar, korrigierbar und exportierbar. Ein Abschluss des Abrechnungszeitraums friert die bisherigen Zeiten ein und startet die Erfassung bei null; alte Zeiträume bleiben dauerhaft einsehbar.</p>
+                    <p class="text-gray-500 text-sm mb-4">Nutzer können pro Arbeitsschritt ihre Zeit in Minuten erfassen. Jeder sieht dabei nur die eigenen Zeiten - hier in den Einstellungen sind alle Zeiten aller Nutzer einsehbar, korrigierbar und exportierbar. Ein Abschluss des Abrechnungszeitraums friert die bisherigen Zeiten ein und startet die Erfassung bei null; alte Zeiträume bleiben dauerhaft einsehbar.</p>
 
                     <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer">
                         <input type="checkbox" id="admin_time_tracking_enabled" onchange="setTimeTrackingMode(this.checked ? 'all' : 'off')"
@@ -917,7 +981,7 @@
                 </h3>
 
                 <div id="userAccountsCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperrt sich der Admin Bereich für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss.</p>
+                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperren sich die Einstellungen für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss.</p>
 
                     <div class="mb-2 text-sm text-gray-600">Dein eigenes Konto: <strong id="writeAccessOwnUsername" class="font-mono">–</strong></div>
 
@@ -1006,7 +1070,7 @@
                 </h3>
 
                 <div id="statusOptionsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-2">Hier können die Auswahlpunkte für den Arbeitsschritt-Status (aktuell "Offen" / "Erledigt") umbenannt, gelöscht oder um weitere Status erweitert werden. Farbe und Symbol lassen sich für jeden Status frei wählen – auch nachträglich; Änderungen gelten sofort für alle Nutzer.</p>
+                <p class="text-gray-500 text-sm mb-2">Hier können die Auswahlpunkte für den Arbeitsschritt-Status (aktuell "Offen" / "Erledigt") umbenannt, gelöscht oder um weitere Status erweitert werden. Die Farbe lässt sich für jeden Status frei wählen – auch nachträglich; Änderungen gelten sofort für alle Nutzer.</p>
                 <p class="text-gray-500 text-sm mb-4">Die beiden Checkboxen je Status steuern die Spalte <strong>"Erledigt"</strong> in der Übersicht "Alle Datensätze" (z.B. <span class="text-xs font-bold font-mono px-2 py-0.5 rounded border bg-yellow-100 text-yellow-800 border-yellow-200">10/20</span>): <strong>Gilt als "Erledigt"</strong> lässt Arbeitsschritte mit diesem Status als erledigt zählen, <strong>In "Erledigt"-Anzeige ignorieren</strong> nimmt sie ganz aus der Zählung heraus (z.B. für reine Info-Einträge). Pro Status kann immer nur eine der beiden gesetzt sein; ohne Häkchen zählt der Status ganz normal als offener Arbeitsschritt mit. Neu angelegte Status starten ohne Häkchen und lassen sich direkt danach in der Liste oben einstellen.</p>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
@@ -1032,10 +1096,6 @@
                            onkeypress="if(event.key === 'Enter') addStatusOption()">
                     <select id="new_status_color" title="Farbe des neuen Status"
                             class="border border-gray-300 rounded p-2 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0" style="width: 7.5rem;">
-                        <!-- wird per JS befüllt -->
-                    </select>
-                    <select id="new_status_icon" title="Symbol des neuen Status"
-                            class="border border-gray-300 rounded p-2 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0" style="width: 11rem;">
                         <!-- wird per JS befüllt -->
                     </select>
                     <button onclick="addStatusOption()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm flex-shrink-0">
@@ -1107,7 +1167,7 @@
                         <button onclick="changeAdminPassword()" class="w-full bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded transition shadow-sm">
                             Admin-Passwort speichern
                         </button>
-                        <p class="text-xs text-gray-500"><span data-min-password></span> Gib am besten zwei Konten Adminlevel, dann kommst du auch ohne dieses Kennwort in den Admin Bereich.</p>
+                        <p class="text-xs text-gray-500"><span data-min-password></span> Gib am besten zwei Konten Adminlevel, dann kommst du auch ohne dieses Kennwort in die Einstellungen.</p>
                     </div>
                     </div>
                 </div>
@@ -1343,7 +1403,7 @@
                 <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i data-lucide="lock" class="w-6 h-6 text-indigo-600"></i>
                 </div>
-                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Admin-Bereich geschützt</h3>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Einstellungen geschützt</h3>
                 <p class="text-sm text-center text-gray-500 mb-6">Bitte gib das Administrator-Kennwort ein.</p>
                 
                 <input type="password" id="pw_input" placeholder="Kennwort" class="w-full border border-gray-300 rounded-lg p-3 text-center tracking-widest focus:ring-2 focus:ring-indigo-500 outline-none mb-4" onkeypress="if(event.key === 'Enter') loginAdmin()">
@@ -1369,9 +1429,24 @@
                 <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportIncludeHistory" class="cursor-pointer" checked> Änderungsverlauf mit ausgeben
                 </label>
-                <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer" style="margin-bottom:20px">
+                <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportHideEmptyFields" class="cursor-pointer"> Leere Stammdaten-Felder ausblenden
                 </label>
+                <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer" style="margin-bottom:16px">
+                    <input type="checkbox" id="exportShowRoleMarks" class="cursor-pointer" checked> Master/Slave-Markierung anzeigen
+                </label>
+                <div class="border-t border-gray-200 pt-3" style="margin-bottom:20px">
+                    <div class="text-xs font-bold text-gray-500 uppercase mb-2">Welche Arbeitsschritte</div>
+                    <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                        <input type="checkbox" id="exportRoleAll" class="cursor-pointer" checked onchange="onExportRoleChange('all')"> Alle Arbeitsschritte
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                        <input type="checkbox" id="exportRoleMaster" class="cursor-pointer" onchange="onExportRoleChange('master')"> Nur Master-Arbeitsschritte
+                    </label>
+                    <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                        <input type="checkbox" id="exportRoleSlave" class="cursor-pointer" onchange="onExportRoleChange('slave')"> Nur Slave-Arbeitsschritte
+                    </label>
+                </div>
                 <div class="flex gap-2">
                     <button onclick="closeExportOptions()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
                     <button onclick="confirmExportOptions()" id="exportOptionsConfirm" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Drucken</button>
@@ -2016,7 +2091,7 @@
                     <label for="myTimesUserSelect" class="text-sm text-gray-600">Nutzer:</label>
                     <select id="myTimesUserSelect" onchange="onMyTimesUserChange()"
                             class="border border-gray-300 rounded px-2 py-1 text-sm outline-none focus:border-indigo-500"></select>
-                    <span id="myTimesOtherUserHint" class="hidden text-xs text-orange-600">Nur Ansicht - Korrekturen im Admin Bereich unter „Zeiterfassung“.</span>
+                    <span id="myTimesOtherUserHint" class="hidden text-xs text-orange-600">Nur Ansicht - Korrekturen in den Einstellungen unter „Zeiterfassung“.</span>
                 </div>
                 <div class="flex items-center gap-3 mb-3 flex-wrap">
                     <label for="myTimesPeriodSelect" class="text-sm text-gray-600">Abrechnungszeitraum:</label>
@@ -2265,7 +2340,7 @@
                 <ul id="kanbanOrderList" class="border border-gray-200 rounded divide-y divide-gray-100"></ul>
             </div>
             <div class="p-4 border-t border-gray-200 flex items-center gap-2">
-                <button onclick="resetKanbanOrderDraft()" class="px-3 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition text-sm" title="Reihenfolge wie im Admin Bereich festgelegt">Standard</button>
+                <button onclick="resetKanbanOrderDraft()" class="px-3 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition text-sm" title="Reihenfolge wie in den Einstellungen festgelegt">Standard</button>
                 <div class="flex-1"></div>
                 <button onclick="closeKanbanOrderModal()" class="px-4 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition text-sm">Abbrechen</button>
                 <button onclick="saveKanbanOrder()" class="px-4 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition text-sm font-medium">Speichern</button>
@@ -2352,7 +2427,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "3.50.10";
+        const APP_VERSION = "3.50.11";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -2409,30 +2484,22 @@
             { key: 'cyan',     label: 'Cyan',     color: "bg-cyan-100 text-cyan-800 border-cyan-200",          swatch: '#06b6d4' },
             { key: 'tuerkis',  label: 'Türkis',  color: "bg-teal-100 text-teal-800 border-teal-200",          swatch: '#14b8a6' },
             { key: 'indigo',   label: 'Indigo',   color: "bg-indigo-100 text-indigo-800 border-indigo-200",    swatch: '#6366f1' },
+            { key: 'lime', label: 'Limette', color: "bg-lime-100 text-lime-800 border-lime-200", swatch: '#84cc16' },
+            { key: 'emerald', label: 'Smaragd', color: "bg-emerald-100 text-emerald-800 border-emerald-200", swatch: '#10b981' },
+            { key: 'sky', label: 'Himmelblau', color: "bg-sky-100 text-sky-800 border-sky-200", swatch: '#0ea5e9' },
+            { key: 'amber', label: 'Bernstein', color: "bg-amber-100 text-amber-800 border-amber-200", swatch: '#f59e0b' },
+            { key: 'rose', label: 'Rosé', color: "bg-rose-100 text-rose-800 border-rose-200", swatch: '#f43f5e' },
+            { key: 'fuchsia', label: 'Magenta', color: "bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200", swatch: '#d946ef' },
+            { key: 'violet', label: 'Lila', color: "bg-violet-100 text-violet-800 border-violet-200", swatch: '#8b5cf6' },
             { key: 'grau',     label: 'Grau',     color: "bg-gray-100 text-gray-600 border-gray-200",          swatch: '#6b7280' }
         ];
 
-        // Auswaehlbare Symbole fuer Status. Ebenfalls nur Symbole, die im lokalen
-        // icons.js tatsaechlich hinterlegt sind.
-        const STATUS_ICON_CHOICES = [
-            { icon: 'flag',            label: 'Fahne' },
-            { icon: 'clock',           label: 'Uhr (offen/wartend)' },
-            { icon: 'check-circle-2',  label: 'Haken (erledigt)' },
-            { icon: 'alert-triangle',  label: 'Ausrufezeichen (Achtung)' },
-            { icon: 'alert-circle',    label: 'Ausrufezeichen rund' },
-            { icon: 'info',            label: 'i (Information)' },
-            { icon: 'x-circle',        label: 'X (durchgefallen)' },
-            { icon: 'help-circle',     label: 'Fragezeichen' },
-            { icon: 'circle',          label: 'Kreis (neutral)' }
-        ];
-
-        const statusFallback = { color: "bg-gray-100 text-gray-600 border-gray-200", icon: "help-circle" };
+        const statusFallback = { color: "bg-gray-100 text-gray-600 border-gray-200" };
 
         function sanitizeStatusOption(status) {
             if (!status || typeof status !== 'object') return null;
             const color = STATUS_COLOR_CHOICES.some(c => c.color === status.color) ? status.color : statusFallback.color;
-            const icon = STATUS_ICON_CHOICES.some(c => c.icon === status.icon) ? status.icon : statusFallback.icon;
-            return { ...status, color, icon };
+            return { ...status, color };
         }
 
         function sanitizeStatusOptions(rows) {
@@ -5116,11 +5183,11 @@
             const text = document.getElementById('admin_header_info').value.trim();
             const result = await window.electronAPI.setHeaderInfo(text);
             if (!result.success) {
-                showToast("Konnte Kopfzeilen-Info nicht speichern.");
+                showToast("Konnte Header Text nicht speichern.");
                 return;
             }
             document.getElementById('headerInfoText').textContent = text;
-            showToast("Kopfzeilen-Info gespeichert!");
+            showToast("Header Text gespeichert!");
         }
 
         async function changeDataDir() {
@@ -5205,7 +5272,7 @@
             el.classList.remove('hidden');
         }
 
-        const DEFAULT_ADMIN_PASSWORD_HINT = 'Das Admin-Kennwort ist noch das Standardkennwort. Bitte im Admin Bereich ändern.';
+        const DEFAULT_ADMIN_PASSWORD_HINT = 'Das Admin-Kennwort ist noch das Standardkennwort. Bitte in den Einstellungen ändern.';
 
         async function loginAdmin() {
             const input = document.getElementById('pw_input').value;
@@ -5489,7 +5556,7 @@
         // ==========================================
         // Sonderstatus für frisch angelegte Arbeitsschritte - kein normaler,
         // im Admin-Bereich verwalteter Status, sondern ein fester Systemwert.
-        const NEUANLAGE_META = { color: "bg-indigo-100 text-indigo-800 border-indigo-200", icon: "plus" };
+        const NEUANLAGE_META = { color: "bg-indigo-100 text-indigo-800 border-indigo-200" };
 
         function getStatusMeta(name) {
             if (name === 'NEUANLAGE') return NEUANLAGE_META;
@@ -5532,12 +5599,11 @@
             return 'normale Arbeitsschritte';
         }
 
-        // Befuellt die beiden Auswahlfelder fuer Farbe/Symbol eines NEUEN Status.
+        // Befuellt das Auswahlfeld fuer die Farbe eines NEUEN Status.
         // Einmalig beim App-Start - die Auswahlmoeglichkeiten selbst aendern sich nicht.
         function populateNewStatusChoices() {
             const colorSelect = document.getElementById('new_status_color');
-            const iconSelect = document.getElementById('new_status_icon');
-            if (!colorSelect || !iconSelect) return;
+            if (!colorSelect) return;
 
             colorSelect.innerHTML = '';
             STATUS_COLOR_CHOICES.forEach(c => {
@@ -5545,14 +5611,6 @@
                 opt.value = c.color;
                 opt.textContent = c.label;
                 colorSelect.appendChild(opt);
-            });
-
-            iconSelect.innerHTML = '';
-            STATUS_ICON_CHOICES.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.icon;
-                opt.textContent = c.label;
-                iconSelect.appendChild(opt);
             });
         }
 
@@ -5764,7 +5822,28 @@
             const result = await window.electronAPI.getUsername();
             windowsUsername = (result && result.success) ? result.username : '';
             document.getElementById('windowsUsernameDisplay').textContent = windowsUsername || '(unbekannt)';
+            const initialEl = document.getElementById('userMenuInitial');
+            if (initialEl) initialEl.textContent = (windowsUsername.trim().charAt(0) || '?').toUpperCase();
         }
+
+        // Nutzer-Menue in der Kopfzeile (Passwort aendern / Abmelden).
+        function closeUserMenu() {
+            const dd = document.getElementById('userMenuDropdown');
+            if (dd) dd.classList.add('hidden');
+            const btn = document.getElementById('userMenuBtn');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+        function toggleUserMenu() {
+            const dd = document.getElementById('userMenuDropdown');
+            if (!dd) return;
+            const open = dd.classList.toggle('hidden') === false;
+            document.getElementById('userMenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+        }
+        document.addEventListener('click', (e) => {
+            const wrap = document.getElementById('userMenuWrap');
+            if (wrap && !wrap.contains(e.target)) closeUserMenu();
+        });
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeUserMenu(); });
 
         // Liefert den fuer eine Protokollierung zu verwendenden Namen - immer
         // der eingeloggte Kontoname, auch bei aktivem Admin Level (damit im
@@ -5832,41 +5911,25 @@
             return select;
         }
 
-        function buildStatusIconSelect(status) {
-            const select = document.createElement('select');
-            select.className = "border border-gray-300 rounded p-1.5 text-sm focus:ring-1 focus:ring-indigo-500 outline-none flex-shrink-0";
-            select.style.width = '11rem';
-            select.title = "Symbol des Status";
-
-            STATUS_ICON_CHOICES.forEach(c => {
-                const opt = document.createElement('option');
-                opt.value = c.icon;
-                opt.textContent = c.label;
-                select.appendChild(opt);
-            });
-            select.value = status.icon;
-            return select;
-        }
-
         function renderStatusAdmin() {
             const container = document.getElementById('statusOptionsList');
             container.innerHTML = '';
 
             statusOptions.forEach((status) => {
                 // Aeussere Kachel je Status: obere Zeile wie bisher (Vorschau, Name,
-                // Farbe, Symbol, Loeschen), darunter die beiden Fortschritts-Checkboxen.
+                // Farbe, Loeschen), darunter die beiden Fortschritts-Checkboxen.
                 const card = document.createElement('div');
                 card.className = "flex flex-col gap-2 bg-gray-50 border border-gray-200 rounded p-2";
 
                 const row = document.createElement('div');
                 row.className = "flex items-center gap-2";
 
-                // Vorschau-Badge: zeigt Farbe UND Symbol so, wie der Status spaeter
+                // Vorschau-Badge: zeigt die Farbe so, wie der Status spaeter
                 // in der Arbeitsschritt-Liste aussieht.
                 const preview = document.createElement('span');
-                preview.className = `text-[10px] uppercase font-bold px-2 py-1 rounded flex items-center gap-1 border flex-shrink-0 ${status.color}`;
+                preview.className = `status-pill text-[10px] flex-shrink-0 justify-center ${status.color}`;
                 preview.style.minWidth = '5.5rem';
-                preview.innerHTML = `<i data-lucide="${escapeForAttribute(status.icon)}" class="w-3 h-3"></i> Vorschau`;
+                preview.textContent = 'Vorschau';
 
                 const input = document.createElement('input');
                 input.type = "text";
@@ -5875,9 +5938,7 @@
                 input.onchange = (e) => renameStatusOption(status.id, e.target.value);
 
                 const colorSelect = buildStatusColorSelect(status);
-                const iconSelect = buildStatusIconSelect(status);
-                colorSelect.onchange = () => updateStatusAppearance(status.id, colorSelect.value, iconSelect.value);
-                iconSelect.onchange = () => updateStatusAppearance(status.id, colorSelect.value, iconSelect.value);
+                colorSelect.onchange = () => updateStatusAppearance(status.id, colorSelect.value);
 
                 const deleteBtn = document.createElement('button');
                 deleteBtn.className = "text-red-500 hover:text-red-700 p-1.5 rounded hover:bg-red-50 transition flex-shrink-0";
@@ -5888,7 +5949,6 @@
                 row.appendChild(preview);
                 row.appendChild(input);
                 row.appendChild(colorSelect);
-                row.appendChild(iconSelect);
                 row.appendChild(deleteBtn);
 
                 // --- Zweite Zeile: Fortschritts-Flags ("Erledigt"-Spalte) ---
@@ -6105,9 +6165,9 @@
             showToast('Statusauswahl gespeichert.');
         }
 
-        // Speichert Farbe/Symbol eines bestehenden Status - gilt sofort fuer alle Nutzer.
-        async function updateStatusAppearance(id, color, icon) {
-            const result = await window.electronAPI.db.updateStatusAppearance({ id, color, icon });
+        // Speichert die Farbe eines bestehenden Status - gilt sofort fuer alle Nutzer.
+        async function updateStatusAppearance(id, color) {
+            const result = await window.electronAPI.db.updateStatusAppearance({ id, color });
             if (!result.success) {
                 showToast(result.error);
                 await loadStatusOptions(); // Anzeige auf den tatsaechlichen Stand zuruecksetzen
@@ -6131,17 +6191,16 @@
                 return;
             }
 
-            // Farbe und Symbol kommen jetzt aus den Auswahlfeldern neben dem
+            // Die Farbe kommt jetzt aus dem Auswahlfeld neben dem
             // Eingabefeld (frueher: automatisch reihum aus einer festen Palette).
             const color = document.getElementById('new_status_color').value;
-            const icon = document.getElementById('new_status_icon').value;
 
             // Ein neuer Status startet bewusst OHNE die beiden Fortschritts-Flags
             // (siehe db.js: countsAsDone/ignoreInProgress werden dort mit false
             // angenommen, wenn nicht uebergeben) - das laesst sich direkt danach
             // in der Liste oben passend einstellen, ohne die Anlage-Zeile mit
             // zwei zusaetzlichen Checkboxen zu ueberladen.
-            const result = await window.electronAPI.db.addStatusOption({ name, color, icon });
+            const result = await window.electronAPI.db.addStatusOption({ name, color });
 
             if (!result.success) {
                 showToast(result.error);
@@ -6727,7 +6786,7 @@
 
         async function openMasterStatusModal() {
             if (!masterStatusWindowEnabled) {
-                showToast('Das Fenster "Master Status" ist im Admin Bereich deaktiviert.');
+                showToast('Das Fenster "Master Status" ist in den Einstellungen deaktiviert.');
                 return;
             }
             if (!isAdminLevelActive) {
@@ -6767,7 +6826,7 @@
             }
             const data = result.data || { statusName: null, entries: [] };
             const signature = JSON.stringify(data)
-                + '|' + JSON.stringify(statusOptions.map(s => [s.name, s.color, s.icon, s.visible_for_all, s.visible_for_master, s.visible_for_slave, s.visible_for_normal]))
+                + '|' + JSON.stringify(statusOptions.map(s => [s.name, s.color, s.visible_for_all, s.visible_for_master, s.visible_for_slave, s.visible_for_normal]))
                 + '|write:' + canWrite() + '|tt:' + timeTrackingEnabled + ':' + timeTrackingManualOnly
                 + '|pa:' + getFieldLabel('feld9');
             if (signature === lastMasterStatusSignature) return true;
@@ -6825,7 +6884,7 @@
             if (!statusName && historyStatusNames.length === 0) {
                 description.textContent = '';
                 badge.textContent = '';
-                emptyMsg.textContent = 'Es ist weder ein Master-Ziel-Status festgelegt noch ein Status mit „Im Master Status Verlauf anzeigen“ markiert (Admin Bereich › Status-Optionen).';
+                emptyMsg.textContent = 'Es ist weder ein Master-Ziel-Status festgelegt noch ein Status mit „Im Master Status Verlauf anzeigen“ markiert (Einstellungen › Status-Optionen).';
                 emptyMsg.classList.remove('hidden');
                 return;
             }
@@ -6859,8 +6918,9 @@
                 }
                 const datasetInfo = datasetParts.join(' · ');
                 const roleBadge = entry.role === 'master'
-                    ? '<span class="bg-green-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">MASTER</span>'
-                    : (entry.role === 'slave' ? '<span class="bg-orange-300 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">Slave</span>' : '');
+                    ? '<span class="role-dot role-dot-master" title="Master-Arbeitsschritt">M</span>'
+                    : (entry.role === 'slave' ? '<span class="role-dot role-dot-slave" title="Slave-Arbeitsschritt">S</span>' : '');
+                if (entry.role) li.dataset.role = entry.role;
                 const setAt = formatMasterStatusDate(entry.set_at);
                 let setInfo = '';
                 if (setAt) {
@@ -6879,10 +6939,9 @@
                         <div class="flex justify-between items-start gap-2">
                             <span class="font-medium text-gray-800 text-sm truncate pr-2">${escapeForDisplay(entry.title) || 'Ohne Titel'}</span>
                             <div class="flex items-center gap-1 flex-shrink-0">
-                                <i data-lucide="${escapeForAttribute(meta.icon)}" class="w-3.5 h-3.5 text-gray-400"></i>
                                 <select data-master-status-select="${entry.id}"
-                                        class="text-[10px] uppercase font-bold py-1 rounded border cursor-pointer outline-none ${escapeForAttribute(meta.color)}"
-                                        style="appearance: auto; padding-left: 0.375rem; padding-right: 1.25rem;"
+                                        class="text-[10px] uppercase font-bold py-1 border cursor-pointer outline-none ${escapeForAttribute(meta.color)}"
+                                        style="appearance: auto; border-radius: 9999px; padding-left: 0.625rem; padding-right: 1.25rem;"
                                         title="${canWrite() ? 'Status direkt ändern' : 'Nur Leserechte - Status kann nicht geändert werden'}"
                                         ${canWrite() ? '' : 'disabled'}></select>
                             </div>
@@ -7055,9 +7114,7 @@
                         <div class="flex items-center gap-2 flex-wrap">
                             <span>„${escapeForDisplay(row.entry_title)}"</span>
                             <span>→</span>
-                            <span class="flex items-center gap-1 font-bold px-2 py-0.5 rounded text-[10px] uppercase ${meta.color}">
-                                <i data-lucide="${meta.icon}" class="w-3 h-3"></i> ${escapeForDisplay(row.new_value)}
-                            </span>
+                            <span class="status-pill text-[10px] ${meta.color}">${escapeForDisplay(row.new_value)}</span>
                         </div>${autoHint}${timeHint}`;
                 } else if (row.kind === 'status' && row.field_name === 'Anhang hinzugefügt') {
                     detailHtml = `<span class="flex items-center gap-1"><i data-lucide="paperclip" class="w-3.5 h-3.5 text-gray-400"></i> Anhang „${escapeForDisplay(row.new_value)}" bei „${escapeForDisplay(row.entry_title)}" hinzugefügt</span>`;
@@ -7835,10 +7892,31 @@
             try { prefs = await window.electronAPI.getUiPrefs(); } catch (err) { /* Standard */ }
             document.getElementById('exportIncludeHistory').checked = !prefs || prefs.exportIncludeHistory !== false;
             document.getElementById('exportHideEmptyFields').checked = !!(prefs && prefs.exportHideEmptyFields);
+            document.getElementById('exportShowRoleMarks').checked = !prefs || prefs.exportShowRoleMarks !== false;
+            // Die Auswahl der Arbeitsschritte wird bewusst NICHT gemerkt: sonst fehlen
+            // beim naechsten Ausdruck still Arbeitsschritte. Standard immer "Alle".
+            document.getElementById('exportRoleAll').checked = true;
+            document.getElementById('exportRoleMaster').checked = false;
+            document.getElementById('exportRoleSlave').checked = false;
             const label = mode === 'pdf' ? 'PDF exportieren' : 'Drucken';
             document.getElementById('exportOptionsTitle').textContent = label;
             document.getElementById('exportOptionsConfirm').textContent = mode === 'pdf' ? 'Exportieren' : 'Drucken';
             document.getElementById('exportOptionsModal').classList.remove('hidden');
+        }
+
+        // "Alle" und "Nur Master/Slave" schliessen sich aus: Master und/oder Slave
+        // anhaken nimmt "Alle" weg, "Alle" anhaken nimmt beide weg. Ist nichts
+        // mehr gewaehlt, gilt wieder "Alle".
+        function onExportRoleChange(which) {
+            const all = document.getElementById('exportRoleAll');
+            const master = document.getElementById('exportRoleMaster');
+            const slave = document.getElementById('exportRoleSlave');
+            if (which === 'all') {
+                if (all.checked) { master.checked = false; slave.checked = false; }
+            } else if (master.checked || slave.checked) {
+                all.checked = false;
+            }
+            if (!all.checked && !master.checked && !slave.checked) all.checked = true;
         }
 
         function closeExportOptions() {
@@ -7850,13 +7928,19 @@
             const mode = exportOptionsMode;
             const options = {
                 includeHistory: document.getElementById('exportIncludeHistory').checked,
-                hideEmptyFields: document.getElementById('exportHideEmptyFields').checked
+                hideEmptyFields: document.getElementById('exportHideEmptyFields').checked,
+                showRoleMarks: document.getElementById('exportShowRoleMarks').checked
             };
+            const roles = [];
+            if (document.getElementById('exportRoleMaster').checked) roles.push('master');
+            if (document.getElementById('exportRoleSlave').checked) roles.push('slave');
+            if (!document.getElementById('exportRoleAll').checked && roles.length > 0) options.roles = roles;
             closeExportOptions();
             if (!mode || !currentBarcode) return;
             // Merken ist Komfort - ein Fehler hier darf den Export nicht verhindern.
             Promise.resolve(window.electronAPI.setUiPref('exportIncludeHistory', options.includeHistory)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportHideEmptyFields', options.hideEmptyFields)).catch(() => {});
+            Promise.resolve(window.electronAPI.setUiPref('exportShowRoleMarks', options.showRoleMarks)).catch(() => {});
             if (mode === 'pdf') await exportDatasetPdf(options); else await printDataset(options);
         }
 
@@ -8023,7 +8107,7 @@
             // Seit 3.44.8 auch die Statusauswahl je Rolle (Master/Slave/alle),
             // damit die Status-Dropdowns der Liste eine Aenderung sofort zeigen.
             const statusAppearanceSignature = JSON.stringify(
-                statusOptions.map(s => [s.name, s.color, s.icon, s.visible_for_all, s.visible_for_master, s.visible_for_slave, s.visible_for_normal])
+                statusOptions.map(s => [s.name, s.color, s.visible_for_all, s.visible_for_master, s.visible_for_slave, s.visible_for_normal])
             );
             // Der aktuell im Editor rechts geoeffnete Arbeitsschritt wird optisch
             // hervorgehoben (blaue Umrandung), damit auf einen Blick erkennbar ist,
@@ -8062,9 +8146,9 @@
             displayEntries.forEach((entry) => {
                 const li = document.createElement('li');
                 li.dataset.entryId = String(entry.id);
+                if (entry.role) li.dataset.role = entry.role;
                 const meta = getStatusMeta(entry.status);
                 const statusColor = meta.color;
-                const icon = meta.icon;
                 const isSelected = selectedEntryIds.has(entry.id);
                 const isOpen = !isSelected && entry.id === openEntryId;
 
@@ -8084,10 +8168,9 @@
                         <div class="flex justify-between items-start gap-2">
                             <span class="font-medium text-gray-800 text-sm truncate pr-2">${stepNumberHtml(entry.id)}${escapeForDisplay(entry.title) || "Ohne Titel"}</span>
                             <div class="flex items-center gap-1 flex-shrink-0">
-                                <i data-lucide="${escapeForAttribute(icon)}" class="w-3.5 h-3.5 text-gray-400"></i>
                                 <select data-quick-status-id="${entry.id}"
-                                        class="text-[10px] uppercase font-bold py-1 rounded border cursor-pointer outline-none ${escapeForAttribute(statusColor)}"
-                                        style="appearance: auto; padding-left: 0.375rem; padding-right: 1.25rem;"
+                                        class="text-[10px] uppercase font-bold py-1 border cursor-pointer outline-none ${escapeForAttribute(statusColor)}"
+                                        style="appearance: auto; border-radius: 9999px; padding-left: 0.625rem; padding-right: 1.25rem;"
                                         title="${entry._isNew ? 'Erst nach dem ersten Speichern dieser Neuanlage änderbar' : (isMasterStatusLocked(entry) ? 'Master-Status erfordert aktives Admin Level' : (canWrite() ? 'Status direkt ändern' : 'Nur Leserechte - Status kann nicht geändert werden'))}"
                                         ${canChangeEntryStatus(entry) ? '' : 'disabled'}
                                         onclick="event.stopPropagation()"
@@ -8096,7 +8179,7 @@
                             </div>
                         </div>
                         <div class="text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || "Kein Text..."}</div>
-                        <div class="flex items-center gap-3 flex-wrap" ${entry.role ? 'style="padding-right: 4.5rem;"' : ''}>
+                        <div class="flex items-center gap-3 flex-wrap" ${entry.role ? 'style="padding-right: 1.75rem;"' : ''}>
                             ${entry.attachment_count > 0 ? `
                             <div class="flex items-center gap-1 text-[10px] text-gray-400">
                                 <i data-lucide="paperclip" class="w-3 h-3"></i> ${entry.attachment_count}
@@ -8126,8 +8209,8 @@
                             ${masterSlaveTimeBadgeHtml(entry)}
                         </div>
                     </div>
-                    ${entry.role === 'master' ? '<span class="absolute bottom-1.5 right-1.5 bg-green-500 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">MASTER</span>' : ''}
-                    ${entry.role === 'slave' ? '<span class="absolute bottom-1.5 right-1.5 bg-orange-300 text-black text-[10px] font-bold px-2 py-0.5 rounded-full">Slave</span>' : ''}
+                    ${entry.role === 'master' ? '<span class="role-dot role-dot-master absolute bottom-1.5 right-1.5" title="Master-Arbeitsschritt">M</span>' : ''}
+                    ${entry.role === 'slave' ? '<span class="role-dot role-dot-slave absolute bottom-1.5 right-1.5" title="Slave-Arbeitsschritt">S</span>' : ''}
                 `;
                 // Wird separat befuellt (nicht als Template-String), da native
                 // <option>-Elemente kein Markup/Icons enthalten koennen und die
@@ -8347,8 +8430,7 @@
                 grip.innerHTML = '<i data-lucide="grip-vertical" class="w-4 h-4"></i>';
                 li.appendChild(grip);
                 const badge = document.createElement('span');
-                badge.className = `flex items-center gap-1 font-bold px-2 py-0.5 rounded text-xs uppercase border ${meta.color}`;
-                badge.innerHTML = `<i data-lucide="${escapeForAttribute(meta.icon)}" class="w-3 h-3"></i>`;
+                badge.className = `flex items-center gap-1 font-bold px-2.5 py-0.5 rounded-full text-xs uppercase border ${meta.color}`;
                 badge.appendChild(document.createTextNode(col.name));
                 const spacer = document.createElement('div');
                 spacer.className = 'flex-1 min-w-0';
@@ -8458,12 +8540,12 @@
                 // min-w-0 ist hier entscheidend: ohne das duerfen Flex-Items ueber ihre
                 // gesetzte Breite hinauswachsen, sobald ein Kind (z.B. ein langer Text
                 // ohne Leerzeichen) breiter waere - w-72 allein reicht als Bremse nicht.
+                columnEl.dataset.kanbanColumn = col.name;
                 columnEl.className = 'flex-shrink-0 w-72 min-w-0 bg-gray-50 rounded-lg border border-gray-200 flex flex-col min-h-0';
                 columnEl.innerHTML = `
-                    <div class="p-2.5 border-b rounded-t-lg flex items-center justify-between gap-2 ${escapeForAttribute(meta.color)}">
-                        <div class="flex items-center gap-1.5 min-w-0">
-                            <i data-lucide="${escapeForAttribute(meta.icon)}" class="w-3.5 h-3.5 flex-shrink-0"></i>
-                            <span class="text-xs font-bold uppercase truncate" title="${escapeForAttribute(col.name)}">${escapeForDisplay(col.name)}</span>
+                    <div class="p-2.5 border-b rounded-t-lg flex items-center justify-between gap-2">
+                        <div class="status-pill min-w-0 ${escapeForAttribute(meta.color)}" style="max-width: 100%;">
+                            <span class="text-xs truncate" title="${escapeForAttribute(col.name)}">${escapeForDisplay(col.name)}</span>
                         </div>
                         <span class="text-xs bg-white border border-gray-200 rounded-full px-2 py-0.5 text-gray-500 flex-shrink-0">${entriesInColumn.length}</span>
                     </div>
@@ -8505,14 +8587,20 @@
                         draggedKanbanEntryId = entry.id;
                         e.dataTransfer.effectAllowed = 'move';
                         card.classList.add('opacity-50');
+                        markBlockedKanbanColumns(entry);
                     });
-                    card.addEventListener('dragend', () => card.classList.remove('opacity-50'));
+                    card.addEventListener('dragend', () => {
+                        card.classList.remove('opacity-50');
+                        clearBlockedKanbanColumns();
+                        draggedKanbanEntryId = null; // auch wenn ausserhalb oder in gesperrter Spalte losgelassen
+                    });
 
                     dropzone.appendChild(card);
                 });
 
                 dropzone.addEventListener('dragover', (e) => {
                     if (draggedKanbanEntryId === null || !canWrite()) return;
+                    if (columnEl.classList.contains('kanban-col-blocked')) return; // gesperrte Spalte: kein Drop
                     e.preventDefault(); // notwendig, damit "drop" ueberhaupt feuert
                     dropzone.classList.add('bg-blue-50');
                 });
@@ -8520,6 +8608,7 @@
                 dropzone.addEventListener('drop', (e) => {
                     e.preventDefault();
                     dropzone.classList.remove('bg-blue-50');
+                    clearBlockedKanbanColumns();
                     if (draggedKanbanEntryId === null) return;
                     const id = draggedKanbanEntryId;
                     draggedKanbanEntryId = null;
@@ -8530,6 +8619,21 @@
             });
 
             lucide.createIcons();
+        }
+
+        // Graut beim Ziehen alle Spalten aus, in die dieser Arbeitsschritt nicht
+        // verschoben werden darf (gleiche Regel wie in handleKanbanStatusChange).
+        function markBlockedKanbanColumns(entry) {
+            const role = entry.role || null;
+            document.querySelectorAll('[data-kanban-column]').forEach(el => {
+                const name = el.dataset.kanbanColumn;
+                const option = statusOptions.find(s => s.name === name);
+                if (option && !isStatusAvailableForRole(option, role)) el.classList.add('kanban-col-blocked');
+            });
+        }
+
+        function clearBlockedKanbanColumns() {
+            document.querySelectorAll('.kanban-col-blocked').forEach(el => el.classList.remove('kanban-col-blocked'));
         }
 
         // Loest die Status-Aenderung per Drag & Drop aus - nutzt bewusst dieselben
@@ -9039,7 +9143,7 @@
             // den Status-NAMEN speichern - sonst bliebe eine im Admin Bereich
             // geaenderte Farbe hier bis zum naechsten echten Verlaufseintrag unsichtbar.
             const signature = JSON.stringify(result.data)
-                + '|' + JSON.stringify(statusOptions.map(s => [s.name, s.color, s.icon]));
+                + '|' + JSON.stringify(statusOptions.map(s => [s.name, s.color]));
             if (lastStatusHistorySnapshot && lastStatusHistorySnapshot.entryId === entryId && lastStatusHistorySnapshot.signature === signature) {
                 return;
             }
@@ -9105,7 +9209,7 @@
                     // Status-Änderung: wie bisher als farbiges Badge
                     const meta = getStatusMeta(h.new_value || h.status);
                     li.innerHTML = `
-                        <div class="flex items-center gap-1 font-bold px-2 py-0.5 rounded inline-flex ${escapeForAttribute(meta.color)}" style="margin-bottom:4px;">
+                        <div class="status-pill text-xs ${escapeForAttribute(meta.color)}" style="margin-bottom:4px;">
                             ${escapeForDisplay(h.new_value || h.status)}
                         </div>
                         <div class="text-gray-500">${formatted} Uhr</div>

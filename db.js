@@ -2215,11 +2215,11 @@ function getGlobalActivity(db, limit = 300) {
 // gesamte status_options-Tabelle - fuer ALLE Nutzer gemeinsam. Der Name
 // bleibt dabei unveraendert, deshalb muessen (anders als beim Umbenennen)
 // auch keine bestehenden Arbeitsschritte mit angepasst werden.
-function updateStatusAppearance(db, id, { color, icon }) {
+function updateStatusAppearance(db, id, { color }) {
     return withRetry(() => {
         const row = db.prepare('SELECT id FROM status_options WHERE id = ?').get(id);
         if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
-        db.prepare('UPDATE status_options SET color = ?, icon = ? WHERE id = ?').run(color, icon, id);
+        db.prepare('UPDATE status_options SET color = ? WHERE id = ?').run(color, id);
     }, `updateStatusAppearance(${id})`);
 }
 

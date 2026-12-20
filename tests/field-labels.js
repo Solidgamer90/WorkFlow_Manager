@@ -183,6 +183,7 @@ app.whenReady().then(async () => {
         pass('Backend laedt eigene Namen, sonst "Feld N"');
 
         grab(/function normalizeReportOptions\([\s\S]*?\n\}\n/);
+        grab(/function filterEntriesByRole\([\s\S]*?\n\}\n/);
         grab(/function buildReportHtml\([\s\S]*?\n\}\n/);
         const html = vm.runInContext(
             `buildReportHtml(${JSON.stringify({ barcode: 'L1', feld1: 'a1', feld2: 'a2', feld3: 'a3', feld4: 'a4', feld5: 'a5', feld6: 'a6', feld7: 'a7', feld8: 'a8', feld9: 'a9', feld10: 'a10', eintraege: [] })}, {}, null, '3.46.0', 'XY', ${JSON.stringify(labels)})`,

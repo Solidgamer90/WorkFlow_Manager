@@ -866,7 +866,7 @@ async function tryLoginWithCredentials(accountsDbHandle, username, password) {
 // db.js - der GCM-Auth-Tag ist die eigentliche Passwort-Pruefung), damit sich
 // nicht ausspaehen laesst, welche Nutzernamen es gibt.
 async function promptLogin(accountsDbHandle) {
-    let detail = 'Noch kein Konto? Bitte vom Admin im Admin-Bereich ein Konto anlegen lassen.';
+    let detail = 'Noch kein Konto? Bitte vom Admin in den Einstellungen ein Konto anlegen lassen.';
     // Vorbefuellung aus local-settings.json. Bewusst KEINE stille automatische
     // Anmeldung ohne Formular (auch mit gespeichertem Passwort) - das
     // Anmeldefenster erscheint immer, damit sich bei Bedarf problemlos jemand
@@ -919,7 +919,7 @@ async function promptLogin(accountsDbHandle) {
         }
 
         await delay(LOGIN_FAIL_DELAY_MS);
-        detail = 'Ungültige Anmeldedaten.\n\nNoch kein Konto? Bitte vom Admin im Admin-Bereich ein Konto anlegen lassen.';
+        detail = 'Ungültige Anmeldedaten.\n\nNoch kein Konto? Bitte vom Admin in den Einstellungen ein Konto anlegen lassen.';
     }
 }
 
@@ -1467,7 +1467,7 @@ async function changeAccountPassword(account, password, dbKeyBuffer) {
 async function promptAdminPasswordSetup() {
     const detail = userRights.getAdminPasswordHash(db)
         ? 'Mit "Später" bleibt das bisherige Admin-Kennwort gültig.'
-        : 'Damit lässt sich das Admin Level auch mit Konten ohne Adminlevel aktivieren. Du kannst es auch später im Admin Bereich festlegen.';
+        : 'Damit lässt sich das Admin Level auch mit Konten ohne Adminlevel aktivieren. Du kannst es auch später in den Einstellungen festlegen.';
     let values = {};
     let error = '';
     let focus = 'password';
@@ -1475,7 +1475,7 @@ async function promptAdminPasswordSetup() {
         const result = await showStartupMessageBox({
             type: 'info',
             title: 'Admin-Kennwort festlegen',
-            message: 'Lege ein Kennwort für den Admin Bereich fest.',
+            message: 'Lege ein Kennwort für die Einstellungen fest.',
             detail,
             error,
             inputs: [
@@ -2492,7 +2492,8 @@ const UI_PREF_VALIDATORS = {
     showStepNumbers: isBoolean,
     // Optionen fuer Druck und PDF-Export (seit 3.50.0)
     exportIncludeHistory: isBoolean,
-    exportHideEmptyFields: isBoolean
+    exportHideEmptyFields: isBoolean,
+    exportShowRoleMarks: isBoolean
 };
 const ALLOWED_UI_PREF_KEYS = new Set(Object.keys(UI_PREF_VALIDATORS));
 
@@ -2616,7 +2617,7 @@ ipcMain.handle('settings:changeDataDir', async () => {
 ipcMain.handle('admin:login', async (event, plainPassword) => {
     const result = await safeDbCall(async () => {
         const hash = userRights.getAdminPasswordHash(db);
-        if (!hash) throw createUserError('Es ist kein Admin-Kennwort festgelegt. Ein Konto mit Adminlevel kann es im Admin Bereich setzen.');
+        if (!hash) throw createUserError('Es ist kein Admin-Kennwort festgelegt. Ein Konto mit Adminlevel kann es in den Einstellungen setzen.');
         return verifyPasswordHash(plainPassword, hash);
     });
     if (!result.success) return result;
@@ -2985,18 +2986,25 @@ const ALLOWED_STATUS_COLORS = new Set([
     'bg-cyan-100 text-cyan-800 border-cyan-200',
     'bg-teal-100 text-teal-800 border-teal-200',
     'bg-indigo-100 text-indigo-800 border-indigo-200',
+    'bg-lime-100 text-lime-800 border-lime-200',
+    'bg-emerald-100 text-emerald-800 border-emerald-200',
+    'bg-sky-100 text-sky-800 border-sky-200',
+    'bg-amber-100 text-amber-800 border-amber-200',
+    'bg-rose-100 text-rose-800 border-rose-200',
+    'bg-fuchsia-100 text-fuchsia-800 border-fuchsia-200',
+    'bg-violet-100 text-violet-800 border-violet-200',
     'bg-gray-100 text-gray-600 border-gray-200'
 ]);
-const ALLOWED_STATUS_ICONS = new Set([
-    'flag', 'clock', 'check-circle-2', 'alert-triangle', 'alert-circle',
-    'info', 'x-circle', 'help-circle', 'circle'
-]);
+// Status-Symbole gibt es nicht mehr (seit 3.50.11). Die Spalte "icon" in
+// status_options bleibt aus Kompatibilitaetsgruenden bestehen und bekommt bei
+// neuen Status einen festen Wert.
+const STATUS_ICON_PLACEHOLDER = 'circle';
 
-function validateStatusAppearance(color, icon) {
-    if (!ALLOWED_STATUS_COLORS.has(color) || !ALLOWED_STATUS_ICONS.has(icon)) {
-        throw createUserError('Ungueltige Status-Darstellung. Bitte Farbe und Symbol aus der vorgegebenen Auswahl verwenden.');
+function validateStatusAppearance(color) {
+    if (!ALLOWED_STATUS_COLORS.has(color)) {
+        throw createUserError('Ungueltige Status-Farbe. Bitte eine Farbe aus der vorgegebenen Auswahl verwenden.');
     }
-    return { color, icon };
+    return { color };
 }
 ipcMain.handle('db:getStatusOptions', () => {
     return safeDbCall(() => dbFunctions.getStatusOptions(db));
@@ -3005,8 +3013,8 @@ ipcMain.handle('db:getStatusOptions', () => {
 ipcMain.handle('db:addStatusOption', (event, payload) => {
     return safeDbCall(async () => {
         await requireAdminSession();
-        const appearance = validateStatusAppearance(payload && payload.color, payload && payload.icon);
-        return dbFunctions.addStatusOption(db, { ...payload, ...appearance });
+        const appearance = validateStatusAppearance(payload && payload.color);
+        return dbFunctions.addStatusOption(db, { ...payload, ...appearance, icon: STATUS_ICON_PLACEHOLDER });
     });
 });
 
@@ -3027,10 +3035,10 @@ ipcMain.handle('db:getGlobalActivity', () => {
     });
 });
 
-ipcMain.handle('db:updateStatusAppearance', (event, { id, color, icon }) => {
+ipcMain.handle('db:updateStatusAppearance', (event, { id, color }) => {
     return safeDbCall(async () => {
         await requireAdminSession();
-        const appearance = validateStatusAppearance(color, icon);
+        const appearance = validateStatusAppearance(color);
         return dbFunctions.updateStatusAppearance(db, id, appearance);
     });
 });
@@ -3061,7 +3069,7 @@ ipcMain.handle('db:getMasterStatusEntries', () => {
         await requireAdminSession();
         const cfg = loadConfigReadOnly() || currentConfig;
         if (cfg && cfg.masterStatusWindowEnabled === false) {
-            throw createUserError('Das Fenster "Master Status" ist im Admin Bereich deaktiviert.');
+            throw createUserError('Das Fenster "Master Status" ist in den Einstellungen deaktiviert.');
         }
         return dbFunctions.getMasterStatusEntries(db);
     });
@@ -4050,6 +4058,13 @@ const STATUS_COLOR_HEX = {
     red:    { bg: "#fee2e2", text: "#991b1b", border: "#fecaca" },
     teal:   { bg: "#ccfbf1", text: "#115e59", border: "#99f6e4" },
     indigo: { bg: "#e0e7ff", text: "#3730a3", border: "#c7d2fe" },
+    lime: { bg: "#ecfccb", text: "#3f6212", border: "#d9f99d" },
+    emerald: { bg: "#d1fae5", text: "#065f46", border: "#a7f3d0" },
+    sky: { bg: "#e0f2fe", text: "#075985", border: "#bae6fd" },
+    amber: { bg: "#fef3c7", text: "#92400e", border: "#fde68a" },
+    rose: { bg: "#ffe4e6", text: "#9f1239", border: "#fecdd3" },
+    fuchsia: { bg: "#fae8ff", text: "#86198f", border: "#f5d0fe" },
+    violet: { bg: "#ede9fe", text: "#5b21b6", border: "#ddd6fe" },
     gray:   { bg: "#f3f4f6", text: "#4b5563", border: "#e5e7eb" }
 };
 
@@ -4093,11 +4108,24 @@ async function loadStammdatenFieldLabels() {
 // (Standard aus) - ohne Angabe sieht der Ausdruck aus wie bisher.
 function normalizeReportOptions(options) {
     const o = options && typeof options === 'object' ? options : {};
-    return { includeHistory: o.includeHistory !== false, hideEmptyFields: o.hideEmptyFields === true };
+    // roles (seit 3.50.11): nur Arbeitsschritte dieser Rollen ausgeben, z. B.
+    // ['master'], ['slave'] oder beide. Ohne gueltige Angabe: alle Arbeitsschritte.
+    const roles = Array.isArray(o.roles) ? [...new Set(o.roles.filter(r => r === 'master' || r === 'slave'))] : [];
+    return {
+        includeHistory: o.includeHistory !== false,
+        hideEmptyFields: o.hideEmptyFields === true,
+        showRoleMarks: o.showRoleMarks !== false,
+        roles: roles.length > 0 ? roles : null
+    };
+}
+
+function filterEntriesByRole(entries, roles) {
+    const list = entries || [];
+    return roles ? list.filter(e => roles.includes(e.role)) : list;
 }
 
 function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options) {
-    const { includeHistory, hideEmptyFields } = normalizeReportOptions(options);
+    const { includeHistory, hideEmptyFields, showRoleMarks, roles } = normalizeReportOptions(options);
     fieldLabels = fieldLabels || DEFAULT_STAMMDATEN_FIELD_LABELS;
     const heute = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: '2-digit', day: '2-digit' });
     const uhrzeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -4106,7 +4134,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         ? `<img src="data:image/png;base64,${logoBase64}" class="report-logo" alt="Logo">`
         : '';
 
-    const rows = (dataset.eintraege || []).map(e => {
+    const rows = filterEntriesByRole(dataset.eintraege, roles).map(e => {
         const NEUANLAGE_COLOR = { bg: "#e0e7ff", text: "#3730a3", border: "#c7d2fe" };
         const colors = e.status === 'NEUANLAGE' ? NEUANLAGE_COLOR : (statusColorMap[e.status] || STATUS_COLOR_HEX.gray);
 
@@ -4132,9 +4160,15 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             }).join('')
             : '<span class="empty">-</span>';
 
+        // Master/Slave wie in der App: farbiger Streifen links plus Kuerzel M / S.
+        const roleClass = !showRoleMarks ? '' : (e.role === 'master' ? 'master' : (e.role === 'slave' ? 'slave' : ''));
+        const roleMark = roleClass
+            ? `<span class="role-dot role-${roleClass}" title="${roleClass === 'master' ? 'Master' : 'Slave'}-Arbeitsschritt">${roleClass === 'master' ? 'M' : 'S'}</span> `
+            : '';
+
         return `
         <tr>
-            <td>${escapeHtml(e.title)}</td>
+            <td${roleClass ? ` class="role-cell role-cell-${roleClass}"` : ''}>${roleMark}${escapeHtml(e.title)}</td>
             <td class="text">${escapeHtml(e.text)}</td>
             <td class="status">
                 <span class="status-badge" style="background:${colors.bg}; color:${colors.text}; border:1px solid ${colors.border};">
@@ -4175,6 +4209,11 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         table.arbeitsschritte td.status { font-weight: bold; white-space: nowrap; }
         .status-badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
         table.arbeitsschritte td.text { white-space: pre-wrap; overflow-wrap: anywhere; }
+        table.arbeitsschritte td.role-cell-master { border-left: 4px solid #10b981; }
+        table.arbeitsschritte td.role-cell-slave { border-left: 4px solid #f59e0b; }
+        .role-dot { display: inline-block; width: 15px; height: 15px; line-height: 13px; text-align: center; border-radius: 50%; border: 1px solid; font-size: 9px; font-weight: bold; margin-right: 4px; vertical-align: 1px; }
+        .role-dot.role-master { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
+        .role-dot.role-slave { background: #fef3c7; color: #92400e; border-color: #fde68a; }
         td.history { font-size: 10px; color: #4b5563; min-width: 140px; }
         .history-line { margin-bottom: 3px; }
         .history-line:last-child { margin-bottom: 0; }
@@ -4219,11 +4258,12 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
 // Lädt Datensatz, Status-Farben, Änderungsverlauf und Logo und baut daraus das
 // fertige Report-HTML - wird sowohl für den PDF-Export als auch fürs Drucken genutzt.
 async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
-    const { includeHistory } = normalizeReportOptions(options);
+    const { includeHistory, roles } = normalizeReportOptions(options);
     const dataset = await dbFunctions.getDataset(db, barcode);
     if (!dataset) {
         throw new Error('Datensatz wurde nicht gefunden.');
     }
+    dataset.eintraege = filterEntriesByRole(dataset.eintraege, roles);
 
     // Status-Farben aus der (geteilten) status_options-Tabelle laden, damit die
     // Farben im Ausdruck exakt den Farben in der App entsprechen.

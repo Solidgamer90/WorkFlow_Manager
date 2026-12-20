@@ -159,7 +159,7 @@ app.whenReady().then(async () => {
         assert.equal(r.count, 3);
         assert.equal(r.badge, '(3)');
         assert.ok(r.description.startsWith('Master-Arbeitsschritte im Status „Erledigt“ (automatisch oder von Hand gesetzt) sowie Arbeitsschritte im Status „Prüfung“, „Freigabe“'), r.description);
-        assert.ok(r.first.includes('TEST1') && r.first.includes('Beispiel GmbH · Typ 3 · Feld 9: P-555') && r.first.includes('30 Min') && r.first.includes('Slaves: 2 Std 15 Min') && r.first.includes('MASTER') && r.first.includes('Automatisch gesetzt am'), r.first);
+        assert.ok(r.first.includes('TEST1') && r.first.includes('Beispiel GmbH · Typ 3 · Feld 9: P-555') && r.first.includes('30 Min') && r.first.includes('Slaves: 2 Std 15 Min') && r.first.includes('P-555 M ') && r.first.includes('Automatisch gesetzt am'), r.first);
         assert.ok(r.second.includes('Gesetzt von vorschau am') && r.second.includes('Zeit') && r.second.includes('Slaves: –'), r.second);
         assert.ok(!r.third.includes('gesetzt am'), 'ohne Verlaufseintrag keine Angabe');
         assert.ok(r.third.includes('45 Min') && !r.third.includes('Slaves') && !r.third.includes('Feld 9'), r.third);
@@ -246,7 +246,7 @@ app.whenReady().then(async () => {
             initiallyChecked: true,
             openBefore: true,
             afterOff: { saved: false, btnHidden: true, modalClosed: true },
-            blocked: { stillClosed: true, toast: 'Das Fenster "Master Status" ist im Admin Bereich deaktiviert.' },
+            blocked: { stillClosed: true, toast: 'Das Fenster "Master Status" ist in den Einstellungen deaktiviert.' },
             afterOn: { saved: true, btnHidden: false }
         });
         pass('Status-Optionen: Checkbox schaltet das Fenster "Master Status" ab und wieder an');

@@ -1,3 +1,22 @@
+Version 3.50.11
+
+Neu:
+- Drucken und PDF: Auswahl, ob alle, nur Master- oder nur Slave-Arbeitsschritte ausgegeben werden.
+- Drucken und PDF: Master und Slave sind mit M und S markiert (abschaltbar).
+- Kanban: Beim Verschieben werden nicht erlaubte Status ausgegraut.
+- Sieben weitere Farben für Status.
+
+Geändert:
+- „Admin Bereich“ heißt jetzt „Einstellungen“, „Kopfzeilen-Info“ heißt „Header Text“.
+- Passwort ändern und Abmelden: jetzt per Klick auf den Nutzernamen oben rechts.
+- Modernere Optik für Status, Master/Slave-Markierung, Header Text und Karten.
+- Logo im Anmeldefenster.
+
+Entfernt:
+- Symbole bei den Status.
+
+----------------------------------------
+
 Version 3.50.10
 
 Geändert:

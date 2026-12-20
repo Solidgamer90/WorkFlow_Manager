@@ -44,7 +44,7 @@ npm start
    legt das erste Nutzerkonto an. Liegt dort schon eine Datenbank, erscheint
    der normale Login.
 3. Das erste Konto bekommt Adminlevel. Danach legst du ein Admin-Kennwort fest,
-   mit dem sich der Admin Bereich auch von anderen Konten aus öffnen lässt.
+   mit dem sich die Einstellungen auch von anderen Konten aus öffnen lassen.
    Dort legst du auch weitere Nutzerkonten an und benennst die Stammdaten-Felder.
 
 ## Bauen
@@ -60,8 +60,9 @@ diesen Ordner, weil dort `local-settings.json` liegt und Updates die
 
 ## Updates
 
-Updates kommen im Normalfall über GitHub. Alternativ kann ein Admin im Admin Bereich
+Updates kommen im Normalfall über GitHub. Alternativ kann ein Admin in den Einstellungen
 (Karte „Update-Quelle“) auf das Netzlaufwerk umstellen. Die Einstellung gilt für alle Nutzer.
+
 **Update über das Netzlaufwerk bereitstellen:** Die Update-Dateien werden aus dem
 GitHub-Release der gewünschten Version heruntergeladen und in den Ordner `update`
 im gemeinsamen Datenordner kopiert. Benötigt werden:
@@ -127,7 +128,7 @@ deshalb Pflicht.
 
 ### Admin-Kennwort vergessen
 
-- **Es gibt ein Konto mit Adminlevel:** damit anmelden und im Admin Bereich ein
+- **Es gibt ein Konto mit Adminlevel:** damit anmelden und in den Einstellungen ein
   neues Admin-Kennwort setzen. Das alte wird nicht abgefragt.
 - **Es gibt keines:** Wiederherstellung mit der `Key.txt`, die bei der Einrichtung
   gespeichert wurde. **Alle Konten müssen danach neu angelegt werden**, die

@@ -28,6 +28,7 @@ const dataset = {
 };
 const labels = { feld1: 'Eins', feld2: 'Zwei', feld3: 'Drei', feld4: 'Vier', feld5: 'Fuenf', feld6: 'Sechs', feld7: 'Sieben', feld8: 'Acht', feld9: 'Neun', feld10: 'Zehn' };
 const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(' -webkit-print-color-adjust: exact; print-color-adjust: exact;', '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr')
+    .replace(/\s*table\.arbeitsschritte td\.role-cell-[^\n]*/g, '').replace(/\s*\.role-dot[^\n]*/g, '') // Master/Slave-Markierung (seit 3.50.11), nur CSS
     .replace(/\.report-logo \{[^}]*\}/, '') // Logo-Groesse gehoert zum neuen, breiteren Logo
     .replace('<h1>Datensatz-Export</h1>', '<h1>Workflow Manager - Datensatz-Export</h1>'); // Titel ohne App-Namen (seit 3.50.8)
 const labelCells = html => [...html.matchAll(/<td class="label">([^<]*)<\/td>/g)].map(m => m[1]);
@@ -52,6 +53,24 @@ assert.deepEqual(labelCells(hidden), ['Barcode', 'Eins', 'Vier', 'Fuenf', 'Neun'
 assert.ok(hidden.includes('&lt;b&gt;x&lt;/b&gt;') && !hidden.includes('<b>x</b>'));
 assert.ok(hidden.includes('Änderungsverlauf'));
 console.log('PASS: empty Stammdaten fields can be hidden');
+
+// Master/Slave: Markierung und Auswahl der Arbeitsschritte (seit 3.50.11)
+const roleData = { ...dataset, eintraege: [
+    { title: 'Hauptschritt', text: '', status: 'OFFEN', role: 'master', history: [] },
+    { title: 'Teilschritt', text: '', status: 'OFFEN', role: 'slave', history: [] },
+    { title: 'Normalschritt', text: '', status: 'OFFEN', history: [] }
+] };
+const titlesOf = html => [...html.matchAll(/<td(?: class="role-cell[^"]*")?>(?:<span class="role-dot[^>]*>[MS]<\/span> )?([^<]*)<\/td>\s*<td class="text">/g)].map(m => m[1]);
+const roleHtml = options => current(roleData, {}, null, '', '', labels, options);
+assert.deepEqual(titlesOf(roleHtml()), ['Hauptschritt', 'Teilschritt', 'Normalschritt'], 'Standard: alle Arbeitsschritte');
+assert.deepEqual(titlesOf(roleHtml({ roles: ['master'] })), ['Hauptschritt']);
+assert.deepEqual(titlesOf(roleHtml({ roles: ['slave'] })), ['Teilschritt']);
+assert.deepEqual(titlesOf(roleHtml({ roles: ['master', 'slave'] })), ['Hauptschritt', 'Teilschritt']);
+assert.deepEqual(titlesOf(roleHtml({ roles: ['quatsch'] })), ['Hauptschritt', 'Teilschritt', 'Normalschritt'], 'ungueltige Rollen: alle');
+assert.match(roleHtml(), /role-dot role-master"[^>]*>M</); assert.match(roleHtml(), /role-dot role-slave"[^>]*>S</);
+const noMarks = roleHtml({ showRoleMarks: false });
+assert.ok(!noMarks.includes('<span class="role-dot') && !noMarks.includes('class="role-cell'), 'ohne Markierung kein M/S und kein Streifen');
+console.log('PASS: Master/Slave marks and role selection');
 
 const none = fn => fn({ ...dataset, eintraege: [] }, {}, null, '', '', labels, { includeHistory: false });
 assert.match(none(current), /colspan="3"/);
