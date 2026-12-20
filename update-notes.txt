@@ -1,3 +1,10 @@
+Version 3.50.10
+
+Geändert:
+- Kopfzeilen-Info: größere Schrift im Blau des Logos.
+
+----------------------------------------
+
 Version 3.50.9
 
 Behoben:
