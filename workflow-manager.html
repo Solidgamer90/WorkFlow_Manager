@@ -10714,40 +10714,43 @@
             document.getElementById('replaceEntriesModal').classList.add('hidden');
             if (!importPayload) return;
 
-            const deleteResult = await window.electronAPI.db.deleteAllEntriesForBarcode(importPayload.targetBc);
-            if (!deleteResult.success) {
-                showToast(deleteResult.error);
-                return;
-            }
-
-            // Ist der Barcode gerade auf der Startseite geladen, dort ebenfalls leeren
-            if (currentDataset && currentBarcode === importPayload.targetBc) {
-                currentDataset.eintraege = [];
-                renderList();
-                loadLatestActivity();
-            }
-
-            await finalizeImportWithSave(importPayload);
+            // Loeschen, Stammdaten und Import laufen atomar in EINER Transaktion
+            // (finalizeImportWithSave mit replace) - scheitert etwas, bleibt der
+            // alte Arbeitsplan komplett erhalten.
+            await finalizeImportWithSave({ ...importPayload, replace: true });
         }
 
         async function finalizeImportWithSave(importPayload) {
-            const { targetBc, feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10, parsedEntries, continueMode } = importPayload;
+            const { targetBc, feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10, parsedEntries, continueMode, replace } = importPayload;
+            const stammdaten = { barcode: targetBc, feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10 };
 
-            const saveResult = await window.electronAPI.db.saveStammdaten({
-                barcode: targetBc, feld1, feld2: feld2, feld3, feld4, feld5,
-                feld6: feld6, feld7: feld7, feld8, feld9, feld10
-            });
-            if (!saveResult.success) {
-                showToast(saveResult.error);
-                return;
-            }
-
-            const importResult = await window.electronAPI.db.importEntries({
-                barcode: targetBc, entries: parsedEntries
-            });
-            if (!importResult.success) {
-                showToast(importResult.error);
-                return;
+            let importResult;
+            if (replace) {
+                importResult = await window.electronAPI.db.replaceEntriesWithImport({
+                    barcode: targetBc, stammdaten, entries: parsedEntries
+                });
+                if (!importResult.success) {
+                    showToast(importResult.error);
+                    return;
+                }
+                // Ist der Barcode gerade auf der Startseite geladen, die alten Schritte dort leeren
+                if (currentDataset && currentBarcode === targetBc) {
+                    currentDataset.eintraege = [];
+                }
+                loadLatestActivity();
+            } else {
+                const saveResult = await window.electronAPI.db.saveStammdaten(stammdaten);
+                if (!saveResult.success) {
+                    showToast(saveResult.error);
+                    return;
+                }
+                importResult = await window.electronAPI.db.importEntries({
+                    barcode: targetBc, entries: parsedEntries
+                });
+                if (!importResult.success) {
+                    showToast(importResult.error);
+                    return;
+                }
             }
 
             const importedEntries = importResult.data.entries || [];

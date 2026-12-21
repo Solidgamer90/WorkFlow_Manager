@@ -1382,30 +1382,32 @@ function getAllDatasets(db) {
     }, 'getAllDatasets');
 }
 
-function upsertStammdaten(db, { barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10 }) {
-    return withRetry(() => {
-        db.prepare(`
-            INSERT INTO datasets (barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10)
-            VALUES (@barcode, @feld1, @feld2, @feld3, @feld4, @feld5, @feld7, @feld8, @feld9, @feld6, @feld10)
-            ON CONFLICT(barcode) DO UPDATE SET
-                feld1 = excluded.feld1,
-                feld2 = excluded.feld2,
-                feld3 = excluded.feld3,
-                feld4 = excluded.feld4,
-                feld5 = excluded.feld5,
-                feld7 = excluded.feld7,
-                feld8 = excluded.feld8,
-                feld9 = excluded.feld9,
-                feld6 = excluded.feld6,
-                feld10 = excluded.feld10
-        `).run({
-            barcode,
-            feld1: feld1 || '', feld2: feld2 || '', feld3: feld3 || '', feld4: feld4 || '',
-            feld5: feld5 || '', feld7: feld7 || '',
-            feld8: feld8 || '', feld9: feld9 || '',
-            feld6: feld6 || '', feld10: feld10 || ''
-        });
-    }, `upsertStammdaten(${barcode})`);
+function upsertStammdatenNow(db, { barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10 }) {
+    db.prepare(`
+        INSERT INTO datasets (barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10)
+        VALUES (@barcode, @feld1, @feld2, @feld3, @feld4, @feld5, @feld7, @feld8, @feld9, @feld6, @feld10)
+        ON CONFLICT(barcode) DO UPDATE SET
+            feld1 = excluded.feld1,
+            feld2 = excluded.feld2,
+            feld3 = excluded.feld3,
+            feld4 = excluded.feld4,
+            feld5 = excluded.feld5,
+            feld7 = excluded.feld7,
+            feld8 = excluded.feld8,
+            feld9 = excluded.feld9,
+            feld6 = excluded.feld6,
+            feld10 = excluded.feld10
+    `).run({
+        barcode,
+        feld1: feld1 || '', feld2: feld2 || '', feld3: feld3 || '', feld4: feld4 || '',
+        feld5: feld5 || '', feld7: feld7 || '',
+        feld8: feld8 || '', feld9: feld9 || '',
+        feld6: feld6 || '', feld10: feld10 || ''
+    });
+}
+
+function upsertStammdaten(db, data) {
+    return withRetry(() => upsertStammdatenNow(db, data), `upsertStammdaten(${data && data.barcode})`);
 }
 
 function deleteDataset(db, barcode) {
@@ -1873,9 +1875,10 @@ function reorderEntries(db, orderedIds) {
     }, 'reorderEntries');
 }
 
-function importEntries(db, barcode, entries) {
-    return withRetry(() => {
-        const importTxn = db.transaction((rows) => {
+// Kern des Imports OHNE eigene Transaktion - laeuft entweder in der Transaktion
+// von importEntries oder in der von replaceEntriesWithImport.
+function importEntriesNow(db, barcode, rows) {
+        {
             const exists = db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(barcode);
             if (!exists) {
                 db.prepare(`
@@ -1909,9 +1912,28 @@ function importEntries(db, barcode, entries) {
                 nextOrder++;
             }
             return { entries: inserted, autoCompletedMasters: reconcileMasterGroups(db, barcode) };
-        });
+        }
+}
+
+function importEntries(db, barcode, entries) {
+    return withRetry(() => {
+        const importTxn = db.transaction((rows) => importEntriesNow(db, barcode, rows));
         return importTxn.immediate(entries);
     }, `importEntries(${barcode}, ${entries.length} Zeilen)`);
+}
+
+// Ersetzt den kompletten Arbeitsplan eines Barcodes ATOMAR: alte Schritte
+// loeschen, Stammdaten speichern und neue Schritte importieren laufen in EINER
+// Transaktion. Scheitert ein Teil, bleibt alles beim alten Stand (Rollback).
+function replaceEntriesWithImport(db, barcode, stammdaten, entries) {
+    return withRetry(() => {
+        const txn = db.transaction((rows) => {
+            db.prepare('DELETE FROM entries WHERE barcode = ?').run(barcode);
+            upsertStammdatenNow(db, { ...stammdaten, barcode });
+            return importEntriesNow(db, barcode, rows);
+        });
+        return txn.immediate(entries);
+    }, `replaceEntriesWithImport(${barcode}, ${entries.length} Zeilen)`);
 }
 
 // ==========================================
@@ -3193,6 +3215,7 @@ module.exports = {
     deleteAttachment,
     deleteEntry,
     deleteAllEntriesForBarcode,
+    replaceEntriesWithImport,
     reorderEntries,
     importEntries,
     getStatusOptions,

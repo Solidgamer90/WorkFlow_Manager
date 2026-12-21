@@ -2862,6 +2862,20 @@ ipcMain.handle('db:deleteAllEntriesForBarcode', async (event, barcode) => {
     });
 });
 
+// Ersetzt den Arbeitsplan eines Barcodes atomar (Loeschen + Stammdaten + Import
+// in EINER Transaktion). Die Anhangdateien werden erst NACH erfolgreichem
+// Commit von der Platte entfernt - scheitert etwas, bleibt alles unveraendert.
+ipcMain.handle('db:replaceEntriesWithImport', (event, { barcode, stammdaten, entries } = {}) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireAdminSession();
+        const attachmentRows = await dbFunctions.getAttachmentsForBarcode(db, barcode);
+        const result = await dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || []);
+        unlinkAttachmentFiles(attachmentRows);
+        return result;
+    });
+});
+
 function validateEntryRole(role) {
     if (role === null || role === undefined || role === '') return null;
     if (role === 'master' || role === 'slave') return role;
@@ -3298,21 +3312,37 @@ async function syncAttachmentsArchive() {
 
         const liveFiles = await fs.promises.readdir(ATTACHMENTS_DIR);
         let copied = 0;
+        let failed = 0;
         for (const fileName of liveFiles) {
+            const srcPath = path.join(ATTACHMENTS_DIR, fileName);
             const destPath = path.join(archiveDir, fileName);
-            if (fs.existsSync(destPath)) continue; // bereits archiviert - nichts zu tun
+            const tmpPath = `${destPath}.tmp`;
             try {
-                await fs.promises.copyFile(path.join(ATTACHMENTS_DIR, fileName), destPath);
+                const srcSize = (await fs.promises.stat(srcPath)).size;
+                if (fs.existsSync(destPath)) {
+                    // Vorhandene Kopie nur dann als archiviert werten, wenn sie
+                    // vollstaendig ist (gleiche Groesse). Eine abgebrochene
+                    // Kopie wird so beim naechsten Lauf repariert.
+                    if ((await fs.promises.stat(destPath)).size === srcSize) continue;
+                }
+                // Erst in eine temporaere Datei kopieren, pruefen, dann umbenennen -
+                // so liegt am Zielpfad nie eine halbe Datei.
+                await fs.promises.copyFile(srcPath, tmpPath);
+                if ((await fs.promises.stat(tmpPath)).size !== srcSize) {
+                    throw new Error('Groesse der Kopie weicht vom Original ab.');
+                }
+                await fs.promises.rename(tmpPath, destPath);
                 copied++;
             } catch (err) {
+                failed++;
                 console.error(`[Backup] Anhang konnte nicht archiviert werden: ${fileName}`, err);
+                try { fs.rmSync(tmpPath, { force: true }); } catch (_) { /* egal */ }
                 // Einzelner Fehlschlag stoppt nicht den restlichen Lauf - beim
-                // naechsten stuendlichen Check wird diese Datei einfach erneut
-                // versucht (existsSync-Pruefung greift dann wieder).
+                // naechsten Lauf wird diese Datei erneut versucht.
             }
         }
         if (copied > 0) console.log(`[Backup] ${copied} neue(r) Anhang/Anhänge archiviert.`);
-        return { copied };
+        return { copied, failed };
     } catch (err) {
         console.error('[Backup] Anhang-Archivierung fehlgeschlagen:', err);
         return { copied: 0, error: err.message };

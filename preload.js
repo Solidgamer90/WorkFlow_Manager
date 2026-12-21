@@ -109,6 +109,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         discardNewEntry: (id) => ipcRenderer.invoke('db:discardNewEntry', id),
         reorderEntries: (orderedIds) => ipcRenderer.invoke('db:reorderEntries', orderedIds),
         importEntries: (payload) => ipcRenderer.invoke('db:importEntries', payload),
+        replaceEntriesWithImport: (payload) => ipcRenderer.invoke('db:replaceEntriesWithImport', payload),
         getStatusOptions: () => ipcRenderer.invoke('db:getStatusOptions'),
         addStatusOption: (payload) => ipcRenderer.invoke('db:addStatusOption', payload),
         renameStatus: (id, newName) => ipcRenderer.invoke('db:renameStatus', { id, newName }),

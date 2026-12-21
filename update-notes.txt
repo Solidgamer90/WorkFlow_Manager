@@ -2,6 +2,8 @@ Version 4.0.1
 
 Geändert:
 - Einstellungen: Beim Umstellen der Update-Quelle auf das Netzlaufwerk erscheint eine Warnung.
+- Import: Beim Ersetzen eines Arbeitsplans bleibt bei einem Fehler der alte Stand vollständig erhalten.
+- Backup: Anhänge werden sicher kopiert; unvollständige Kopien werden beim nächsten Lauf repariert.
 
 ----------------------------------------
 
