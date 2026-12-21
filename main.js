@@ -2818,8 +2818,14 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
         if (payload.baseline && existing) {
             const fields = {};
             Object.keys(DEFAULT_STAMMDATEN_FIELD_LABELS).forEach(k => { fields[k] = payload[k]; });
+            // Angezeigter (ggf. vom Admin umbenannter) Feldname fuer die Konfliktmeldung
+            const labelRows = await dbFunctions.getStammdatenFieldSettings(db);
+            const labels = { ...DEFAULT_STAMMDATEN_FIELD_LABELS };
+            (labelRows || []).forEach(row => {
+                if (row.custom_label && String(row.custom_label).trim()) labels[row.field_key] = row.custom_label;
+            });
             return dbFunctions.upsertStammdatenMerge(db, {
-                barcode, baseline: payload.baseline, fields, labels: DEFAULT_STAMMDATEN_FIELD_LABELS
+                barcode, baseline: payload.baseline, fields, labels
             });
         }
         return dbFunctions.upsertStammdaten(db, { ...payload, barcode });
