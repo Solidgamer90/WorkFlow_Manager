@@ -2459,7 +2459,7 @@ ipcMain.handle('time:exportCsv', async (event, { periodId, mode }) => {
 // Master/Slave-Rolle, Detailtext (Semikolons im Text werden durch Kommas
 // ersetzt) sowie Anhangname und UUID-Dateiname. Der Aenderungsverlauf ist
 // bewusst nicht enthalten. Optional werden die Anhaenge unter ihrem UUID-
-// Dateinamen in den Ordner der CSV kopiert (die Anhaenge liegen im Datenordner
+// Dateinamen in den Unterordner "Attachment" neben der CSV kopiert (die Anhaenge liegen im Datenordner
 // unverschluesselt, es ist also nur ein Kopieren noetig).
 ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => {
     return safeDbCall(async () => {
@@ -2523,7 +2523,9 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         let attachmentsCopied = 0;
         const attachmentsMissing = [];
         if (includeAttachments) {
-            const targetDir = path.dirname(filePath);
+            // Anhaenge landen im Unterordner "Attachment" neben der CSV
+            const targetDir = path.join(path.dirname(filePath), 'Attachment');
+            await fs.promises.mkdir(targetDir, { recursive: true });
             for (const a of exportedAttachments) {
                 try {
                     const src = getAttachmentStoredPath(a.stored_name);
