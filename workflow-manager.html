@@ -5258,6 +5258,7 @@
                 return;
             }
             document.getElementById('headerInfoText').textContent = text;
+            refreshDirtyIndicators(); // Hinweis sofort entfernen, nicht erst beim naechsten Takt
             showToast("Header Text gespeichert!");
         }
 
@@ -8060,6 +8061,7 @@
                 const input = document.getElementById('field_' + k);
                 if (input && value !== mine) input.value = value;
             });
+            refreshDirtyIndicators(); // Hinweis sofort entfernen, nicht erst beim naechsten Takt
 
             showToast(mergedChanged.length
                 ? "Stammdaten aktualisiert - Änderungen eines anderen Nutzers wurden übernommen."
@@ -10224,6 +10226,7 @@
             currentDataset.eintraege[entryIndex] = { ...currentDataset.eintraege[entryIndex], ...updatedEntry };
             currentDataset.eintraege[entryIndex]._isNew = false; // Speichern beendet die Neuanlage-Freigabe
             applyTitleFieldLock(currentDataset.eintraege[entryIndex]);
+            refreshDirtyIndicators(); // Hinweis sofort entfernen, nicht erst beim naechsten Takt
             renderList();
             applyAutoCompletedMasters(autoCompletedMasters);
             if (changes.length > 0) {
