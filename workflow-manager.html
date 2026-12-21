@@ -28,6 +28,13 @@
         .app-version-icon { width: 12px; height: 12px; color: #64748b; flex-shrink: 0; }
         .app-version-link:hover .app-version-icon { color: #ffffff; }
 
+        /* Ungespeicherte Aenderungen (wie in UnitHub/HintHub): Hinweis-Pille in der
+           Kopfzeile der Einstellungs-Kachel bzw. neben dem Speichern-Knopf und
+           oranger Speichern-Knopf. */
+        .settings-dirty-hint { display: none; margin-left: auto; margin-right: 0.75rem; font-size: 0.75rem; font-weight: 700; color: #ffffff; background: #f97316; border-radius: 9999px; padding: 0.125rem 0.625rem; white-space: nowrap; }
+        .settings-dirty .settings-dirty-hint, .settings-dirty-hint.is-dirty { display: inline-block; }
+        .settings-dirty button[onclick^="save"], .dirty-save-btn { background-color: #f97316 !important; border-color: #ea580c !important; color: #ffffff !important; }
+        .settings-dirty button[onclick^="save"]:hover, .dirty-save-btn:hover { background-color: #ea580c !important; }
         /* Weitere Status-Farben (nicht in tailwind-local.css enthalten) */
         .bg-lime-100 { background-color: #ecfccb; } .text-lime-800 { color: #3f6212; } .border-lime-200 { border-color: #d9f99d; }
         body.dark .bg-lime-100 { background-color: #2d3f10; } body.dark .text-lime-800 { color: #bef264; } body.dark .border-lime-200 { border-color: #3f6212; }
@@ -445,6 +452,7 @@
                         <button onclick="promptDeleteDataset()" class="text-sm bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 hover:border-red-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
                             <i data-lucide="trash-2" class="w-4 h-4"></i> Datensatz löschen
                         </button>
+                        <span id="stammdatenDirtyHint" class="settings-dirty-hint" style="margin: 0;">Ungespeicherte Änderungen</span>
                         <button id="saveStammdatenBtn" onclick="saveStammdaten()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
                             <i data-lucide="save" class="w-4 h-4"></i> Stammdaten speichern
                         </button>
@@ -631,7 +639,8 @@
                                 <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded flex items-center gap-2 transition shadow-sm">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i> Löschen
                                 </button>
-                                <button onclick="saveCurrentEntry()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded flex items-center gap-2 transition shadow-sm">
+                                <span id="entryDirtyHint" class="settings-dirty-hint self-center" style="margin: 0;">Ungespeicherte Änderungen</span>
+                                <button id="saveEntryBtn" onclick="saveCurrentEntry()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded flex items-center gap-2 transition shadow-sm">
                                     <i data-lucide="check" class="w-4 h-4"></i> Arbeitsschritt Speichern
                                 </button>
                             </div>
@@ -820,11 +829,12 @@
             
             <!-- Karten: Datenbank, Kopfzeilen-Info, Admin-Kennwort, Team-Chat (einfach aufklappbar) -->
                 <!-- Karte: Kopfzeilen-Info-Text -->
-                <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                <div id="headerInfoCard" class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                     <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
                         <span class="flex items-center gap-2">
                             <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Header Text
                         </span>
+                        <span class="settings-dirty-hint">Ungespeicherte Änderungen</span>
                         <button onclick="toggleAdminCard('headerInfo')" id="headerInfoToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
                             <i data-lucide="chevron-down" class="w-5 h-5"></i>
                         </button>
@@ -844,11 +854,12 @@
                 </div>
 
             <!-- Karte: Stammdaten Felder -->
-            <div class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+            <div id="stammdatenFieldSettingsCard" class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                 <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
                     <span class="flex items-center gap-2">
                         <i data-lucide="shield" class="w-5 h-5 text-indigo-500"></i> Stammdaten Felder
                     </span>
+                    <span class="settings-dirty-hint">Ungespeicherte Änderungen</span>
                     <button onclick="toggleStammdatenFieldSettingsCard()" id="stammdatenFieldSettingsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
                         <i data-lucide="chevron-down" class="w-5 h-5"></i>
                     </button>
@@ -2564,6 +2575,7 @@
             document.addEventListener('scroll', hideEntryContextMenu, true);
             document.getElementById('entriesList').addEventListener('contextmenu', handleEmptyEntriesListContextMenu);
             initAdminCardClickToggle();
+            initializeDirtyIndicators();
             await loadAllDatasetsUiPrefs();
             document.addEventListener('keydown', handlePreviewKeydown);
             await loadChatMessages();
@@ -7654,6 +7666,7 @@
                 container.appendChild(row);
             });
             onOverviewColumnCheckboxChange();
+            markStammdatenFieldSettingsSaved();
         }
 
         // Hoechstens MAX_OVERVIEW_COLUMNS Spalten: sind es schon so viele, werden
@@ -7662,6 +7675,74 @@
             const boxes = Array.from(document.querySelectorAll('.stammdaten-field-overview-checkbox'));
             const count = boxes.filter(cb => cb.checked).length;
             boxes.forEach(cb => { cb.disabled = !cb.checked && count >= MAX_OVERVIEW_COLUMNS; });
+        }
+
+        // ==========================================
+        // UNGESPEICHERTE AENDERUNGEN (wie in UnitHub/HintHub)
+        // ==========================================
+        // Nur mit Schreibrechten: Speichern-Knopf wird orange und ein Hinweis
+        // "Ungespeicherte Änderungen" erscheint - bei den Einstellungs-Kacheln
+        // "Header Text" und "Stammdaten Felder" in der Kopfzeile der Kachel, bei
+        // den Stammdaten und dem Arbeitsschritt neben dem Speichern-Knopf.
+        let stammdatenFieldSettingsFormBaseline = null;
+
+        function getStammdatenFieldSettingsFormState() {
+            return JSON.stringify(STAMMDATEN_FIELD_MAP.map(({ key }) => {
+                const q = (cls, attr) => document.querySelector(`.${cls}[${attr}="${key}"]`);
+                const admin = q('stammdaten-field-admin-checkbox', 'data-field-key');
+                const required = q('stammdaten-field-required-checkbox', 'data-field-key-required');
+                const overview = q('stammdaten-field-overview-checkbox', 'data-field-key-overview');
+                const label = q('stammdaten-field-label-input', 'data-field-key-label');
+                return [key, !!(admin && admin.checked), !!(required && required.checked),
+                    !!(overview && overview.checked), label ? label.value.trim() : ''];
+            }));
+        }
+
+        // Stand merken, gegen den "ungespeichert" verglichen wird (nach dem Aufbau
+        // der Liste bzw. nach erfolgreichem Speichern).
+        function markStammdatenFieldSettingsSaved() {
+            stammdatenFieldSettingsFormBaseline = getStammdatenFieldSettingsFormState();
+            refreshDirtyIndicators();
+        }
+
+        function refreshDirtyIndicators() {
+            const writable = canWrite();
+
+            const headerCard = document.getElementById('headerInfoCard');
+            const headerInput = document.getElementById('admin_header_info');
+            const savedHeader = document.getElementById('headerInfoText');
+            if (headerCard && headerInput && savedHeader) {
+                headerCard.classList.toggle('settings-dirty',
+                    writable && headerInput.value.trim() !== savedHeader.textContent.trim());
+            }
+
+            const fieldsCard = document.getElementById('stammdatenFieldSettingsCard');
+            if (fieldsCard && stammdatenFieldSettingsFormBaseline !== null) {
+                fieldsCard.classList.toggle('settings-dirty',
+                    writable && getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline);
+            }
+
+            const stammdatenDirty = writable && hasUnsavedStammdaten();
+            document.getElementById('stammdatenDirtyHint')?.classList.toggle('is-dirty', stammdatenDirty);
+            document.getElementById('saveStammdatenBtn')?.classList.toggle('dirty-save-btn', stammdatenDirty);
+
+            const entryDirty = writable && hasUnsavedEntryChanges();
+            document.getElementById('entryDirtyHint')?.classList.toggle('is-dirty', entryDirty);
+            document.getElementById('saveEntryBtn')?.classList.toggle('dirty-save-btn', entryDirty);
+        }
+
+        function initializeDirtyIndicators() {
+            // Capture-Phase und erst nach dem Ereignis (setTimeout) vergleichen,
+            // damit auch Klicks auf Checkboxen den neuen Stand sehen.
+            let timer = null;
+            ['input', 'change', 'click', 'keyup'].forEach(type => document.addEventListener(type, () => {
+                clearTimeout(timer);
+                timer = setTimeout(refreshDirtyIndicators, 0);
+            }, true));
+            // Auffangnetz fuer programmatische Aenderungen (Datensatz/Arbeitsschritt
+            // laden, Speichern, Schreibrechte erteilt/entzogen).
+            setInterval(refreshDirtyIndicators, 800);
+            refreshDirtyIndicators();
         }
 
         async function saveStammdatenFieldSettings() {
