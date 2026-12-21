@@ -1757,7 +1757,7 @@
         <!-- Breite bewusst per Inline-Style (statt max-w-*), da durch die
              zusaetzliche Spalte "Erledigt" mehr Platz noetig ist und die
              passende Tailwind-Klasse im lokalen Bundle nicht enthalten ist. -->
-        <div class="bg-white rounded-lg shadow-2xl w-full overflow-hidden transform transition-all scale-100 flex flex-col" style="max-height: 80vh; max-width: 56rem;">
+        <div class="bg-white rounded-lg shadow-2xl w-full overflow-hidden transform transition-all scale-100 flex flex-col" id="allDatasetsDialog" style="max-height: 80vh; max-width: 56rem;">
             <div class="bg-gray-50 p-4 border-b border-gray-200 flex-shrink-0">
                 <div class="flex justify-between items-center mb-3">
                     <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
@@ -1769,10 +1769,18 @@
                     </button>
                 </div>
                 <div class="flex gap-2 items-center">
-                    <div class="relative flex-1">
-                        <i data-lucide="search" class="absolute left-3 top-2.5 text-gray-400 w-4 h-4"></i>
-                        <input type="text" id="allDatasetsSearchInput" oninput="filterAllDatasetsList()" placeholder="Suchen in Barcode und allen Stammdaten..."
-                               class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                    <div class="flex-1">
+                        <div class="relative">
+                            <i data-lucide="search" class="absolute left-3 top-2.5 text-gray-400 w-4 h-4"></i>
+                            <input type="text" id="allDatasetsSearchInput" oninput="filterAllDatasetsList()" placeholder="Suchen in Barcode und allen Stammdaten..."
+                                   class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs text-gray-600 mt-1.5 cursor-pointer select-none"
+                               title="Durchsucht zusätzlich die Titel / Kurzbeschreibungen aller Arbeitsschritte. Wird lokal auf diesem PC gemerkt.">
+                            <input type="checkbox" id="allDatasetsSearchTitles" onchange="toggleAllDatasetsSearchTitles()"
+                                   class="w-3.5 h-3.5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
+                            <span>Titel/Kurzbeschreibung auch durchsuchen</span>
+                        </label>
                     </div>
                     <label class="flex items-center gap-2 text-sm text-gray-600 flex-shrink-0">
                         <span>Sortierung:</span>
@@ -1800,11 +1808,7 @@
                     <thead>
                         <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold sticky top-0">
                             <th class="p-2">Barcode</th>
-                            <th class="p-2"><span data-field-label="feld1">Feld 1</span></th>
-                            <th class="p-2"><span data-field-label="feld3">Feld 3</span></th>
-                            <th class="p-2"><span data-field-label="feld4">Feld 4</span></th>
-                            <th class="p-2"><span data-field-label="feld7">Feld 7</span></th>
-                            <th class="p-2" title="Erledigte von insgesamt gezählten Arbeitsschritten">Erledigt</th>
+                            <th id="allDatasetsProgressHeader" class="p-2" title="Erledigte von insgesamt gezählten Arbeitsschritten">Erledigt</th>
                             <th id="allDatasetsTimeHeader" class="hidden p-2" title="Summe der erfassten Zeiten aller Nutzer für diesen Barcode, über alle Abrechnungszeiträume">Gesamtzeit (Ist)</th>
                             <th id="allDatasetsSollzeitHeader" class="hidden p-2" title="Summe der geplanten Zeiten (Sollzeit) aller Arbeitsschritte dieses Barcodes">Sollzeit</th>
                             <th id="allDatasetsDiffHeader" class="hidden p-2" title="Ist minus Soll: negativ (grün) = unter Plan, positiv (rot) = über Plan">Differenz</th>
@@ -6515,6 +6519,11 @@
             const countBadge = document.getElementById('allDatasetsCountBadge');
             tbody.innerHTML = '';
 
+            // Spalten fuer die Stammdaten-Felder: vom Admin pro Feld gewaehlt
+            // (Karte "Stammdaten Felder", hoechstens 8), in Feld-Reihenfolge.
+            const overviewKeys = getOverviewColumnKeys();
+            renderAllDatasetsHeaders();
+
             // Die Spalten "Gesamtzeit"/"Sollzeit"/"Differenz" erscheinen nur,
             // wenn die Zeiterfassung aktiv UND Admin Level aktiv ist - fuer
             // normale Nutzer waere die Gesamtzeit eine Zusammenfuehrung fremder
@@ -6579,12 +6588,12 @@
                         <td class="p-2 text-gray-700">${soll > 0 ? formatMinutes(soll) : '<span class="text-gray-300 italic">-</span>'}</td>
                         <td class="p-2">${diffHtml}</td>`;
                     }
+                    const fieldCellsHtml = overviewKeys.map(key =>
+                        `<td class="p-2 text-gray-700">${ds[key] ? escapeForDisplay(ds[key]) : '<span class="text-gray-300 italic">-</span>'}</td>`
+                    ).join('');
                     tr.innerHTML = `
                         <td class="p-2 font-mono font-medium text-indigo-600" style="${barcodeCellStyle}">${escapeForDisplay(ds.barcode)}</td>
-                        <td class="p-2 text-gray-700">${ds.feld1 ? escapeForDisplay(ds.feld1) : '<span class="text-gray-300 italic">-</span>'}</td>
-                        <td class="p-2 text-gray-700">${ds.feld3 ? escapeForDisplay(ds.feld3) : '<span class="text-gray-300 italic">-</span>'}</td>
-                        <td class="p-2 text-gray-700">${ds.feld4 ? escapeForDisplay(ds.feld4) : '<span class="text-gray-300 italic">-</span>'}</td>
-                        <td class="p-2 text-gray-700">${ds.feld7 ? escapeForDisplay(ds.feld7) : '<span class="text-gray-300 italic">-</span>'}</td>
+                        ${fieldCellsHtml}
                         <td class="p-2">${buildProgressBadgeHtml(ds.progress_done, ds.progress_total)}</td>
                         ${timeColumnsHtml}
                     `;
@@ -6604,6 +6613,8 @@
             if (query) {
                 // Barcode und ALLE Stammdaten-Textfelder (STAMMDATEN_FIELD_MAP, seit 3.45.0).
                 const searchKeys = ['barcode', ...STAMMDATEN_FIELD_MAP.map(f => f.key)];
+                // Optional zusaetzlich die Arbeitsschritt-Titel (entry_titles).
+                if (allDatasetsSearchTitles) searchKeys.push('entry_titles');
                 filtered = filtered.filter(ds =>
                     searchKeys.some(key => String(ds[key] ?? '').toLowerCase().includes(query))
                 );
@@ -6625,6 +6636,54 @@
         // local-settings.json gemerkt (siehe settings:setUiPref in main.js) und
         // beim Start der App wieder geladen (loadAllDatasetsUiPrefs).
         let allDatasetsHideCompleted = false;
+        let allDatasetsSearchTitles = false;
+
+        // Felder, die als Spalte in "Alle Datensaetze" erscheinen (Reihenfolge
+        // wie in STAMMDATEN_FIELD_MAP). Solange keine Einstellungen geladen sind,
+        // gelten die bisherigen Standardspalten.
+        const DEFAULT_OVERVIEW_COLUMN_KEYS = ['feld1', 'feld3', 'feld4', 'feld7'];
+        const MAX_OVERVIEW_COLUMNS = 8;
+        function isFieldShownInOverview(key) {
+            const s = stammdatenFieldSettings[key];
+            if (s && s.showInOverview !== undefined) return !!s.showInOverview;
+            return DEFAULT_OVERVIEW_COLUMN_KEYS.includes(key);
+        }
+        function getOverviewColumnKeys() {
+            return STAMMDATEN_FIELD_MAP.map(f => f.key).filter(isFieldShownInOverview).slice(0, MAX_OVERVIEW_COLUMNS);
+        }
+
+        // Baut die Spaltenkoepfe der Stammdaten-Felder in "Alle Datensaetze" neu auf
+        // (Auswahl und Anzeigenamen kommen aus den Stammdaten-Feld-Einstellungen).
+        function renderAllDatasetsHeaders() {
+            const progressTh = document.getElementById('allDatasetsProgressHeader');
+            if (!progressTh) return;
+            const headRow = progressTh.parentElement;
+            const keys = getOverviewColumnKeys();
+            headRow.querySelectorAll('.all-datasets-field-th').forEach(el => el.remove());
+            keys.forEach(key => {
+                const th = document.createElement('th');
+                th.className = 'p-2 all-datasets-field-th';
+                const span = document.createElement('span');
+                span.dataset.fieldLabel = key;
+                span.textContent = getFieldLabel(key);
+                th.appendChild(span);
+                headRow.insertBefore(th, progressTh);
+            });
+            // Fenster mit der Spaltenzahl breiter machen (Standard 4 Felder = 56rem).
+            const dialog = document.getElementById('allDatasetsDialog');
+            if (dialog) dialog.style.maxWidth = `min(96vw, ${56 + Math.max(0, keys.length - 4) * 7}rem)`;
+        }
+
+        async function toggleAllDatasetsSearchTitles() {
+            allDatasetsSearchTitles = document.getElementById('allDatasetsSearchTitles').checked;
+            filterAllDatasetsList();
+            try {
+                const result = await window.electronAPI.setUiPref('allDatasetsSearchTitles', allDatasetsSearchTitles);
+                if (result && !result.success) showToast(result.error);
+            } catch (err) {
+                console.error('Anzeige-Einstellung konnte nicht gespeichert werden:', err);
+            }
+        }
 
         async function loadAllDatasetsUiPrefs() {
             let prefs = null;
@@ -6634,6 +6693,8 @@
                 console.error('Anzeige-Einstellungen konnten nicht geladen werden:', err);
             }
             allDatasetsHideCompleted = !!(prefs && prefs.allDatasetsHideCompleted);
+            allDatasetsSearchTitles = !!(prefs && prefs.allDatasetsSearchTitles);
+            document.getElementById('allDatasetsSearchTitles').checked = allDatasetsSearchTitles;
             kanbanColumnOrder = prefs && Array.isArray(prefs.kanbanColumnOrder) ? prefs.kanbanColumnOrder : [];
             showStepNumbers = !!(prefs && prefs.showStepNumbers);
             applyShowStepNumbers();
@@ -7422,6 +7483,7 @@
             document.querySelectorAll('[data-field-label]').forEach(el => {
                 el.textContent = getFieldLabel(el.dataset.fieldLabel);
             });
+            renderAllDatasetsHeaders(); // Spalten in "Alle Datensätze"
             renderBarcodeMirrorOptions(); // Feldnamen im Dropdown aktuell halten
         }
 
@@ -7504,7 +7566,10 @@
                 stammdatenFieldSettings[row.field_key] = {
                     requiresAdmin: !!row.requires_admin,
                     customLabel: row.custom_label || null,
-                    required: !!row.required
+                    required: !!row.required,
+                    showInOverview: row.show_in_overview === undefined
+                        ? DEFAULT_OVERVIEW_COLUMN_KEYS.includes(row.field_key)
+                        : !!row.show_in_overview
                 };
             });
             applyStammdatenFieldLabels();
@@ -7535,7 +7600,10 @@
                 stammdatenFieldSettings[row.field_key] = {
                     requiresAdmin: !!row.requires_admin,
                     customLabel: row.custom_label || null,
-                    required: !!row.required
+                    required: !!row.required,
+                    showInOverview: row.show_in_overview === undefined
+                        ? DEFAULT_OVERVIEW_COLUMN_KEYS.includes(row.field_key)
+                        : !!row.show_in_overview
                 };
             });
             applyStammdatenFieldLabels();
@@ -7571,6 +7639,11 @@
                                class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-required-checkbox">
                         <span class="text-xs text-gray-500">Pflichtfeld</span>
                     </label>
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Zeigt dieses Feld als Spalte in der Übersicht „Alle Datensätze“ (höchstens ${MAX_OVERVIEW_COLUMNS} Felder)" style="width: 15rem;">
+                        <input type="checkbox" data-field-key-overview="${key}" ${isFieldShownInOverview(key) ? 'checked' : ''} onchange="onOverviewColumnCheckboxChange()"
+                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-overview-checkbox">
+                        <span class="text-xs text-gray-500">Als Spalte in Alle Datensätze anzeigen</span>
+                    </label>
                     <div class="flex flex-col gap-1" style="width: 12rem;">
                         <span style="white-space: nowrap;" class="text-xs text-gray-400">${defaultLabel}</span>
                         <input type="text" data-field-key-label="${key}" value="${escapeForAttribute(currentLabel)}"
@@ -7580,6 +7653,15 @@
                 `;
                 container.appendChild(row);
             });
+            onOverviewColumnCheckboxChange();
+        }
+
+        // Hoechstens MAX_OVERVIEW_COLUMNS Spalten: sind es schon so viele, werden
+        // die uebrigen (nicht angehakten) Checkboxen gesperrt.
+        function onOverviewColumnCheckboxChange() {
+            const boxes = Array.from(document.querySelectorAll('.stammdaten-field-overview-checkbox'));
+            const count = boxes.filter(cb => cb.checked).length;
+            boxes.forEach(cb => { cb.disabled = !cb.checked && count >= MAX_OVERVIEW_COLUMNS; });
         }
 
         async function saveStammdatenFieldSettings() {
@@ -7593,7 +7675,9 @@
                 const typed = labelInput ? labelInput.value.trim() : '';
                 const requiredInput = document.querySelector(`.stammdaten-field-required-checkbox[data-field-key-required="${key}"]`);
                 const required = key === ALWAYS_REQUIRED_FIELD_KEY || !!(requiredInput && requiredInput.checked);
+                const overviewInput = document.querySelector(`.stammdaten-field-overview-checkbox[data-field-key-overview="${key}"]`);
                 return {
+                    show_in_overview: overviewInput && overviewInput.checked ? 1 : 0,
                     field_key: key,
                     requires_admin: cb.checked ? 1 : 0,
                     custom_label: typed === (STAMMDATEN_FIELD_LABELS[key] || key) ? '' : typed,

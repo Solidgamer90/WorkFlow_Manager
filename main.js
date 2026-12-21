@@ -2468,7 +2468,11 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         const data = await dbFunctions.getAllDataForExport(db);
 
         const csvCell = (v) => {
-            const s = String(v === null || v === undefined ? '' : v);
+            let s = String(v === null || v === undefined ? '' : v);
+            // Schutz vor Formel-Ausfuehrung in Excel: Werte, die mit = + - @ oder
+            // Tab/Wagenruecklauf beginnen, bekommen ein vorangestelltes ' und
+            // werden so als Text statt als Formel gelesen.
+            if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
             return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
         };
         const fieldKeys = ['feld1', 'feld2', 'feld3', 'feld4', 'feld5', 'feld6', 'feld7', 'feld8', 'feld9', 'feld10'];
@@ -2518,14 +2522,29 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         });
         if (canceled || !filePath) return { canceled: true };
 
-        fs.writeFileSync(filePath, '\uFEFF' + lines.join('\r\n'), 'utf-8');
+        // Schreibfehler (z. B. Datei noch in Excel geoeffnet, kein Schreibrecht)
+        // verstaendlich melden statt als "Datenbankfehler: EBUSY ...".
+        try {
+            fs.writeFileSync(filePath, '\uFEFF' + lines.join('\r\n'), 'utf-8');
+        } catch (err) {
+            console.error('[Export] CSV konnte nicht gespeichert werden:', filePath, err);
+            const hint = (err && (err.code === 'EBUSY' || err.code === 'EPERM'))
+                ? ' Ist sie noch in Excel oder einem anderen Programm geöffnet?'
+                : ' Bitte einen anderen Speicherort wählen.';
+            throw createUserError(`Die Datei konnte nicht gespeichert werden.${hint}`);
+        }
 
         let attachmentsCopied = 0;
         const attachmentsMissing = [];
         if (includeAttachments) {
             // Anhaenge landen im Unterordner "Attachment" neben der CSV
             const targetDir = path.join(path.dirname(filePath), 'Attachment');
-            await fs.promises.mkdir(targetDir, { recursive: true });
+            try {
+                await fs.promises.mkdir(targetDir, { recursive: true });
+            } catch (err) {
+                console.error('[Export] Ordner fuer Anhaenge konnte nicht angelegt werden:', targetDir, err);
+                throw createUserError('Die CSV wurde gespeichert, aber der Ordner "Attachment" für die Anhänge konnte nicht angelegt werden.');
+            }
             for (const a of exportedAttachments) {
                 try {
                     const src = getAttachmentStoredPath(a.stored_name);
@@ -2614,6 +2633,8 @@ const isKanbanColumnOrder = (value) => Array.isArray(value) && value.length <= 2
     && value.every(item => typeof item === 'string' && item.length > 0 && item.length <= 100);
 const UI_PREF_VALIDATORS = {
     allDatasetsHideCompleted: isBoolean,
+    // Suche in "Alle Datensaetze" durchsucht auch die Arbeitsschritt-Titel
+    allDatasetsSearchTitles: isBoolean,
     darkMode: isBoolean,
     kanbanColumnOrder: isKanbanColumnOrder,
     // Nummern vor den Arbeitsschritten anzeigen (seit 3.40.0)

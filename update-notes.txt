@@ -2,6 +2,8 @@ Version 4.0.1
 
 Neu:
 - Einstellungen, Datenbank: Export der gesamten Datenbank als CSV, optional mit den Anhängen.
+- Alle Datensätze: Die Suche kann auf Titel/Kurzbeschreibung der Arbeitsschritte erweitert werden.
+- Stammdaten-Felder: Pro Feld wählbar, ob es als Spalte in Alle Datensätze erscheint (bis zu 8).
 
 Geändert:
 - Einstellungen: Beim Umstellen der Update-Quelle auf das Netzlaufwerk erscheint eine Warnung.

@@ -30,6 +30,14 @@ const DEFAULT_FIELD_REQUIRED = {
 };
 const ALWAYS_REQUIRED_FIELD_KEY = 'feld1';
 
+// Spalten in der Uebersicht "Alle Datensaetze" (Admin Bereich, pro Feld
+// einstellbar, hoechstens MAX_OVERVIEW_COLUMNS). Standard = die bis dahin
+// fest angezeigten Spalten.
+const DEFAULT_FIELD_SHOW_IN_OVERVIEW = {
+    feld1: 1, feld3: 1, feld4: 1, feld7: 1
+};
+const MAX_OVERVIEW_COLUMNS = 8;
+
 // ==========================================
 // MEHRBENUTZERBETRIEB AUF NETZLAUFWERK
 // ==========================================
@@ -872,7 +880,8 @@ function initDatabase(dbPath, dbKey) {
             field_key TEXT PRIMARY KEY,
             requires_admin INTEGER NOT NULL DEFAULT 1,
             custom_label TEXT,
-            required INTEGER NOT NULL DEFAULT 0
+            required INTEGER NOT NULL DEFAULT 0,
+            show_in_overview INTEGER NOT NULL DEFAULT 0
         );
 
         -- ZEITERFASSUNG (Beta, seit 3.25.0)
@@ -1134,6 +1143,18 @@ function initDatabase(dbPath, dbKey) {
         }).immediate();
     }
 
+    // Migration: Spalten-Auswahl fuer "Alle Datensaetze". Bestehende
+    // Datenbanken behalten die bisher festen Spalten (Feld 1, 3, 4, 7).
+    if (!stammdatenFieldSettingsColumns.includes('show_in_overview')) {
+        db.transaction(() => {
+            db.exec('ALTER TABLE stammdaten_field_settings ADD COLUMN show_in_overview INTEGER NOT NULL DEFAULT 0');
+            const markShown = db.prepare('UPDATE stammdaten_field_settings SET show_in_overview = 1 WHERE field_key = ?');
+            Object.entries(DEFAULT_FIELD_SHOW_IN_OVERVIEW).forEach(([key, shown]) => {
+                if (shown) markShown.run(key);
+            });
+        }).immediate();
+    }
+
     // Migration: bei bereits bestehenden Datenbanken (vor Einfuehrung der
     // Fortschritts-Anzeige "Erledigt" in der Uebersicht "Alle Datensaetze")
     // fehlen die beiden Flag-Spalten noch - nachruesten.
@@ -1209,10 +1230,10 @@ function initDatabase(dbPath, dbKey) {
     // Bereits vorhandene Zeilen (von einem Admin bereits angepasst) bleiben
     // dabei unangetastet - "INSERT OR IGNORE".
     const insertFieldSetting = db.prepare(
-        'INSERT OR IGNORE INTO stammdaten_field_settings (field_key, requires_admin, required) VALUES (?, ?, ?)'
+        'INSERT OR IGNORE INTO stammdaten_field_settings (field_key, requires_admin, required, show_in_overview) VALUES (?, ?, ?, ?)'
     );
     Object.entries(DEFAULT_FIELD_ADMIN_REQUIREMENT).forEach(([key, requiresAdmin]) => {
-        insertFieldSetting.run(key, requiresAdmin, DEFAULT_FIELD_REQUIRED[key] ? 1 : 0);
+        insertFieldSetting.run(key, requiresAdmin, DEFAULT_FIELD_REQUIRED[key] ? 1 : 0, DEFAULT_FIELD_SHOW_IN_OVERVIEW[key] ? 1 : 0);
     });
 
     // Beispiel-Datensatz nur beim allerersten Start anlegen (leere DB)
@@ -1300,6 +1321,10 @@ function getAllDatasets(db) {
                    -- angelegt. So bleiben Alt-Daten ohne riskante Datumsmigration
                    -- korrekt in ihrer bisherigen Anlagereihenfolge sortierbar.
                    d.rowid AS creation_order,
+                   -- Alle Arbeitsschritt-Titel (fuer die optionale Suche in
+                   -- "Alle Datensaetze"), durch Zeilenumbruch getrennt.
+                   (SELECT GROUP_CONCAT(e6.title, char(10)) FROM entries e6
+                     WHERE e6.barcode = d.barcode) AS entry_titles,
                    -- Letzte fachliche Bearbeitung des Datensatzes: neueste
                    -- Aenderung eines Arbeitsschritts (entries.updated_at), eines
                    -- protokollierten Arbeitsschritt-Ereignisses inkl. Status/
@@ -1998,19 +2023,22 @@ function replaceEntriesWithImport(db, barcode, stammdaten, entries) {
 // ==========================================
 function getStammdatenFieldSettings(db) {
     return withRetry(() => {
-        return db.prepare('SELECT field_key, requires_admin, custom_label, required FROM stammdaten_field_settings').all();
+        return db.prepare('SELECT field_key, requires_admin, custom_label, required, show_in_overview FROM stammdaten_field_settings').all();
     }, 'getStammdatenFieldSettings');
 }
 
 function updateStammdatenFieldSettings(db, settings) {
     // settings: Array von { field_key, requires_admin (0/1), custom_label (string oder null),
-    // required (0/1, optional) }. Fehlt required (aelteres Programm), bleibt der
-    // gespeicherte Wert unveraendert. Feld 1 ist immer Pflicht.
+    // required (0/1, optional), show_in_overview (0/1, optional) }. Fehlt required bzw.
+    // show_in_overview (aelteres Programm), bleibt der gespeicherte Wert unveraendert.
+    // Feld 1 ist immer Pflicht. Hoechstens MAX_OVERVIEW_COLUMNS Felder duerfen als
+    // Spalte in "Alle Datensaetze" erscheinen.
     return withRetry(() => {
         const stmt = db.prepare('UPDATE stammdaten_field_settings SET requires_admin = ?, custom_label = ? WHERE field_key = ?');
         const stmtWithRequired = db.prepare('UPDATE stammdaten_field_settings SET requires_admin = ?, custom_label = ?, required = ? WHERE field_key = ?');
+        const stmtShow = db.prepare('UPDATE stammdaten_field_settings SET show_in_overview = ? WHERE field_key = ?');
         const txn = db.transaction((rows) => {
-            rows.forEach(({ field_key, requires_admin, custom_label, required }) => {
+            rows.forEach(({ field_key, requires_admin, custom_label, required, show_in_overview }) => {
                 // Leerer/nur-Leerzeichen-Text wird als NULL gespeichert -> Standardname wird wieder verwendet
                 const trimmedLabel = (custom_label || '').trim();
                 const label = trimmedLabel === '' ? null : trimmedLabel;
@@ -2020,7 +2048,14 @@ function updateStammdatenFieldSettings(db, settings) {
                     const isRequired = field_key === ALWAYS_REQUIRED_FIELD_KEY || !!required;
                     stmtWithRequired.run(requires_admin ? 1 : 0, label, isRequired ? 1 : 0, field_key);
                 }
+                if (show_in_overview !== undefined) {
+                    stmtShow.run(show_in_overview ? 1 : 0, field_key);
+                }
             });
+            const shown = db.prepare('SELECT COUNT(*) AS n FROM stammdaten_field_settings WHERE show_in_overview = 1').get().n;
+            if (shown > MAX_OVERVIEW_COLUMNS) {
+                throw new Error(`Es können höchstens ${MAX_OVERVIEW_COLUMNS} Felder als Spalte in "Alle Datensätze" angezeigt werden.`);
+            }
         });
         txn(settings);
     }, 'updateStammdatenFieldSettings');
