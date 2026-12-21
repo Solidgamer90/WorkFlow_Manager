@@ -2802,7 +2802,10 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
             const keys = Object.keys(DEFAULT_STAMMDATEN_FIELD_LABELS);
             for (const key of keys) {
                 if (!protectedKeys.has(key)) continue;
-                const oldValue = String(existing[key] ?? '');
+                // Mit Basisstand (baseline) zaehlt nur, was der Nutzer selbst geaendert hat -
+                // sonst wuerde eine zwischenzeitliche Aenderung eines anderen Nutzers
+                // faelschlich als Aenderung dieses Nutzers gewertet.
+                const oldValue = String((payload.baseline ? payload.baseline[key] : existing[key]) ?? '');
                 const newValue = String(payload[key] ?? '');
                 if (oldValue !== newValue) {
                     const row = (settings || []).find(r => r.field_key === key);
@@ -2812,6 +2815,13 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
             }
         }
 
+        if (payload.baseline && existing) {
+            const fields = {};
+            Object.keys(DEFAULT_STAMMDATEN_FIELD_LABELS).forEach(k => { fields[k] = payload[k]; });
+            return dbFunctions.upsertStammdatenMerge(db, {
+                barcode, baseline: payload.baseline, fields, labels: DEFAULT_STAMMDATEN_FIELD_LABELS
+            });
+        }
         return dbFunctions.upsertStammdaten(db, { ...payload, barcode });
     });
 });

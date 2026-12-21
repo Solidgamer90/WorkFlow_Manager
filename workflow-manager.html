@@ -7845,7 +7845,15 @@
 
             const result = await window.electronAPI.db.saveStammdaten({
                 barcode: currentBarcode, feld1, feld2: feld2, feld3, feld4, feld5,
-                feld6: feld6, feld7: feld7, feld8, feld9, feld10
+                feld6: feld6, feld7: feld7, feld8, feld9, feld10,
+                // Geladener Stand: der Server schreibt nur wirklich geaenderte Felder
+                // und meldet Konflikte mit Aenderungen anderer Nutzer.
+                baseline: {
+                    feld1: currentDataset.feld1 || '', feld2: currentDataset.feld2 || '', feld3: currentDataset.feld3 || '',
+                    feld4: currentDataset.feld4 || '', feld5: currentDataset.feld5 || '', feld6: currentDataset.feld6 || '',
+                    feld7: currentDataset.feld7 || '', feld8: currentDataset.feld8 || '', feld9: currentDataset.feld9 || '',
+                    feld10: currentDataset.feld10 || ''
+                }
             });
 
             if (!result.success) {
@@ -7862,18 +7870,22 @@
                 }
             }
 
-            currentDataset.feld1 = feld1;
-            currentDataset.feld2 = feld2;
-            currentDataset.feld3 = feld3;
-            currentDataset.feld4 = feld4;
-            currentDataset.feld5 = feld5;
-            currentDataset.feld6 = feld6;
-            currentDataset.feld7 = feld7;
-            currentDataset.feld8 = feld8;
-            currentDataset.feld9 = feld9;
-            currentDataset.feld10 = feld10;
+            // Zusammengefuehrten Stand uebernehmen (enthaelt ggf. Aenderungen anderer
+            // Nutzer an Feldern, die hier nicht angefasst wurden).
+            const saved = (result.data && typeof result.data === 'object') ? result.data : {};
+            const mergedChanged = [];
+            ['feld1','feld2','feld3','feld4','feld5','feld6','feld7','feld8','feld9','feld10'].forEach(k => {
+                const mine = fields[k];
+                const value = (saved[k] !== undefined) ? saved[k] : mine;
+                if (value !== mine) mergedChanged.push(k);
+                currentDataset[k] = value;
+                const input = document.getElementById('field_' + k);
+                if (input && value !== mine) input.value = value;
+            });
 
-            showToast("Stammdaten erfolgreich aktualisiert!");
+            showToast(mergedChanged.length
+                ? "Stammdaten aktualisiert - Änderungen eines anderen Nutzers wurden übernommen."
+                : "Stammdaten erfolgreich aktualisiert!");
         }
 
         // ==========================================

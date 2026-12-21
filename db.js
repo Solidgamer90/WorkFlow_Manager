@@ -1410,6 +1410,44 @@ function upsertStammdaten(db, data) {
     return withRetry(() => upsertStammdatenNow(db, data), `upsertStammdaten(${data && data.barcode})`);
 }
 
+// Speichert Stammdaten feldweise gegen den Stand, den der Nutzer geladen hat
+// (baseline): Nur tatsaechlich geaenderte Felder werden geschrieben, Felder,
+// die ein anderer Nutzer zwischenzeitlich geaendert hat und die dieser Nutzer
+// nicht angefasst hat, bleiben erhalten. Haben beide DASSELBE Feld
+// unterschiedlich geaendert, wird abgebrochen statt still zu ueberschreiben.
+// Liefert die zusammengefuehrten Werte zurueck.
+function upsertStammdatenMerge(db, { barcode, baseline, fields, labels }) {
+    return withRetry(() => {
+        const txn = db.transaction(() => {
+            const current = db.prepare('SELECT * FROM datasets WHERE barcode = ?').get(barcode);
+            if (!current) {
+                upsertStammdatenNow(db, { ...fields, barcode });
+                return STAMMDATEN_FIELD_KEYS.reduce((acc, k) => { acc[k] = fields[k] || ''; return acc; }, {});
+            }
+            const merged = {};
+            const conflicts = [];
+            for (const key of STAMMDATEN_FIELD_KEYS) {
+                const base = String((baseline && baseline[key]) ?? '');
+                const mine = String(fields[key] ?? '');
+                const theirs = String(current[key] ?? '');
+                if (mine === base) {
+                    merged[key] = theirs;           // nicht geaendert -> aktuellen DB-Stand behalten
+                } else if (theirs !== base && theirs !== mine) {
+                    conflicts.push((labels && labels[key]) || key);
+                } else {
+                    merged[key] = mine;             // vom Nutzer geaendert, kein Konflikt
+                }
+            }
+            if (conflicts.length) {
+                throw new Error(`Die Stammdaten wurden zwischenzeitlich von einem anderen Nutzer geändert (${conflicts.join(', ')}). Bitte den Datensatz neu laden und die Änderung erneut vornehmen.`);
+            }
+            upsertStammdatenNow(db, { ...merged, barcode });
+            return merged;
+        });
+        return txn.immediate();
+    }, `upsertStammdatenMerge(${barcode})`);
+}
+
 function deleteDataset(db, barcode) {
     return withRetry(() => {
         db.prepare('DELETE FROM datasets WHERE barcode = ?').run(barcode);
@@ -3216,6 +3254,7 @@ module.exports = {
     deleteEntry,
     deleteAllEntriesForBarcode,
     replaceEntriesWithImport,
+    upsertStammdatenMerge,
     reorderEntries,
     importEntries,
     getStatusOptions,
