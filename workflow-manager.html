@@ -1209,6 +1209,18 @@
                                 <i data-lucide="x" class="w-4 h-4"></i>
                             </button>
                         </div>
+
+                        <div class="border-t border-gray-200 pt-3">
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Gesamte Datenbank als CSV exportieren</label>
+                            <p class="text-xs text-gray-400 mb-2">Stammdaten, Arbeitsschritte, Status, Master/Slave, Detailtext sowie Anhangname und UUID (ohne Änderungsverlauf). Semikolons im Detailtext werden durch Kommas ersetzt.</p>
+                            <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                                <input type="checkbox" id="exportDbIncludeAttachments" class="rounded border-gray-300">
+                                Anhänge mit exportieren (unter ihrer UUID neben der CSV)
+                            </label>
+                            <button onclick="exportDatabaseCsv()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                                <i data-lucide="download" class="w-4 h-4"></i> Datenbank als CSV exportieren
+                            </button>
+                        </div>
                     </div>
                     </div>
                 </div>
@@ -10460,6 +10472,24 @@
                 return;
             }
             startImportFromText(result.data.content, result.data.name);
+        }
+
+        async function exportDatabaseCsv() {
+            const includeAttachments = document.getElementById('exportDbIncludeAttachments').checked;
+            showToast('Export wird erstellt...');
+            const result = await window.electronAPI.exportDatabaseCsv(includeAttachments);
+            if (!result.success) {
+                showToast(result.error);
+                return;
+            }
+            if (result.data.canceled) return;
+            const d = result.data;
+            let msg = `Export gespeichert (${d.rows} Zeilen).`;
+            if (includeAttachments) {
+                msg += ` ${d.attachmentsCopied} Anhang/Anhänge kopiert`;
+                msg += d.attachmentsMissing ? `, ${d.attachmentsMissing} nicht gefunden.` : '.';
+            }
+            showToast(msg);
         }
 
         async function chooseTemplatesDir() {

@@ -2454,6 +2454,92 @@ ipcMain.handle('time:exportCsv', async (event, { periodId, mode }) => {
 });
 
 
+// Gesamtexport der Datenbank als CSV (Semikolon, UTF-8 mit BOM fuer Excel):
+// eine Zeile pro Arbeitsschritt mit den Stammdaten des Datensatzes, Status,
+// Master/Slave-Rolle, Detailtext (Semikolons im Text werden durch Kommas
+// ersetzt) sowie Anhangname und UUID-Dateiname. Der Aenderungsverlauf ist
+// bewusst nicht enthalten. Optional werden die Anhaenge unter ihrem UUID-
+// Dateinamen in den Ordner der CSV kopiert (die Anhaenge liegen im Datenordner
+// unverschluesselt, es ist also nur ein Kopieren noetig).
+ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        const labels = await loadStammdatenFieldLabels();
+        const data = await dbFunctions.getAllDataForExport(db);
+
+        const csvCell = (v) => {
+            const s = String(v === null || v === undefined ? '' : v);
+            return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+        };
+        const fieldKeys = ['feld1', 'feld2', 'feld3', 'feld4', 'feld5', 'feld6', 'feld7', 'feld8', 'feld9', 'feld10'];
+        const roleText = (r) => (r === 'master' ? 'Master' : r === 'slave' ? 'Slave' : '');
+
+        const attachmentsByEntry = new Map();
+        data.attachments.forEach(a => {
+            if (!attachmentsByEntry.has(a.entry_id)) attachmentsByEntry.set(a.entry_id, []);
+            attachmentsByEntry.get(a.entry_id).push(a);
+        });
+        const entriesByBarcode = new Map();
+        data.entries.forEach(e => {
+            if (!entriesByBarcode.has(e.barcode)) entriesByBarcode.set(e.barcode, []);
+            entriesByBarcode.get(e.barcode).push(e);
+        });
+
+        const lines = [[
+            'Barcode', ...fieldKeys.map(k => labels[k] || k),
+            'Arbeitsschritt', 'Status', 'Master/Slave', 'Detailtext', 'Anhangname', 'Anhang-UUID'
+        ].map(csvCell).join(';')];
+
+        const exportedAttachments = [];
+        data.datasets.forEach(ds => {
+            const base = [ds.barcode, ...fieldKeys.map(k => ds[k] || '')];
+            const entries = entriesByBarcode.get(ds.barcode) || [];
+            if (entries.length === 0) {
+                lines.push([...base, '', '', '', '', '', ''].map(csvCell).join(';'));
+                return;
+            }
+            entries.forEach(e => {
+                const atts = attachmentsByEntry.get(e.id) || [];
+                atts.forEach(a => exportedAttachments.push(a));
+                lines.push([
+                    ...base, e.title, e.status, roleText(e.role),
+                    String(e.text || '').replace(/;/g, ','),
+                    atts.map(a => a.original_name).join(' | '),
+                    atts.map(a => a.stored_name).join(' | ')
+                ].map(csvCell).join(';'));
+            });
+        });
+
+        const stamp = new Date().toISOString().slice(0, 10);
+        const { canceled, filePath } = await dialog.showSaveDialog({
+            title: 'Datenbank exportieren',
+            defaultPath: `Datenbank_Export_${stamp}.csv`,
+            filters: [{ name: 'CSV-Datei', extensions: ['csv'] }]
+        });
+        if (canceled || !filePath) return { canceled: true };
+
+        fs.writeFileSync(filePath, '\uFEFF' + lines.join('\r\n'), 'utf-8');
+
+        let attachmentsCopied = 0;
+        const attachmentsMissing = [];
+        if (includeAttachments) {
+            const targetDir = path.dirname(filePath);
+            for (const a of exportedAttachments) {
+                try {
+                    const src = getAttachmentStoredPath(a.stored_name);
+                    if (!fs.existsSync(src)) { attachmentsMissing.push(a.stored_name); continue; }
+                    await fs.promises.copyFile(src, path.join(targetDir, a.stored_name));
+                    attachmentsCopied++;
+                } catch (err) {
+                    console.error('[Export] Anhang konnte nicht kopiert werden:', a.stored_name, err);
+                    attachmentsMissing.push(a.stored_name);
+                }
+            }
+        }
+        return { canceled: false, filePath, rows: lines.length - 1, attachmentsCopied, attachmentsMissing: attachmentsMissing.length };
+    });
+});
+
 // Arbeitsplan kopieren (siehe Kapitel 5 im Handbuch):
 // legt zentral fest, ob Mehrfachauswahl/Kopieren von Arbeitsschritten Admin
 // Level erfordert oder fuer alle Nutzer erlaubt ist.

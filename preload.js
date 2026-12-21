@@ -72,6 +72,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     checkUpdateStatus:() => ipcRenderer.invoke('update:checkStatus'),
     installUpdate: () => ipcRenderer.invoke('update:install'),
     getLastUpdateFailure: () => ipcRenderer.invoke('update:getLastFailure'),
+    exportDatabaseCsv: (includeAttachments) => ipcRenderer.invoke('db:exportAllCsv', { includeAttachments: !!includeAttachments }),
     exportPdf: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:pdf', { barcode, appVersion, appAuthor, options }),
     printDataset: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:print', { barcode, appVersion, appAuthor, options }),
 

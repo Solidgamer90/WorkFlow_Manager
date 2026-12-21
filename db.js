@@ -1439,7 +1439,11 @@ function upsertStammdatenMerge(db, { barcode, baseline, fields, labels }) {
                 }
             }
             if (conflicts.length) {
-                throw new Error(`Die Stammdaten wurden zwischenzeitlich von einem anderen Nutzer geändert (${conflicts.join(', ')}). Bitte den Datensatz neu laden und die Änderung erneut vornehmen.`);
+                const conflictError = new Error(`Die Stammdaten wurden zwischenzeitlich von einem anderen Nutzer geändert (${conflicts.join(', ')}). Bitte den Datensatz neu laden und die Änderung erneut vornehmen.`);
+                // Hinweis fuer den Nutzer, keine technische Stoerung: safeDbCall
+                // reicht die Meldung dann ohne "Datenbankfehler:" durch.
+                conflictError.isUserError = true;
+                throw conflictError;
             }
             upsertStammdatenNow(db, { ...merged, barcode });
             return merged;
@@ -1843,6 +1847,21 @@ function getAllAttachmentsWithContext(db) {
             ORDER BY e.barcode ASC, a.id ASC
         `).all();
     }, 'getAllAttachmentsWithContext');
+}
+
+// Alle Daten fuer den CSV-Gesamtexport (Admin Bereich, Karte "Datenbank"):
+// Stammdaten, Arbeitsschritte (ohne Aenderungsverlauf) und Anhaenge.
+function getAllDataForExport(db) {
+    return withRetry(() => {
+        const datasets = db.prepare('SELECT * FROM datasets ORDER BY rowid ASC').all();
+        const entries = db.prepare(
+            'SELECT id, barcode, title, text, status, role, sort_order FROM entries ORDER BY barcode ASC, sort_order ASC, id ASC'
+        ).all();
+        const attachments = db.prepare(
+            'SELECT id, entry_id, original_name, stored_name FROM attachments ORDER BY id ASC'
+        ).all();
+        return { datasets, entries, attachments };
+    }, 'getAllDataForExport');
 }
 
 function addAttachment(db, { entryId, originalName, storedName, mimeType, size }) {
@@ -3255,6 +3274,7 @@ module.exports = {
     deleteAllEntriesForBarcode,
     replaceEntriesWithImport,
     upsertStammdatenMerge,
+    getAllDataForExport,
     reorderEntries,
     importEntries,
     getStatusOptions,

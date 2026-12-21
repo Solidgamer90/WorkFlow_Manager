@@ -1,5 +1,8 @@
 Version 4.0.1
 
+Neu:
+- Einstellungen, Datenbank: Export der gesamten Datenbank als CSV, optional mit den Anhängen.
+
 Geändert:
 - Einstellungen: Beim Umstellen der Update-Quelle auf das Netzlaufwerk erscheint eine Warnung.
 - Import: Beim Ersetzen eines Arbeitsplans bleibt bei einem Fehler der alte Stand vollständig erhalten.
