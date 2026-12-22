@@ -12,6 +12,8 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Master/Slave-Schritte: Ein Master wird automatisch erledigt, wenn alle Slaves fertig sind
 - Anhänge am Arbeitsschritt, auch per Drag & Drop (Anhänge sind unverschlüsselt abgelegt)
 - Lückenloser Änderungsverlauf (wer hat wann was geändert)
+- Papierkorb für Datensätze und Arbeitsschritte: 30 Tage lang wiederherstellbar (mit Adminlevel)
+- Barcode eines Datensatzes nachträglich ändern (mit Adminlevel)
 - Übersicht aller Datensätze mit Fortschritt und Suche über alle Felder
 - Arbeitspläne per TXT/CSV oder aus einem Vorlagen-Ordner importieren
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
@@ -162,6 +164,7 @@ npm run test:update
 npm run test:master-slave
 npm run test:time-bookings
 npm run test:field-labels
+npm run test:trash
 ```
 
 Weitere Tests stehen in `package.json` unter `scripts`. Die meisten laufen in

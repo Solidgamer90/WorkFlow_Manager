@@ -340,6 +340,8 @@ input, textarea, select {
 .fade-in { animation: fade-in 0.15s ease-in; }
 .pointer-events-none { pointer-events: none; }
 [disabled] { cursor: not-allowed; }
+.disabled\:opacity-40:disabled { opacity: 0.4; }
+.disabled\:cursor-not-allowed:disabled { cursor: not-allowed; }
 input[disabled], textarea[disabled] { background-color: #f9fafb; color: #9ca3af; }
 .cursor-pointer { cursor: pointer; }
 .outline-none { outline: 2px solid transparent; outline-offset: 2px; }

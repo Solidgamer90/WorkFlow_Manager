@@ -1,6 +1,6 @@
 {
   "name": "workflow-manager",
-  "version": "4.2.0",
+  "version": "4.3.0",
   "runtimeRevision": 5,
   "description": "Workflow Manager - Electron App mit SQLCipher-verschlüsseltem SQLite",
   "author": "Kevin Lutter",
@@ -21,6 +21,7 @@
     "test:update": "node tests/update-manifest.js && node tests/update-unzip.js && node tests/update-swap.js && node tests/update-github.js",
     "test:account-rights": "node tests/run-electron-test.js account-rights.js",
     "test:report-options": "node tests/run-electron-test.js report-options.js",
+    "test:trash": "node tests/run-electron-test.js trash.js",
     "test:templates": "node tests/templates.js",
     "postinstall": "electron-rebuild",
     "build": "node write-build-info.js && npm run rebuild && electron-builder",
@@ -50,6 +51,7 @@
       "startup-preload.js",
       "db.js",
       "userRights.js",
+      "trash.js",
       "update-shared.js",
       "update-github.js",
       "update-unzip.js",

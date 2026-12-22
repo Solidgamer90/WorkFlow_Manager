@@ -2895,6 +2895,20 @@ ipcMain.handle('db:getAllDatasets', () => {
     return safeDbCall(() => dbFunctions.getAllDatasets(db));
 });
 
+// Wurde der geladene Datensatz seitdem umbenannt, darf unter dem alten Barcode
+// nichts mehr geschrieben werden (er kann schon neu vergeben sein).
+async function assertNotRenamed(barcode, marker) {
+    if (marker === undefined) return;
+    const moved = await dbFunctions.followRename(db, barcode, marker);
+    if (moved && moved.barcode !== barcode) {
+        throw createUserError(`Der Barcode wurde in ${moved.barcode} geändert. Bitte in ein paar Sekunden erneut speichern.`);
+    }
+}
+
+ipcMain.handle('db:followRename', (event, { barcode, marker } = {}) => {
+    return safeDbCall(() => dbFunctions.followRename(db, String(barcode || ''), marker));
+});
+
 ipcMain.handle('db:getAllBarcodes', () => {
     return safeDbCall(() => dbFunctions.getAllBarcodes(db));
 });
@@ -2904,8 +2918,14 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
         await requireWriteAccess();
         const barcode = String(payload.barcode || '').trim();
         if (!barcode) throw createUserError('Barcode darf nicht leer sein.');
+        await assertNotRenamed(barcode, payload.renameMarker);
 
         const existing = await dbFunctions.getDataset(db, barcode);
+        if (!existing && payload.baseline) {
+            // Der Datensatz war geladen und ist jetzt weg - nicht unter dem
+            // alten Barcode neu anlegen.
+            throw createUserError('Dieser Datensatz wurde inzwischen gelöscht oder umbenannt. Bitte neu laden.');
+        }
         if (!existing) {
             // Neue Datensaetze werden in der Oberfläche bewusst im Admin-Bereich
             // angelegt. Diese Grenze muss auch im Main-Prozess gelten.
@@ -2976,10 +2996,8 @@ ipcMain.handle('db:deleteDataset', async (event, barcode) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        const attachmentRows = await dbFunctions.getAttachmentsForBarcode(db, barcode);
-        const result = await dbFunctions.deleteDataset(db, barcode);
-        unlinkAttachmentFiles(attachmentRows); // Dateien erst NACH erfolgreichem DB-Löschen entfernen
-        return result;
+        // Anhangdateien bleiben liegen, bis der Papierkorb sie endgueltig loescht.
+        return dbFunctions.deleteDataset(db, barcode, loggedInUsername);
     });
 });
 
@@ -2990,24 +3008,18 @@ ipcMain.handle('db:deleteAllEntriesForBarcode', async (event, barcode) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        const attachmentRows = await dbFunctions.getAttachmentsForBarcode(db, barcode);
-        const result = await dbFunctions.deleteAllEntriesForBarcode(db, barcode);
-        unlinkAttachmentFiles(attachmentRows);
-        return result;
+        return dbFunctions.deleteAllEntriesForBarcode(db, barcode, loggedInUsername);
     });
 });
 
 // Ersetzt den Arbeitsplan eines Barcodes atomar (Loeschen + Stammdaten + Import
-// in EINER Transaktion). Die Anhangdateien werden erst NACH erfolgreichem
-// Commit von der Platte entfernt - scheitert etwas, bleibt alles unveraendert.
+// in EINER Transaktion). Die alten Schritte wandern in den Papierkorb, ihre
+// Anhangdateien bleiben dafuer liegen.
 ipcMain.handle('db:replaceEntriesWithImport', (event, { barcode, stammdaten, entries } = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        const attachmentRows = await dbFunctions.getAttachmentsForBarcode(db, barcode);
-        const result = await dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || []);
-        unlinkAttachmentFiles(attachmentRows);
-        return result;
+        return dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || [], loggedInUsername);
     });
 });
 
@@ -3020,6 +3032,7 @@ function validateEntryRole(role) {
 ipcMain.handle('db:addEntry', (event, payload = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
+        await assertNotRenamed(payload.barcode, payload.renameMarker);
         const role = validateEntryRole(payload.role);
         if (role !== null) await requireAdminSession();
         const created = await dbFunctions.addEntry(db, { ...payload, role });
@@ -3105,10 +3118,8 @@ ipcMain.handle('db:deleteEntry', async (event, id) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        const attachmentRows = await dbFunctions.getAttachments(db, id);
-        const result = await dbFunctions.deleteEntry(db, id);
+        const result = await dbFunctions.deleteEntry(db, id, { deletedBy: loggedInUsername });
         sessionNewEntryIds.delete(Number(id));
-        unlinkAttachmentFiles(attachmentRows);
         return result;
     });
 });
@@ -3124,10 +3135,78 @@ ipcMain.handle('db:discardNewEntry', async (event, id) => {
             throw createUserError('Dieser Arbeitsschritt ist keine verwerfbare Neuanlage dieser Sitzung.');
         }
         const attachmentRows = await dbFunctions.getAttachments(db, numericId);
-        const result = await dbFunctions.deleteEntry(db, numericId);
+        const result = await dbFunctions.deleteEntry(db, numericId, { discard: true });
         sessionNewEntryIds.delete(numericId);
         unlinkAttachmentFiles(attachmentRows);
         return result;
+    });
+});
+
+// ==========================================
+// PAPIERKORB UND BARCODE AENDERN - nur mit aktivem Admin Level
+// ==========================================
+function getBarcodeMirrorField() {
+    const fresh = loadConfigReadOnly();
+    if (fresh) currentConfig = fresh;
+    const field = (currentConfig && currentConfig.barcodeMirrorField) || '';
+    return BARCODE_MIRROR_FIELDS.has(field) ? field : '';
+}
+
+// Abgelaufene Pakete werden beim Ansehen des Papierkorbs entfernt - ein
+// eigener Hintergrundlauf ist dafuer nicht noetig.
+async function purgeExpiredTrashEntries() {
+    unlinkAttachmentFiles(await dbFunctions.purgeExpiredTrash(db));
+}
+
+ipcMain.handle('trash:list', () => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        await purgeExpiredTrashEntries();
+        return dbFunctions.listTrash(db);
+    });
+});
+
+ipcMain.handle('trash:count', () => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        await purgeExpiredTrashEntries();
+        return dbFunctions.countTrash(db);
+    });
+});
+
+ipcMain.handle('trash:findByBarcode', (event, barcode) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        return dbFunctions.findTrashedDatasets(db, String(barcode || '').trim());
+    });
+});
+
+ipcMain.handle('trash:restore', (event, id) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireAdminSession();
+        return dbFunctions.restoreTrash(db, Number(id), {
+            restoredBy: loggedInUsername, mirrorField: getBarcodeMirrorField()
+        });
+    });
+});
+
+ipcMain.handle('trash:purge', (event, id) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireAdminSession();
+        unlinkAttachmentFiles(await dbFunctions.purgeTrash(db, Number(id)));
+        return true;
+    });
+});
+
+ipcMain.handle('db:renameBarcode', (event, { oldBarcode, newBarcode } = {}) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireAdminSession();
+        return dbFunctions.renameBarcode(db, String(oldBarcode || ''), String(newBarcode || '').trim(), {
+            changedBy: loggedInUsername, mirrorField: getBarcodeMirrorField()
+        });
     });
 });
 
@@ -4140,6 +4219,8 @@ ipcMain.handle('attachments:findOrphaned', async () => {
         const referenced = new Set(
             db.prepare('SELECT stored_name FROM attachments').all().map(r => r.stored_name)
         );
+        // Dateien im Papierkorb werden noch gebraucht.
+        (await dbFunctions.getTrashStoredNames(db)).forEach(name => referenced.add(name));
         return allFiles
             .filter(f => !referenced.has(f))
             .map(f => {
@@ -4172,7 +4253,10 @@ ipcMain.handle('attachments:deleteOrphaned', async (event, fileNames) => {
     return safeDbCall(async () => {
         await requireAdminSession();
         let deletedCount = 0;
+        // Zwischen Suchen und Loeschen kann etwas im Papierkorb gelandet sein.
+        const inTrash = await dbFunctions.getTrashStoredNames(db);
         (fileNames || []).forEach(name => {
+            if (inTrash.has(name)) return;
             let filePath;
             try {
                 filePath = getAttachmentStoredPath(name);

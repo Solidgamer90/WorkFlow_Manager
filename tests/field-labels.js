@@ -192,6 +192,7 @@ app.whenReady().then(async () => {
         assert.ok(!html.includes('>Feld 1<') && !html.includes('>Feld 4<'), 'Ausdruck zeigt noch Standardnamen');
         pass('Ausdruck/Bericht zeigt die eigenen Feldnamen');
 
+        grab(/async function assertNotRenamed\([\s\S]*?\n\}/);
         grab(/ipcMain\.handle\('db:saveStammdaten'[\s\S]*?\n\}\);/);
         const handlers = {};
         context.ipcMain = { handle: (ch, fn) => { handlers[ch] = fn; } };

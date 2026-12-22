@@ -372,6 +372,11 @@
                            onkeypress="handleBarcodeEnter(event)">
                 </div>
             </div>
+            <!-- Nur mit Admin Level und geladenem Datensatz -->
+            <button id="renameBarcodeBtn" onclick="openRenameBarcodeModal()" title="Barcode ändern" aria-label="Barcode ändern"
+                    class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 rounded transition border border-gray-300" style="margin-left:-0.5rem;">
+                <i data-lucide="pencil" class="w-5 h-5"></i>
+            </button>
             <div class="flex gap-1">
                 <button id="previousBarcodeBtn" onclick="navigateBarcode(-1)" disabled
                         title="Vorherigen Barcode laden" aria-label="Vorherigen Barcode laden"
@@ -387,11 +392,6 @@
             <button onclick="loadDataset()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded flex items-center gap-2 transition">
                 <i data-lucide="search" class="w-4 h-4"></i> Suchen
             </button>
-            <!-- Fehlermeldung nimmt keinen Platz in der Zeile ein: Sonst schiebt sie
-                 bei schmalem Fenster die Knoepfe rechts in die naechste Zeile. -->
-            <div style="position:relative; width:0; align-self:center; margin-left:-16px;">
-                <div id="statusMessage" class="text-sm font-medium" style="position:absolute; left:0; top:50%; transform:translateY(-50%); white-space:nowrap;"></div>
-            </div>
             <div class="ml-auto flex flex-wrap items-end justify-end gap-4">
             <button onclick="openAllDatasetsModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="database" class="w-4 h-4"></i> Alle Datensätze
@@ -404,6 +404,10 @@
             </button>
             <button id="importBtn" onclick="openImportModal()" title="Datensatz anlegen und Arbeitsschritte importieren" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="folder-plus" class="w-4 h-4"></i> Anlegen
+            </button>
+            <!-- Nur Symbol, damit die Zeile nicht breiter als noetig wird -->
+            <button id="trashBtn" onclick="openTrashModal()" title="Papierkorb" aria-label="Papierkorb" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded flex items-center gap-1 transition border border-gray-300" style="align-self:stretch;">
+                <i data-lucide="trash-2" class="w-5 h-5"></i><span id="trashCountBadge" class="hidden text-xs font-bold"></span>
             </button>
             <button id="myTimesBtn" onclick="openMyTimesModal()" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
                 <i data-lucide="clock" class="w-4 h-4"></i> Zeiten
@@ -715,12 +719,16 @@
                     <label class="block text-sm font-bold text-indigo-900 mb-2">1. Barcode festlegen (Pflichtfeld)</label>
                     <div class="relative">
                         <i data-lucide="barcode" class="absolute left-3 top-2.5 text-indigo-400 w-5 h-5"></i>
-                        <input type="text" id="admin_barcode" class="w-full pl-10 pr-4 py-2 border border-indigo-200 rounded focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-lg" placeholder="z.B. 123456" oninput="applyBarcodeMirror(); updateAdminLockState(); updateImportLockState();" onblur="checkAdminBarcodeExists()" onkeypress="handleAdminBarcodeEnter(event)">
+                        <input type="text" id="admin_barcode" class="w-full pl-10 pr-4 py-2 border border-indigo-200 rounded focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-lg" placeholder="z.B. 123456" oninput="hideAdminBarcodeTrashHint(); applyBarcodeMirror(); updateAdminLockState(); updateImportLockState();" onblur="checkAdminBarcodeExists()" onkeypress="handleAdminBarcodeEnter(event)">
                     </div>
                     <p id="adminBarcodeWarning" class="hidden text-xs font-bold text-red-600 mt-2 flex items-center gap-1">
                         <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
                         Achtung: Für diesen Barcode sind bereits Stammdaten hinterlegt - Speichern oder Import überschreiben diese nach Bestätigung!
                     </p>
+                    <div id="adminBarcodeTrashHint" class="hidden text-xs bg-yellow-100 text-yellow-800 border border-yellow-200 rounded px-3 py-2 mt-2 flex items-center justify-between gap-3">
+                        <span id="adminBarcodeTrashHintText"></span>
+                        <button type="button" id="adminBarcodeTrashRestoreBtn" class="bg-white border border-gray-300 rounded px-2 py-1 font-bold flex-shrink-0">Wiederherstellen</button>
+                    </div>
                     <p class="text-xs text-indigo-700 mt-2">Dieser Barcode gilt für die Stammdaten (2a) und die Arbeitsschritte aus der Vorlage (2b). Gespeichert wird beides zusammen beim Import der Vorlage.</p>
                 </div>
 
@@ -1517,16 +1525,45 @@
                     <i data-lucide="alert-triangle" class="w-6 h-6 text-red-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Datensatz wirklich löschen?</h3>
-                <p class="text-sm text-center text-gray-500 mb-6">Alle Stammdaten und Arbeitsschritte für diesen Barcode werden unwiderruflich gelöscht. Bitte Admin-Kennwort eingeben.</p>
+                <p class="text-sm text-center text-gray-500 mb-6">Alle Stammdaten und Arbeitsschritte für diesen Barcode wandern für 30 Tage in den Papierkorb. Bitte Admin-Kennwort eingeben.</p>
                 
                 <input type="password" id="delete_dataset_pw" placeholder="Admin-Kennwort" class="w-full border border-gray-300 rounded-lg p-3 text-center tracking-widest focus:ring-2 focus:ring-red-500 outline-none mb-4" onkeypress="if(event.key === 'Enter') executeDeleteDataset()">
                 
                 <div class="flex gap-2">
                     <button onclick="closeDeleteDatasetModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
-                    <button onclick="executeDeleteDataset()" class="flex-1 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition font-medium">Endgültig Löschen</button>
+                    <button onclick="executeDeleteDataset()" class="flex-1 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition font-medium">Löschen</button>
                 </div>
                 <p id="delete_dataset_error" class="text-red-500 text-xs text-center mt-3 hidden">Falsches Kennwort!</p>
             </div>
+        </div>
+    </div>
+
+    <!-- Barcode aendern -->
+    <div id="renameBarcodeModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm p-6">
+            <h3 class="text-lg font-bold text-gray-800 mb-1">Barcode ändern</h3>
+            <p class="text-sm text-gray-500 mb-4">Bisher: <span id="renameBarcodeOld" class="font-mono font-bold text-gray-800"></span></p>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Neuer Barcode</label>
+            <input type="text" id="renameBarcodeInput" class="w-full border border-gray-300 rounded px-3 py-2 font-mono focus:ring-2 focus:ring-blue-500 outline-none"
+                   oninput="updateRenameBarcodeState()" onkeydown="if(event.key === 'Enter') executeRenameBarcode(); if(event.key === 'Escape') closeRenameBarcodeModal()">
+            <p id="renameBarcodeError" class="hidden text-xs font-bold text-red-600 mt-2"></p>
+            <div class="flex gap-2 mt-4">
+                <button onclick="closeRenameBarcodeModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
+                <button id="renameBarcodeSaveBtn" onclick="executeRenameBarcode()" class="flex-1 py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition font-medium disabled:opacity-40 disabled:cursor-not-allowed">Speichern</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Papierkorb -->
+    <div id="trashModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-2xl p-6 flex flex-col" style="max-height:85vh">
+            <div class="flex items-center justify-between mb-1">
+                <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2"><i data-lucide="trash-2" class="w-5 h-5 text-red-600"></i> Papierkorb</h3>
+                <button onclick="closeTrashModal()" title="Schließen" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-gray-500 mb-3">Gelöschtes wird nach 30 Tagen endgültig entfernt.</p>
+            <ul id="trashList" class="space-y-2 overflow-y-auto min-h-0"></ul>
+            <p id="trashEmptyMsg" class="hidden text-sm text-gray-400 text-center py-6">Der Papierkorb ist leer.</p>
         </div>
     </div>
 
@@ -1538,7 +1575,7 @@
                     <i data-lucide="help-circle" class="w-6 h-6 text-orange-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Arbeitsschritt löschen?</h3>
-                <p class="text-sm text-center text-gray-500 mb-6">Möchtest du diesen Arbeitsschritt wirklich aus der Liste entfernen?</p>
+                <p class="text-sm text-center text-gray-500 mb-6">Der Arbeitsschritt wandert für 30 Tage in den Papierkorb.</p>
                 
                 <div class="flex gap-2">
                     <button onclick="closeDeleteEntryModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Nein, behalten</button>
@@ -2499,6 +2536,7 @@
     <div id="toast" style="z-index:110" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-3 rounded shadow-lg transform transition-transform duration-300 translate-y-20 opacity-0 flex items-center gap-3 z-50">
         <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
         <span id="toastMsg" class="font-medium">Aktion erfolgreich!</span>
+        <button id="toastActionBtn" class="hidden font-bold underline"></button>
     </div>
 
     <script>
@@ -2507,7 +2545,7 @@
         // ==========================================
         // APP-INFO (hier Version/Kürzel anpassen)
         // ==========================================
-        const APP_VERSION = "4.2.0";
+        const APP_VERSION = "4.3.0";
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -5619,6 +5657,10 @@
             // Den Knopf "Anlegen" (und sein Fenster) gibt es nur mit aktivem Admin Level.
             document.getElementById('importBtn').classList.toggle('hidden', !isAdminLevelActive);
             if (!isAdminLevelActive) closeImportModal();
+            document.getElementById('trashBtn').classList.toggle('hidden', !isAdminLevelActive);
+            updateRenameBarcodeButton();
+            if (isAdminLevelActive) refreshTrashCount();
+            else { closeTrashModal(); closeRenameBarcodeModal(); }
 
             if (isAdminLevelActive) {
                 btn.classList.remove('bg-orange-500', 'hover:bg-orange-600');
@@ -7373,19 +7415,15 @@
 
         async function performLoadDataset(barcode) {
             const requestId = ++datasetLoadRequestId;
-            const statusMsg = document.getElementById('statusMessage');
-
-            statusMsg.textContent = ""; // alte Fehlermeldung weg, kein "Lade..." mehr
 
             const result = await window.electronAPI.db.getDataset(barcode);
 
             // Inzwischen wurde bereits ein anderer Barcode angefordert. Die alte
-            // Antwort darf weder Statusanzeige noch currentDataset ueberschreiben.
+            // Antwort darf weder eine Meldung zeigen noch currentDataset ueberschreiben.
             if (requestId !== datasetLoadRequestId) return;
 
             if (!result.success) {
-                statusMsg.textContent = result.error;
-                statusMsg.className = "ml-4 text-sm font-medium text-red-600";
+                showToast(result.error, 6000);
                 return;
             }
 
@@ -7440,6 +7478,7 @@
                 startEntriesPolling();
                 loadLatestActivity();
                 updateBarcodeNavigationButtons();
+                updateRenameBarcodeButton();
                 // Falls die Stammdaten gerade eingeklappt sind, die Kurzinfo in der
                 // Kopfzeile auf den neu geladenen Datensatz aktualisieren.
                 updateStammdatenCollapsedSummary();
@@ -7448,9 +7487,9 @@
                     showToast("Achtung: Pflicht-Stammdaten sind unvollständig!");
                 }
             } else {
-                statusMsg.textContent = "Barcode nicht in Datenbank registriert.";
-                statusMsg.className = "ml-4 text-sm font-medium text-red-600";
+                showToast('Barcode nicht in Datenbank registriert.', 6000);
                 document.getElementById('dataWorkspace').classList.add('hidden');
+                document.getElementById('renameBarcodeBtn').classList.add('hidden');
                 setBarcodeNavigationButtonState(false, false);
                 stopEntriesPolling();
             }
@@ -7860,6 +7899,23 @@
             showToast('Einstellungen gespeichert.');
         }
 
+        // Ein anderer Nutzer hat den geladenen Barcode geaendert: Ansicht
+        // umstellen, ohne neu zu laden - so bleiben ungespeicherte Eingaben stehen.
+        function followRenamedDataset({ barcode, marker }) {
+            const oldBarcode = currentBarcode;
+            currentDataset.rename_marker = marker;
+            if (barcode === oldBarcode) return;
+            currentBarcode = barcode;
+            currentDataset.barcode = barcode;
+            currentDataset.eintraege.forEach(entry => { entry.barcode = barcode; });
+            const input = document.getElementById('barcodeInput');
+            if (input.value.trim() === oldBarcode) input.value = barcode;
+            updateStammdatenCollapsedSummary();
+            updateBarcodeNavigationButtons();
+            showToast(`Barcode wurde in ${barcode} geändert.`, 8000);
+            refreshEntriesList();
+        }
+
         async function refreshEntriesList() {
             if (!currentBarcode || !currentDataset) return;
             // Barcode zum Start des Polls merken: laeuft dieser Aufruf (z.B. wegen
@@ -7875,8 +7931,28 @@
                 currentDataset === datasetAtStart;
 
             const result = await window.electronAPI.db.getDataset(barcodeAtStart);
-            if (!result.success || !result.data) return; // stiller Fehlschlag - naechster Poll versucht's erneut
+            if (!result.success) return; // stiller Fehlschlag - naechster Poll versucht's erneut
             if (!isStillCurrentDataset()) return; // zwischenzeitlich wurde ein anderer Barcode angefordert/geladen
+
+            // Zuerst auf Umbenennung pruefen - unter dem alten Barcode kann schon
+            // ein neuer Datensatz liegen.
+            const renamed = await window.electronAPI.db.followRename(barcodeAtStart, datasetAtStart.rename_marker);
+            if (!isStillCurrentDataset()) return;
+            if (renamed.success && renamed.data && renamed.data.barcode) {
+                followRenamedDataset(renamed.data);
+                return;
+            }
+
+            if (!result.data) {
+                // Von jemand anderem geloescht. Mit ungespeicherten Eingaben
+                // bleibt die Ansicht stehen, damit man sie noch abschreiben kann.
+                if (!datasetAtStart.goneNotified) {
+                    datasetAtStart.goneNotified = true;
+                    showToast('Dieser Datensatz wurde gelöscht.', 8000);
+                }
+                if (!hasUnsavedEntryChanges() && !hasUnsavedStammdaten()) closeCurrentDataset();
+                return;
+            }
 
             const fresh = result.data;
 
@@ -8100,7 +8176,8 @@
             const { feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10, changes } = fields;
 
             const result = await window.electronAPI.db.saveStammdaten({
-                barcode: currentBarcode, feld1, feld2: feld2, feld3, feld4, feld5,
+                barcode: currentBarcode, renameMarker: currentDataset.rename_marker,
+                feld1, feld2: feld2, feld3, feld4, feld5,
                 feld6: feld6, feld7: feld7, feld8, feld9, feld10,
                 // Geladener Stand: der Server schreibt nur wirklich geaenderte Felder
                 // und meldet Konflikte mit Aenderungen anderer Nutzer.
@@ -8312,21 +8389,21 @@
                     return;
                 }
 
-                currentDataset = null;
-                currentBarcode = "";
-                setBarcodeNavigationButtonState(false, false);
-                stopEntriesPolling();
-
-                // UI zurücksetzen
-                document.getElementById('dataWorkspace').classList.add('hidden');
-                document.getElementById('barcodeInput').value = "";
-
-                const statusMsg = document.getElementById('statusMessage');
-                statusMsg.textContent = "Datensatz gelöscht.";
-                statusMsg.className = "ml-4 text-sm font-medium text-gray-500";
+                closeCurrentDataset();
 
                 closeDeleteDatasetModal();
-                showToast("Datensatz wurde endgültig gelöscht!");
+                // Ohne Admin Level wird gleich wieder gesperrt - dann kein "Rückgängig".
+                const trashId = deleteResult.data && deleteResult.data.trashId;
+                showToast('Datensatz liegt im Papierkorb.', 6000, wasAdminLevelActive && trashId ? {
+                    label: 'Rückgängig',
+                    run: async () => {
+                        const restored = await restoreFromTrash(trashId);
+                        if (!restored) return;
+                        document.getElementById('barcodeInput').value = restored.barcode;
+                        loadDataset();
+                    }
+                } : null);
+                refreshTrashCount();
             } finally {
                 // Die Passwortabfrage fuer genau diesen Löschvorgang darf nicht
                 // unbemerkt das serverseitige Admin Level fuer den Rest der
@@ -8336,6 +8413,16 @@
                     await window.electronAPI.adminLock();
                 }
             }
+        }
+
+        function closeCurrentDataset() {
+            currentDataset = null;
+            currentBarcode = "";
+            setBarcodeNavigationButtonState(false, false);
+            stopEntriesPolling();
+            document.getElementById('dataWorkspace').classList.add('hidden');
+            document.getElementById('barcodeInput').value = "";
+            updateRenameBarcodeButton();
         }
 
         // ----------------------------------------------
@@ -9132,7 +9219,7 @@
             }
 
             const result = await window.electronAPI.db.addEntry({
-                barcode: currentBarcode, title: "Neuer Arbeitsschritt", text: "", status: "NEUANLAGE",
+                barcode: currentBarcode, renameMarker: currentDataset.rename_marker, title: "Neuer Arbeitsschritt", text: "", status: "NEUANLAGE",
                 afterEntryId: action.mode === 'insertBelow' ? action.targetEntryId : null
             });
 
@@ -9188,7 +9275,7 @@
 
             for (const copiedEntry of action.entries) {
                 const result = await window.electronAPI.db.addEntry({
-                    barcode: currentBarcode, title: copiedEntry.title, text: copiedEntry.text, status: "NEUANLAGE",
+                    barcode: currentBarcode, renameMarker: currentDataset.rename_marker, title: copiedEntry.title, text: copiedEntry.text, status: "NEUANLAGE",
                     afterEntryId: insertAfterId
                 });
                 if (!result.success) {
@@ -10406,7 +10493,10 @@
                 renderList();
                 document.getElementById('noSelectionOverlay').classList.remove('hidden'); // Editor wieder ausblenden
                 closeDeleteEntryModal();
-                showToast("Arbeitsschritt wurde gelöscht.");
+                const trashId = result.data && result.data.trashId;
+                showToast('Arbeitsschritt liegt im Papierkorb.', 6000,
+                    trashId ? { label: 'Rückgängig', run: () => restoreFromTrash(trashId) } : null);
+                refreshTrashCount();
             }
         }
 
@@ -10497,6 +10587,7 @@
         function resetAdminBarcodeCheckState() {
             lastCheckedAdminBarcode = '';
             lastCheckedAdminBarcodeHasData = false;
+            hideAdminBarcodeTrashHint();
         }
 
         async function checkAdminBarcodeExists() {
@@ -10524,6 +10615,8 @@
             }
 
             const existing = result.data;
+            if (existing) hideAdminBarcodeTrashHint();
+            else showAdminBarcodeTrashHint(bc);
             const hasData = !!(existing && (
                 existing.feld1 || existing.feld3 || existing.feld4 || existing.feld7 || existing.feld10 ||
                 existing.feld2 || existing.feld5 || existing.feld8 || existing.feld9 || existing.feld6
@@ -11103,11 +11196,225 @@
         }
 
 
-        function showToast(message, durationMs = 3000) {
+        let toastTimer = null;
+        // action (optional): { label, run } - z.B. "Rückgängig" nach dem Loeschen.
+        function showToast(message, durationMs = 3000, action = null) {
             const toast = document.getElementById('toast');
+            const button = document.getElementById('toastActionBtn');
             document.getElementById('toastMsg').textContent = message;
+            button.classList.toggle('hidden', !action);
+            button.textContent = action ? action.label : '';
+            button.onclick = action ? () => { button.classList.add('hidden'); action.run(); } : null;
             toast.classList.remove('translate-y-20', 'opacity-0');
-            setTimeout(() => { toast.classList.add('translate-y-20', 'opacity-0'); }, durationMs);
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                button.classList.add('hidden'); // nicht unsichtbar anklickbar lassen
+            }, durationMs);
+        }
+
+        // ==========================================
+        // PAPIERKORB
+        // ==========================================
+        async function refreshTrashCount() {
+            if (!isAdminLevelActive) return;
+            const result = await window.electronAPI.trash.count();
+            const count = result.success ? Number(result.data) || 0 : 0;
+            const badge = document.getElementById('trashCountBadge');
+            badge.textContent = String(count);
+            badge.classList.toggle('hidden', count === 0);
+        }
+
+        async function openTrashModal() {
+            if (!isAdminLevelActive) return;
+            document.getElementById('trashModal').classList.remove('hidden');
+            await loadTrashList();
+        }
+
+        function closeTrashModal() {
+            document.getElementById('trashModal').classList.add('hidden');
+        }
+
+        // Zweiter Klick bestaetigt; nach ein paar Sekunden verfaellt die Frage.
+        function confirmOnSecondClick(button, question, run) {
+            if (button.dataset.armed) { resetSecondClick(button); run(); return; }
+            button.dataset.label = button.textContent;
+            button.dataset.armed = String(setTimeout(() => resetSecondClick(button), 4000));
+            button.textContent = question;
+        }
+
+        function resetSecondClick(button) {
+            if (!button.dataset.armed) return;
+            clearTimeout(Number(button.dataset.armed));
+            delete button.dataset.armed;
+            button.textContent = button.dataset.label;
+        }
+
+        function describeTrashItem(item) {
+            if (item.kind === 'entry') return `Arbeitsschritt „${item.title || '(ohne Titel)'}“`;
+            const steps = `${item.entry_count} ${item.entry_count === 1 ? 'Arbeitsschritt' : 'Arbeitsschritte'}`;
+            if (item.kind === 'plan') return `Ersetzter Arbeitsplan, ${steps}`;
+            const info = ['feld1', 'feld4', 'feld3'].map(k => item.dataset && item.dataset[k]).filter(Boolean).join(' · ');
+            return `Kompletter Datensatz, ${steps}${info ? ' · ' + info : ''}`;
+        }
+
+        async function loadTrashList() {
+            const result = await window.electronAPI.trash.list();
+            if (!result.success) {
+                showToast(result.error);
+                return;
+            }
+            const list = document.getElementById('trashList');
+            list.innerHTML = '';
+            document.getElementById('trashEmptyMsg').classList.toggle('hidden', result.data.length > 0);
+
+            result.data.forEach(item => {
+                const deletedAt = new Date(item.deleted_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+                const blocked = item.parent_id !== null && item.parent_id !== undefined;
+                const li = document.createElement('li');
+                li.className = 'border border-gray-200 rounded p-3 flex items-center justify-between gap-3 text-sm';
+                li.innerHTML = `
+                    <div class="min-w-0">
+                        <div class="font-mono font-bold text-gray-800">${escapeForDisplay(item.barcode)}</div>
+                        <div class="text-gray-700">${escapeForDisplay(describeTrashItem(item))}</div>
+                        <div class="text-xs text-gray-400">Gelöscht am ${deletedAt}${item.deleted_by ? ' von ' + escapeForDisplay(item.deleted_by) : ''} · noch ${item.days_left} Tage${blocked ? ' · erst den Datensatz wiederherstellen' : ''}</div>
+                    </div>
+                    <div class="flex gap-2 flex-shrink-0">
+                        <button class="trash-restore-btn bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded transition disabled:opacity-40 disabled:cursor-not-allowed">Wiederherstellen</button>
+                        <button class="trash-purge-btn bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1.5 rounded transition">Endgültig löschen</button>
+                    </div>`;
+
+                const restoreBtn = li.querySelector('.trash-restore-btn');
+                restoreBtn.disabled = blocked;
+                const question = item.kind === 'plan' ? 'Jetzige Schritte ersetzen?' : 'Wirklich wiederherstellen?';
+                restoreBtn.addEventListener('click', () => confirmOnSecondClick(restoreBtn, question, () => restoreFromTrash(item.id)));
+                const purgeBtn = li.querySelector('.trash-purge-btn');
+                purgeBtn.addEventListener('click', () => confirmOnSecondClick(purgeBtn, 'Wirklich löschen?', async () => {
+                    const purged = await window.electronAPI.trash.purge(item.id);
+                    if (!purged.success) showToast(purged.error);
+                    await loadTrashList();
+                    await refreshTrashCount();
+                }));
+                list.appendChild(li);
+            });
+        }
+
+        // Liefert das Ergebnis oder null. Ist der betroffene Datensatz gerade
+        // geladen, wird die Anzeige nachgezogen.
+        async function restoreFromTrash(id) {
+            const result = await window.electronAPI.trash.restore(id);
+            if (!result.success) {
+                showToast(result.error, 6000);
+                return null;
+            }
+            const data = result.data;
+            if (currentDataset && currentBarcode === data.barcode) {
+                if (data.kind === 'plan') guardUnsavedEntryChanges(() => performLoadDataset(data.barcode));
+                else await refreshEntriesList();
+            }
+            loadLatestActivity();
+            updateBarcodeNavigationButtons();
+            if (!document.getElementById('trashModal').classList.contains('hidden')) await loadTrashList();
+            await refreshTrashCount();
+
+            if (data.renamed) showToast(`Der Barcode war schon vergeben - wiederhergestellt als ${data.barcode}.${data.warning ? ' ' + data.warning : ''}`, 8000);
+            else if (data.warning) showToast(data.warning, 8000);
+            else showToast('Wiederhergestellt.');
+            return data;
+        }
+
+        function hideAdminBarcodeTrashHint() {
+            document.getElementById('adminBarcodeTrashHint').classList.add('hidden');
+        }
+
+        async function showAdminBarcodeTrashHint(barcode) {
+            const result = await window.electronAPI.trash.findByBarcode(barcode);
+            // Inzwischen steht ein anderer Barcode im Feld
+            if (document.getElementById('admin_barcode').value.trim() !== barcode) return;
+            const found = result.success && result.data && result.data[0];
+            if (!found) { hideAdminBarcodeTrashHint(); return; }
+
+            const deletedAt = new Date(found.deleted_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+            document.getElementById('adminBarcodeTrashHintText').textContent =
+                `Zu diesem Barcode liegt ein gelöschter Datensatz im Papierkorb (${deletedAt}, ${found.entry_count} Arbeitsschritte).`;
+            const restoreBtn = document.getElementById('adminBarcodeTrashRestoreBtn');
+            resetSecondClick(restoreBtn); // Rueckfrage zu einem anderen Barcode verwerfen
+            restoreBtn.onclick = () => confirmOnSecondClick(restoreBtn, 'Wirklich wiederherstellen?', async () => {
+                const restored = await restoreFromTrash(found.id);
+                if (!restored) return;
+                closeImportModal();
+                document.getElementById('admin_barcode').value = '';
+                resetAdminBarcodeCheckState();
+                updateAdminLockState();
+                updateImportLockState();
+                document.getElementById('barcodeInput').value = restored.barcode;
+                loadDataset();
+            });
+            document.getElementById('adminBarcodeTrashHint').classList.remove('hidden');
+        }
+
+        // ==========================================
+        // BARCODE AENDERN
+        // ==========================================
+        let renameBarcodeTaken = new Set();
+
+        function updateRenameBarcodeButton() {
+            document.getElementById('renameBarcodeBtn').classList.toggle('hidden', !(isAdminLevelActive && currentDataset));
+        }
+
+        function openRenameBarcodeModal() {
+            if (!isAdminLevelActive || !currentDataset) return;
+            // Nach dem Umbenennen wird neu geladen - nichts Ungespeichertes verlieren.
+            if (hasUnsavedStammdaten()) {
+                showToast('Bitte zuerst die Stammdaten speichern.');
+                return;
+            }
+            guardUnsavedEntryChanges(async () => {
+                const result = await window.electronAPI.db.getAllBarcodes();
+                if (!result.success) {
+                    showToast(result.error);
+                    return;
+                }
+                renameBarcodeTaken = new Set(result.data);
+                document.getElementById('renameBarcodeOld').textContent = currentBarcode;
+                const input = document.getElementById('renameBarcodeInput');
+                input.value = '';
+                updateRenameBarcodeState();
+                document.getElementById('renameBarcodeModal').classList.remove('hidden');
+                setTimeout(() => input.focus(), 50);
+            });
+        }
+
+        function closeRenameBarcodeModal() {
+            document.getElementById('renameBarcodeModal').classList.add('hidden');
+        }
+
+        function updateRenameBarcodeState(serverError = '') {
+            const value = document.getElementById('renameBarcodeInput').value.trim();
+            let message = serverError;
+            if (!message && value === currentBarcode) message = 'Das ist der bisherige Barcode.';
+            else if (!message && renameBarcodeTaken.has(value)) message = 'Dieser Barcode ist bereits vergeben.';
+            const error = document.getElementById('renameBarcodeError');
+            error.textContent = message;
+            error.classList.toggle('hidden', !message);
+            document.getElementById('renameBarcodeSaveBtn').disabled = !value || !!message;
+        }
+
+        async function executeRenameBarcode() {
+            const button = document.getElementById('renameBarcodeSaveBtn');
+            if (button.disabled || !requireWriteAccess()) return;
+            const oldBarcode = currentBarcode;
+            const newBarcode = document.getElementById('renameBarcodeInput').value.trim();
+            button.disabled = true;
+            const result = await window.electronAPI.db.renameBarcode(oldBarcode, newBarcode);
+            if (!result.success) {
+                updateRenameBarcodeState(result.error);
+                return;
+            }
+            closeRenameBarcodeModal();
+            document.getElementById('barcodeInput').value = newBarcode;
+            await performLoadDataset(newBarcode);
+            showToast(`Barcode geändert: ${oldBarcode} → ${newBarcode}`);
         }
 
     </script>

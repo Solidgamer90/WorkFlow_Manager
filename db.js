@@ -6,6 +6,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { pathToFileURL } = require('url');
 const userRights = require('./userRights.js');
+const trash = require('./trash.js');
 
 // Die zehn Stammdaten-Felder eines Datensatzes (Spalten der Tabelle datasets).
 // Ihr sichtbarer Name kommt aus stammdaten_field_settings.custom_label,
@@ -767,6 +768,7 @@ function initDatabase(dbPath, dbKey) {
     });
 
     userRights.ensureSchema(db);
+    trash.ensureSchema(db);
 
     db.exec(`
         CREATE TABLE IF NOT EXISTS datasets (
@@ -1260,6 +1262,8 @@ function initDatabase(dbPath, dbKey) {
 
 function getDataset(db, barcode) {
     return withRetry(() => {
+        // Vor dem Datensatz lesen: so geht keine Umbenennung dazwischen verloren.
+        const rename_marker = trash.renameMarker(db);
         const dataset = db.prepare('SELECT * FROM datasets WHERE barcode = ?').get(barcode);
         if (!dataset) return null;
         const entries = db.prepare(`
@@ -1269,7 +1273,7 @@ function getDataset(db, barcode) {
             WHERE e.barcode = ?
             ORDER BY e.sort_order ASC, e.id ASC
         `).all(barcode);
-        return { ...dataset, eintraege: entries };
+        return { ...dataset, eintraege: entries, rename_marker };
     }, `getDataset(${barcode})`);
 }
 
@@ -1477,10 +1481,12 @@ function upsertStammdatenMerge(db, { barcode, baseline, fields, labels }) {
     }, `upsertStammdatenMerge(${barcode})`);
 }
 
-function deleteDataset(db, barcode) {
+// Legt den Datensatz in den Papierkorb (entries usw. werden per ON DELETE
+// CASCADE mitgeloescht, stecken aber im Paket).
+function deleteDataset(db, barcode, deletedBy) {
     return withRetry(() => {
-        db.prepare('DELETE FROM datasets WHERE barcode = ?').run(barcode);
-        // entries werden per ON DELETE CASCADE automatisch mitgelöscht
+        const txn = db.transaction(() => ({ trashId: trash.moveDataset(db, barcode, deletedBy) }));
+        return txn.immediate();
     }, `deleteDataset(${barcode})`);
 }
 
@@ -1648,6 +1654,11 @@ function getMasterStatusEntries(db) {
 function addEntry(db, { barcode, title, text, status, role, afterEntryId }) {
     return withRetry(() => {
         const txn = db.transaction(() => {
+            if (!db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(barcode)) {
+                const gone = new Error('Dieser Datensatz wurde inzwischen gelöscht oder umbenannt. Bitte neu laden.');
+                gone.isUserError = true;
+                throw gone;
+            }
             let nextOrder;
             if (afterEntryId !== null && afterEntryId !== undefined) {
                 const targetId = Number(afterEntryId);
@@ -1908,12 +1919,15 @@ function deleteAttachment(db, id) {
     }, `deleteAttachment(${id})`);
 }
 
-function deleteEntry(db, id) {
+// discard: verworfene Neuanlage - ohne Papierkorb.
+function deleteEntry(db, id, { deletedBy = '', discard = false } = {}) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             const entry = db.prepare('SELECT barcode FROM entries WHERE id = ?').get(id);
-            db.prepare('DELETE FROM entries WHERE id = ?').run(id);
-            return { autoCompletedMasters: entry ? reconcileMasterGroups(db, entry.barcode) : [] };
+            let trashId = null;
+            if (discard) db.prepare('DELETE FROM entries WHERE id = ?').run(id);
+            else trashId = trash.moveEntry(db, id, deletedBy);
+            return { trashId, autoCompletedMasters: entry ? reconcileMasterGroups(db, entry.barcode) : [] };
         });
         return txn.immediate();
     }, `deleteEntry(${id})`);
@@ -1922,9 +1936,10 @@ function deleteEntry(db, id) {
 // Loescht ALLE Arbeitsschritte (inkl. der zugehoerigen Anhaenge per CASCADE)
 // eines Barcodes, OHNE die Stammdaten selbst anzutasten - wird verwendet, wenn
 // ein Datei-Import den kompletten alten Arbeitsplan ersetzen soll.
-function deleteAllEntriesForBarcode(db, barcode) {
+function deleteAllEntriesForBarcode(db, barcode, deletedBy) {
     return withRetry(() => {
-        db.prepare('DELETE FROM entries WHERE barcode = ?').run(barcode);
+        const txn = db.transaction(() => { trash.movePlan(db, barcode, deletedBy); });
+        txn.immediate();
     }, `deleteAllEntriesForBarcode(${barcode})`);
 }
 
@@ -2007,10 +2022,10 @@ function importEntries(db, barcode, entries) {
 // Ersetzt den kompletten Arbeitsplan eines Barcodes ATOMAR: alte Schritte
 // loeschen, Stammdaten speichern und neue Schritte importieren laufen in EINER
 // Transaktion. Scheitert ein Teil, bleibt alles beim alten Stand (Rollback).
-function replaceEntriesWithImport(db, barcode, stammdaten, entries) {
+function replaceEntriesWithImport(db, barcode, stammdaten, entries, deletedBy) {
     return withRetry(() => {
         const txn = db.transaction((rows) => {
-            db.prepare('DELETE FROM entries WHERE barcode = ?').run(barcode);
+            trash.movePlan(db, barcode, deletedBy);
             upsertStammdatenNow(db, { ...stammdaten, barcode });
             return importEntriesNow(db, barcode, rows);
         });
@@ -2175,6 +2190,7 @@ function renameStatusOption(db, id, newName) {
             db.prepare('UPDATE status_options SET name = ? WHERE id = ?').run(newName, id);
             // Bestehende Prüfpunkte mit dem alten Namen ebenfalls aktualisieren
             db.prepare('UPDATE entries SET status = ? WHERE status = ?').run(newName, oldName);
+            trash.renameStatus(db, oldName, newName);
             return oldName;
         });
         return txn();
@@ -3270,7 +3286,59 @@ function deleteTimePeriod(db, periodId) {
     }, 'deleteTimePeriod');
 }
 
+// ==========================================
+// PAPIERKORB UND BARCODE-AENDERUNG (Logik in trash.js)
+// ==========================================
+function listTrash(db) {
+    return withRetry(() => trash.list(db), 'listTrash');
+}
+
+function countTrash(db) {
+    return withRetry(() => trash.count(db), 'countTrash');
+}
+
+function followRename(db, barcode, sinceMarker) {
+    return withRetry(() => trash.followRename(db, barcode, sinceMarker), `followRename(${barcode})`);
+}
+
+function findTrashedDatasets(db, barcode) {
+    return withRetry(() => trash.findDatasets(db, barcode), `findTrashedDatasets(${barcode})`);
+}
+
+function getTrashStoredNames(db) {
+    return withRetry(() => trash.storedNames(db), 'getTrashStoredNames');
+}
+
+function restoreTrash(db, id, options) {
+    return withRetry(() => db.transaction(
+        () => trash.restore(db, id, { ...options, reconcile: reconcileMasterGroups })
+    ).immediate(), `restoreTrash(${id})`);
+}
+
+function purgeTrash(db, id) {
+    return withRetry(() => db.transaction(() => trash.purge(db, id)).immediate(), `purgeTrash(${id})`);
+}
+
+function purgeExpiredTrash(db) {
+    return withRetry(() => db.transaction(() => trash.purgeExpired(db)).immediate(), 'purgeExpiredTrash');
+}
+
+function renameBarcode(db, oldBarcode, newBarcode, options) {
+    return withRetry(() => db.transaction(
+        () => trash.renameBarcode(db, oldBarcode, newBarcode, options)
+    ).immediate(), `renameBarcode(${oldBarcode} -> ${newBarcode})`);
+}
+
 module.exports = {
+    listTrash,
+    countTrash,
+    findTrashedDatasets,
+    getTrashStoredNames,
+    restoreTrash,
+    purgeTrash,
+    purgeExpiredTrash,
+    renameBarcode,
+    followRename,
     listTimeUsernames,
     getOwnEntryBookings,
     addOwnTimeBooking,

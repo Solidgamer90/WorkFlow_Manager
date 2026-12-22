@@ -95,8 +95,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
         getEntryById: (id) => ipcRenderer.invoke('db:getEntryById', id),
         getAllDatasets: () => ipcRenderer.invoke('db:getAllDatasets'),
         getAllBarcodes: () => ipcRenderer.invoke('db:getAllBarcodes'),
+        followRename: (barcode, marker) => ipcRenderer.invoke('db:followRename', { barcode, marker }),
         saveStammdaten: (payload) => ipcRenderer.invoke('db:saveStammdaten', payload),
         deleteDataset: (barcode) => ipcRenderer.invoke('db:deleteDataset', barcode),
+        renameBarcode: (oldBarcode, newBarcode) => ipcRenderer.invoke('db:renameBarcode', { oldBarcode, newBarcode }),
         deleteAllEntriesForBarcode: (barcode) => ipcRenderer.invoke('db:deleteAllEntriesForBarcode', barcode),
         addEntry: (payload) => ipcRenderer.invoke('db:addEntry', payload),
         updateEntry: (payload) => ipcRenderer.invoke('db:updateEntry', payload),
@@ -124,6 +126,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
         getMasterStatusEntries: () => ipcRenderer.invoke('db:getMasterStatusEntries'),
         getStammdatenFieldSettings: () => ipcRenderer.invoke('db:getStammdatenFieldSettings'),
         updateStammdatenFieldSettings: (settings) => ipcRenderer.invoke('db:updateStammdatenFieldSettings', settings)
+    },
+
+    trash: {
+        list: () => ipcRenderer.invoke('trash:list'),
+        count: () => ipcRenderer.invoke('trash:count'),
+        findByBarcode: (barcode) => ipcRenderer.invoke('trash:findByBarcode', barcode),
+        restore: (id) => ipcRenderer.invoke('trash:restore', id),
+        purge: (id) => ipcRenderer.invoke('trash:purge', id)
     },
 
     attachments: {

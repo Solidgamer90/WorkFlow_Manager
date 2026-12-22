@@ -1,6 +1,7 @@
 const { app } = require('electron');
 const Database = require('better-sqlite3-multiple-ciphers');
 const dbFunctions = require('../db');
+const trash = require('../trash');
 
 function assert(condition, message) {
     if (!condition) throw new Error(message);
@@ -60,6 +61,11 @@ function createTestDatabase() {
             period_id INTEGER NOT NULL,
             minutes INTEGER NOT NULL
         );
+        CREATE TABLE attachments (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            entry_id INTEGER NOT NULL,
+            stored_name TEXT NOT NULL
+        );
         CREATE TABLE stammdaten_history (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             barcode TEXT NOT NULL,
@@ -75,6 +81,7 @@ function createTestDatabase() {
             ('Offen', '', '', 0, 0, 0, 0),
             ('Erledigt', '', '', 1, 1, 0, 1);
     `);
+    trash.ensureSchema(db);
     return db;
 }
 
