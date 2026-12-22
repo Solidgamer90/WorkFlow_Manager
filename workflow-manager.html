@@ -344,6 +344,7 @@
         body.dark .chat-tab.active { border-color: #2563eb; color: #ffffff; }
         #chatUserPicker button { display: block; width: 100%; padding: 0.3rem 0.6rem; text-align: left; }
         #chatUserPicker button:hover { background: rgba(37, 99, 235, 0.14); }
+        #chatPanelContainer.chat-on-top { z-index: 55; }
         #chatNewBadge { position: absolute; top: -5px; right: -5px; min-width: 1.1rem; padding: 0 0.3rem; border-radius: 9999px; background: #ef4444; color: #ffffff; font-size: 0.6875rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
     </style>
 </head>
@@ -10059,7 +10060,7 @@
 
         // Dem Hauptprozess sagen, welcher Chat sichtbar ist (dafuer keine Meldung).
         function reportChatView() {
-            const view = { open: !chatCollapsed, tab: activeChatTab };
+            const view = { open: !chatCollapsed, tab: activeChatTab, teamSeen: lastSeenChatMessageId || 0 };
             const signature = JSON.stringify(view);
             if (signature === lastChatViewSignature) return;
             lastChatViewSignature = signature;
@@ -10075,8 +10076,14 @@
         async function openChatFromNotice(name) {
             if (!lastChatEnabledState) return;
             if (name && !chatOpenTabs.includes(name)) { chatOpenTabs.push(name); saveChatTabs(); }
+            // Erst umschalten, dann oeffnen - sonst gaelte der Team-Chat als gelesen,
+            // obwohl ein Direktchat angeklickt wurde.
+            if (activeChatTab !== name) await switchChatTab(name, chatCollapsed);
             if (chatCollapsed) toggleChatCollapse();
-            await switchChatTab(name);
+            // Ueber einen offenen Dialog legen, ohne ihn (samt Eingaben) zu schliessen.
+            // Die Nutzungsvereinbarung bleibt davor.
+            const panel = document.getElementById('chatPanelContainer');
+            if (document.getElementById('termsModal').classList.contains('hidden')) panel.classList.add('chat-on-top');
         }
 
         function startChatPolling() {
@@ -10195,6 +10202,7 @@
             badge.textContent = total > 99 ? '99+' : String(total || '');
             badge.classList.toggle('hidden', !total);
             renderChatTabs(teamUnread);
+            reportChatView();
         }
 
         function markChatAsRead() {
@@ -10357,7 +10365,9 @@
 
         function toggleChatCollapse() {
             chatCollapsed = !chatCollapsed;
-            document.getElementById('chatPanelContainer').classList.toggle('hidden', chatCollapsed);
+            const panel = document.getElementById('chatPanelContainer');
+            panel.classList.toggle('hidden', chatCollapsed);
+            if (chatCollapsed) panel.classList.remove('chat-on-top');
             reportChatView();
             if (chatCollapsed) return;
             markChatAsRead(); // Oeffnen zaehlt als "gelesen"

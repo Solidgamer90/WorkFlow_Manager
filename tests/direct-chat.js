@@ -232,6 +232,18 @@ app.whenReady().then(async () => {
             assert.deepEqual(s.list(), [], 'schon gemeldet');
         });
 
+        await test('Meldung: im Programm Gelesenes wird nicht mehr gemeldet', async () => {
+            const s = createNoticeState();
+            s.update({ me: 'anna' });
+            const team = [{ id: 7, kuerzel: 'ben', message: 'x' }];
+            s.seenTeam(7);
+            assert.equal(s.update({ me: 'anna', team }).added, false);
+            s.update({ me: 'anna', team: [...team, { id: 8, kuerzel: 'ben', message: 'y' }] });
+            assert.equal(s.list().length, 1);
+            s.seenTeam(8);
+            assert.deepEqual(s.list(), []);
+        });
+
         await test('Meldung: Klick stellt das Programm wieder her und oeffnet den Chat', async () => {
             const calls = [], handlers = {}, created = [];
             let focused = false, enabled = true, data;
@@ -289,6 +301,30 @@ app.whenReady().then(async () => {
             assert.deepEqual([ben.unread, ben.message], [2, 'zwei']);
             await db_.markDirectRead(chatDb, 'carl', 'ben', ben.lastId);
             assert.ok(!(await db_.getUnreadDirect(chatDb, 'carl')).some(r => r.partner === 'ben'));
+        });
+
+        await test('Aus der Meldung geoeffnet liegt der Chat ueber einem offenen Dialog', async () => {
+            const onTop = () => page(`const b = document.getElementById('chatMessageInput').getBoundingClientRect();
+                return document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)?.id`);
+            await page(`document.getElementById('termsModal').classList.add('hidden');
+                if (!chatCollapsed) toggleChatCollapse();
+                document.getElementById('allDatasetsModal').classList.remove('hidden');
+                await openChatFromNotice(''); await pause();`);
+            assert.equal(await onTop(), 'chatMessageInput');
+            await page(`toggleChatCollapse(); toggleChatCollapse(); await pause();`);
+            assert.notEqual(await onTop(), 'chatMessageInput', 'normal geoeffnet bleibt der Dialog vorn');
+            await page(`document.getElementById('allDatasetsModal').classList.add('hidden')`);
+        });
+
+        await test('Direktchat aus der Meldung oeffnen laesst den Team-Chat ungelesen', async () => {
+            await db_.addDirectMessage(chatDb, { sender: 'ben', recipient: 'anna', message: 'privat' });
+            await db_.addChatMessage(chatDb, { kuerzel: 'ben', message: 'ans Team' });
+            const r = await page(`if (!chatCollapsed) toggleChatCollapse(); await switchChatTab('', true);
+                await loadChatMessages(); const seen = lastSeenChatMessageId;
+                await openChatFromNotice('ben'); await pause();
+                return [activeChatTab, chatCollapsed, lastSeenChatMessageId === seen, lastSeenChatMessageId < latestChatMessageId];`);
+            assert.deepEqual(r, ['ben', false, true, true]);
+            assert.deepEqual((await state()).texts.slice(-1), ['privat']);
         });
 
         await test('Keine Skriptfehler', async () => assert.deepEqual(errors.filter(e => !/Security|ERR_FILE/.test(e)), []));

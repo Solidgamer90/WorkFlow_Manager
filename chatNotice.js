@@ -53,6 +53,13 @@ function createNoticeState() {
             visible.delete(key);
             if (key === '' && teamSeen !== null) teamSeen = teamLast;
         },
+        // Die Oberflaeche kennt den Lesestand des Team-Chats genauer (auch wenn
+        // das Fenster schon wieder zu ist).
+        seenTeam(id) {
+            if (teamSeen === null || !(id > teamSeen)) return;
+            teamSeen = id;
+            if (visible.has('') && visible.get('').lastId <= id) visible.delete('');
+        },
         dismiss() {
             visible.clear();
             if (teamSeen !== null) teamSeen = teamLast;
@@ -201,6 +208,7 @@ function createChatNotice({ electron, BrowserWindow, ipcMain, appDir, load, isEn
         // Die Oberflaeche meldet, welchen Chat sie gerade zeigt.
         setView(next) {
             view = { open: !!(next && next.open), tab: String((next && next.tab) || '') };
+            state.seenTeam(Number(next && next.teamSeen) || 0);
             if (!alive(mainWindow)) return;
             dropViewed();
             if (alive(noticeWindow)) render();
