@@ -99,9 +99,8 @@
         .kanban-col-blocked { opacity: 0.4; filter: grayscale(1); cursor: not-allowed; }
         .kanban-col-blocked * { cursor: not-allowed; }
 
-        /* Weichere Karten und Dialoge: groessere Rundung, sanfterer Schatten */
+        /* Weichere Karten und Dialoge: groessere Rundung, Dialoge mit Schatten */
         .bg-white.rounded-lg { border-radius: 0.75rem; }
-        .bg-white.rounded-lg.shadow, .bg-white.rounded-lg.shadow-sm { box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06); }
         .bg-white.rounded-lg.shadow-2xl { box-shadow: 0 20px 50px -12px rgba(15, 23, 42, 0.35); }
 
         /* Aufklappbare Admin-Kacheln (seit 3.39.1, wie HintHub/UnitHub): zugeklappt
@@ -274,6 +273,51 @@
            Aenderung - orange, hell wie dunkel (ueberschreibt text-indigo-600). */
         .booking-save-dirty { background-color: #f97316; color: #fff !important; border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-weight: 600; }
         .booking-save-dirty:hover { background-color: #ea580c; }
+
+        /* Knoepfe der Startseite: .btn-line = leichter Rahmen ohne Fuellung,
+           .btn-main = Hauptaktion, .btn-danger = erst beim Ueberfahren rot.
+           Ohne !important, damit der orange "ungespeichert"-Knopf vorgeht. */
+        #view-main button:not(.rounded-full), #view-main select, #view-main input[type="text"],
+        header button:not(.rounded-full), #chatPanelContainer button, #chatPanelContainer input { border-radius: 8px; }
+        #view-main .btn-line, #view-main .btn-main, #barcodeInput { height: 38px; }
+        /* Feste Hoehe: ohne senkrechten Innenabstand bleibt der Inhalt mittig */
+        #view-main .btn-line, #view-main .btn-main { padding-top: 0; padding-bottom: 0; }
+        #renameBarcodeBtn svg, #previousBarcodeBtn svg, #nextBarcodeBtn svg { display: block; margin: 0 auto; }
+        .btn-line { background-color: transparent; border: 1px solid #dbe2ea; color: #475569; }
+        .btn-line:hover:not(:disabled) { background-color: #f1f5f9; color: #0f172a; }
+        .btn-danger:hover:not(:disabled) { background-color: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+        .btn-main { background-color: #2563eb; border: 1px solid #2563eb; color: #ffffff; }
+        .btn-main:hover:not(:disabled) { background-color: #1d4ed8; }
+        body.dark .btn-line { border-color: #3b4a61; color: #cbd5e1; }
+        body.dark .btn-line:hover:not(:disabled) { background-color: #334155; color: #f8fafc; }
+        body.dark .btn-danger:hover:not(:disabled) { background-color: #4a2222; border-color: #7f2d2d; color: #fca5a5; }
+
+        /* Dieselbe Optik in Einstellungen und Dialogen: gesteuert ueber die
+           Farbklasse des Knopfs, gilt so auch fuer per JS erzeugte Knoepfe.
+           Rot (endgueltige Bestaetigung) und Orange (Warnung) bleiben gefuellt. */
+        button:not(.rounded-full), select, textarea,
+        input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]) { border-radius: 8px; }
+        button:is(.bg-gray-50, .bg-gray-100, .bg-white, .bg-indigo-50, .bg-red-50, .bg-red-100):not(header button) { background-color: transparent; border: 1px solid #dbe2ea; color: #475569; box-shadow: none; }
+        button:is(.bg-gray-50, .bg-gray-100, .bg-white, .bg-indigo-50, .bg-red-50, .bg-red-100):not(header button):hover:not(:disabled) { background-color: #f1f5f9; color: #0f172a; }
+        button:is(.bg-red-50, .bg-red-100):not(header button):hover:not(:disabled) { background-color: #fef2f2; border-color: #fecaca; color: #b91c1c; }
+        body.dark button:is(.bg-gray-50, .bg-gray-100, .bg-white, .bg-indigo-50, .bg-red-50, .bg-red-100):not(header button) { background-color: transparent; border-color: #3b4a61; color: #cbd5e1; }
+        body.dark button:is(.bg-gray-50, .bg-gray-100, .bg-white, .bg-indigo-50, .bg-red-50, .bg-red-100):not(header button):hover:not(:disabled) { background-color: #334155; color: #f8fafc; }
+        body.dark button:is(.bg-red-50, .bg-red-100):not(header button):hover:not(:disabled) { background-color: #4a2222; border-color: #7f2d2d; color: #fca5a5; }
+        button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800):not(header button), body.dark button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800):not(header button) { background-color: #2563eb; color: #ffffff; }
+        button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800):not(header button):hover:not(:disabled), body.dark button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800):not(header button):hover:not(:disabled) { background-color: #1d4ed8; }
+        button:is(.bg-red-500, .bg-red-600):not(header button) { background-color: #dc2626; color: #ffffff; }
+        button:is(.bg-red-500, .bg-red-600):not(header button):hover:not(:disabled) { background-color: #b91c1c; }
+
+        input[type="checkbox"], input[type="radio"] { accent-color: #2563eb !important; }
+
+        /* Flache Karten: duenner Rand statt Schatten und Farbbalken */
+        .bg-white.rounded-lg.shadow, .bg-white.rounded-lg.shadow-sm { box-shadow: none; border: 1px solid #e2e8f0; }
+        body.dark .bg-white.rounded-lg.shadow, body.dark .bg-white.rounded-lg.shadow-sm { border-color: #334155; }
+
+        /* Team-Chat: Symbol in der Kopfzeile, Fenster rechts darunter */
+        #chatPanelContainer { position: fixed; top: 5.75rem; right: 1rem; width: 24rem; max-width: calc(100vw - 2rem); z-index: 40; border: 1px solid #e2e8f0; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22); }
+        body.dark #chatPanelContainer { border-color: #475569; }
+        #chatNewBadge { position: absolute; top: -5px; right: -5px; min-width: 1.1rem; padding: 0 0.3rem; border-radius: 9999px; background: #ef4444; color: #ffffff; font-size: 0.6875rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
     </style>
 </head>
 <body class="bg-gray-100 h-screen flex flex-col font-sans overflow-hidden">
@@ -337,6 +381,10 @@
                 <i data-lucide="database" class="w-3.5 h-3.5"></i>
                 <span class="w-1.5 h-1.5 rounded-full bg-gray-400" id="dbStatusDot"></span>
             </div>
+            <button id="chatHeaderBtn" onclick="toggleChatCollapse()" title="Team-Chat" aria-label="Team-Chat" class="hidden flex items-center bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition" style="position:relative;">
+                <i data-lucide="message-circle" class="w-4 h-4"></i>
+                <span id="chatNewBadge" class="hidden" title="Neue Nachrichten"></span>
+            </button>
             <button id="darkModeToggle" onclick="toggleDarkMode()" title="Dunkelmodus umschalten" class="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition">
                 <i id="darkModeIcon" data-lucide="moon" class="w-4 h-4"></i>
             </button>
@@ -353,6 +401,37 @@
         </div>
     </header>
 
+    <!-- Team-Chat -->
+    <div id="chatPanelContainer" class="hidden bg-white p-3 rounded-lg flex flex-col">
+        <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-gray-700 flex items-center gap-2">
+                <i data-lucide="message-circle" class="w-4 h-4 text-purple-500"></i>
+                Team-Chat
+            </h3>
+            <div class="flex items-center gap-3">
+                <button onclick="loadChatMessages()" title="Aktualisieren" class="text-gray-400 hover:text-gray-600 transition">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </button>
+                <button onclick="toggleChatCollapse()" id="chatCollapseBtn" title="Schließen" aria-label="Chat schließen" class="text-gray-400 hover:text-gray-600 transition">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+        <div id="chatBody" class="flex flex-col min-h-0" style="height: 320px;">
+            <div id="chatMessagesList" class="flex-1 overflow-y-auto space-y-1.5 text-sm border border-gray-100 rounded p-2 bg-gray-50">
+                <!-- Nachrichten werden hier per JS eingefuegt -->
+            </div>
+            <div class="flex gap-2 mt-2">
+                <input type="text" id="chatMessageInput" placeholder="Nachricht schreiben..." maxlength="500"
+                       class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
+                       onkeypress="handleChatEnter(event)" onkeydown="if(event.key === 'Escape') toggleChatCollapse()" onfocus="markChatAsRead()">
+                <button onclick="sendChatMessage()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-1.5 rounded text-sm flex items-center gap-1 transition flex-shrink-0">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- ========================================= -->
     <!-- ANSICHT 1: MAIN WORKSPACE (Startseite)       -->
     <!-- ========================================= -->
@@ -362,7 +441,7 @@
         <!-- flex-wrap + Mindestbreite des Barcode-Felds (seit 3.45.0): reicht die
              Fensterbreite nicht, rutschen die Buttons in eine zweite Zeile, statt
              das Barcode-Feld zusammenzudruecken. -->
-        <div class="bg-white p-4 rounded-lg shadow flex flex-wrap items-end gap-2 border-l-4 border-blue-500">
+        <div class="bg-white p-4 rounded-lg shadow flex flex-wrap items-end gap-2">
             <div class="flex-1" style="max-width: 20rem; min-width: 13rem;">
                 <label class="block text-sm font-medium text-gray-700 mb-1 whitespace-nowrap">Barcode scannen / eingeben:</label>
                 <div class="relative">
@@ -374,76 +453,44 @@
             </div>
             <!-- Nur mit Admin Level und geladenem Datensatz -->
             <button id="renameBarcodeBtn" onclick="openRenameBarcodeModal()" title="Barcode ändern" aria-label="Barcode ändern"
-                    class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 rounded transition border border-gray-300">
+                    class="hidden p-2 rounded transition btn-line">
                 <i data-lucide="pencil" class="w-5 h-5"></i>
             </button>
             <div class="flex gap-1">
                 <button id="previousBarcodeBtn" onclick="navigateBarcode(-1)" disabled
                         title="Vorherigen Barcode laden" aria-label="Vorherigen Barcode laden"
-                        class="bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 rounded transition border border-gray-300 opacity-50">
+                        class="p-2 rounded transition opacity-50 btn-line">
                     <i data-lucide="chevron-left" class="w-5 h-5"></i>
                 </button>
                 <button id="nextBarcodeBtn" onclick="navigateBarcode(1)" disabled
                         title="Nächsten Barcode laden" aria-label="Nächsten Barcode laden"
-                        class="bg-gray-100 hover:bg-gray-200 text-gray-700 p-2 rounded transition border border-gray-300 opacity-50">
+                        class="p-2 rounded transition opacity-50 btn-line">
                     <i data-lucide="chevron-right" class="w-5 h-5"></i>
                 </button>
             </div>
-            <button onclick="loadDataset()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded flex items-center gap-2 transition">
+            <button onclick="loadDataset()" class="px-6 py-2 rounded flex items-center gap-2 transition btn-main">
                 <i data-lucide="search" class="w-4 h-4"></i> Suchen
             </button>
             <div class="ml-auto flex flex-wrap items-end justify-end gap-2">
-            <button onclick="openAllDatasetsModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
+            <button onclick="openAllDatasetsModal()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="database" class="w-4 h-4"></i> Alle Datensätze
             </button>
-            <button onclick="openGlobalActivityModal()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
+            <button onclick="openGlobalActivityModal()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="history" class="w-4 h-4"></i> Verlauf
             </button>
-            <button id="masterStatusBtn" onclick="openMasterStatusModal()" title="Master im Master-Ziel-Status und Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot; (alle Datensätze)" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
+            <button id="masterStatusBtn" onclick="openMasterStatusModal()" title="Master im Master-Ziel-Status und Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot; (alle Datensätze)" class="hidden px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="list-checks" class="w-4 h-4"></i> Master Status
             </button>
-            <button id="importBtn" onclick="openImportModal()" title="Datensatz anlegen und Arbeitsschritte importieren" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
+            <button id="importBtn" onclick="openImportModal()" title="Datensatz anlegen und Arbeitsschritte importieren" class="hidden px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="folder-plus" class="w-4 h-4"></i> Anlegen
             </button>
             <!-- Nur Symbol, damit die Zeile nicht breiter als noetig wird -->
-            <button id="trashBtn" onclick="openTrashModal()" title="Papierkorb" aria-label="Papierkorb" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded flex items-center gap-1 transition border border-gray-300" style="align-self:stretch;">
+            <button id="trashBtn" onclick="openTrashModal()" title="Papierkorb" aria-label="Papierkorb" class="hidden px-3 py-2 rounded flex items-center gap-1 transition btn-line" style="align-self:stretch;">
                 <i data-lucide="trash-2" class="w-5 h-5"></i><span id="trashCountBadge" class="hidden text-xs font-bold"></span>
             </button>
-            <button id="myTimesBtn" onclick="openMyTimesModal()" class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded flex items-center gap-2 transition border border-gray-300">
+            <button id="myTimesBtn" onclick="openMyTimesModal()" class="hidden px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="clock" class="w-4 h-4"></i> Zeiten
             </button>
-            </div>
-        </div>
-
-        <!-- Team-Chat -->
-        <div id="chatPanelContainer" class="bg-white p-3 rounded-lg shadow border-l-4 border-purple-500 flex flex-col">
-            <div class="flex items-center justify-between mb-2">
-                <h3 class="text-sm font-bold text-gray-700 flex items-center gap-2">
-                    <i data-lucide="message-circle" class="w-4 h-4 text-purple-500"></i>
-                    Team-Chat
-                    <span id="chatNewBadge" class="hidden w-2 h-2 bg-red-500 rounded-full animate-pulse" title="Neue Nachricht"></span>
-                </h3>
-                <div class="flex items-center gap-3">
-                    <button onclick="loadChatMessages()" title="Aktualisieren" class="text-gray-400 hover:text-gray-600 transition">
-                        <i data-lucide="refresh-cw" class="w-4 h-4"></i>
-                    </button>
-                    <button onclick="toggleChatCollapse()" id="chatCollapseBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
-                        <i data-lucide="chevron-down" class="w-4 h-4"></i>
-                    </button>
-                </div>
-            </div>
-            <div id="chatBody" class="hidden flex flex-col min-h-0" style="height: 190px;">
-                <div id="chatMessagesList" class="flex-1 overflow-y-auto space-y-1.5 text-sm border border-gray-100 rounded p-2 bg-gray-50">
-                    <!-- Nachrichten werden hier per JS eingefuegt -->
-                </div>
-                <div class="flex gap-2 mt-2">
-                    <input type="text" id="chatMessageInput" placeholder="Nachricht schreiben..." maxlength="500"
-                           class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
-                           onkeypress="handleChatEnter(event)" onfocus="markChatAsRead()">
-                    <button onclick="sendChatMessage()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-1.5 rounded text-sm flex items-center gap-1 transition flex-shrink-0">
-                        <i data-lucide="send" class="w-4 h-4"></i>
-                    </button>
-                </div>
             </div>
         </div>
 
@@ -461,19 +508,19 @@
                         <span id="stammdatenCollapsedSummary" class="hidden text-xs font-normal text-gray-500 font-mono"></span>
                     </h3>
                     <div class="flex gap-2 items-center flex-wrap">
-                        <button onclick="openExportOptions('pdf')" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button onclick="openExportOptions('pdf')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="file-down" class="w-4 h-4"></i> PDF exportieren
                         </button>
-                        <button onclick="openExportOptions('print')" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button onclick="openExportOptions('print')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="printer" class="w-4 h-4"></i> Drucken
                         </button>
-                        <button onclick="openStammdatenHistoryModal()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button onclick="openStammdatenHistoryModal()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="history" class="w-4 h-4"></i> Verlauf
                         </button>
-                        <button onclick="promptDeleteDataset()" class="text-sm bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 hover:border-red-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button onclick="promptDeleteDataset()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line btn-danger">
                             <i data-lucide="trash-2" class="w-4 h-4"></i> Datensatz löschen
                         </button>
-                        <button id="saveStammdatenBtn" onclick="saveStammdaten()" class="text-sm bg-gray-100 hover:bg-indigo-50 text-indigo-700 border border-gray-200 hover:border-indigo-300 px-3 py-1.5 rounded flex items-center gap-2 transition">
+                        <button id="saveStammdatenBtn" onclick="saveStammdaten()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-main">
                             <i data-lucide="save" class="w-4 h-4"></i> Stammdaten speichern
                         </button>
                         <button onclick="toggleStammdatenCollapse()" id="stammdatenCollapseBtn" title="Stammdaten ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition ml-1">
@@ -673,10 +720,10 @@
                                 </label>
                             </div>
                             <div class="flex gap-2">
-                                <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded flex items-center gap-2 transition shadow-sm">
+                                <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line btn-danger">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i> Löschen
                                 </button>
-                                <button id="saveEntryBtn" onclick="saveCurrentEntry()" class="bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded flex items-center gap-2 transition shadow-sm">
+                                <button id="saveEntryBtn" onclick="saveCurrentEntry()" class="px-6 py-2 rounded flex items-center gap-2 transition btn-main">
                                     <i data-lucide="check" class="w-4 h-4"></i> Arbeitsschritt Speichern
                                 </button>
                             </div>
@@ -10026,17 +10073,18 @@
             const result = await window.electronAPI.chat.list();
             if (!result.success) return; // stiller Fehlschlag (z.B. kurzzeitige Netzlaufwerk-Sperre) - naechster Poll versucht's erneut
 
-            const container = document.getElementById('chatPanelContainer');
             if (result.data.enabled !== lastChatEnabledState) {
                 lastChatEnabledState = result.data.enabled;
-                container.classList.toggle('hidden', !result.data.enabled);
+                document.getElementById('chatHeaderBtn').classList.toggle('hidden', !result.data.enabled);
+                if (!result.data.enabled && !chatCollapsed) toggleChatCollapse();
             }
             if (!result.data.enabled) {
-                // Vom Admin fuer ALLE Nutzer deaktiviert - Panel bleibt ausgeblendet
+                // Vom Admin fuer ALLE Nutzer deaktiviert - Symbol und Fenster bleiben ausgeblendet
                 return;
             }
 
             const messages = result.data.messages;
+            chatMessageIds = messages.map(m => m.id);
             renderChatMessages(messages);
 
             latestChatMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
@@ -10065,6 +10113,9 @@
                 return;
             }
 
+            // Ist die zuletzt gesehene Nachricht nicht mehr in der Liste, zaehlen alle.
+            const unread = chatMessageIds.length - 1 - chatMessageIds.indexOf(lastSeenChatMessageId);
+            badge.textContent = unread > 99 ? '99+' : String(unread || '');
             badge.classList.toggle('hidden', !hasUnread);
         }
 
@@ -10073,30 +10124,17 @@
             document.getElementById('chatNewBadge').classList.add('hidden');
         }
 
-        let chatCollapsed = true; // Chat startet beim App-Start eingeklappt, um Platz zu sparen
+        let chatCollapsed = true; // Chat-Fenster ist beim App-Start geschlossen
+        let chatMessageIds = [];
 
         function toggleChatCollapse() {
             chatCollapsed = !chatCollapsed;
-            const body = document.getElementById('chatBody');
-            const btn = document.getElementById('chatCollapseBtn');
-
-            // Siehe applyStammdatenCollapseState: das urspruengliche <i>-Element ist
-            // nach dem ersten lucide.createIcons() ein <svg>, ein querySelector('i')
-            // liefert dann null. Der bisherige Zugriff darauf warf hier eine
-            // Ausnahme - der Pfeil wechselte deshalb nie die Richtung und beim
-            // Aufklappen wurde markChatAsRead() nie erreicht (der rote Punkt fuer
-            // neue Nachrichten blieb also stehen).
-            btn.innerHTML = chatCollapsed
-                ? '<i data-lucide="chevron-down" class="w-4 h-4"></i>'
-                : '<i data-lucide="chevron-up" class="w-4 h-4"></i>';
-
-            if (chatCollapsed) {
-                body.classList.add('hidden');
-            } else {
-                body.classList.remove('hidden');
-                markChatAsRead(); // Aufklappen zaehlt als "gelesen"
-            }
-            lucide.createIcons();
+            document.getElementById('chatPanelContainer').classList.toggle('hidden', chatCollapsed);
+            if (chatCollapsed) return;
+            markChatAsRead(); // Oeffnen zaehlt als "gelesen"
+            const list = document.getElementById('chatMessagesList');
+            list.scrollTop = list.scrollHeight;
+            document.getElementById('chatMessageInput').focus();
         }
 
         async function sendChatMessage() {

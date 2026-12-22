@@ -42,13 +42,13 @@
     #modalInputs { display: none; flex-direction: column; gap: 10px; padding: 4px 22px 0; }
     #modalInputs label { font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px; }
     #modalInputs input { width: 100%; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px; font-size: 14px; outline: none; color-scheme: light; background: #ffffff; color: #1f2937; caret-color: #1f2937; cursor: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='20'><path d='M4 2h8M4 18h8M8 2v16' stroke='%23334155' stroke-width='2' fill='none'/></svg>") 8 10, text; }
-    #modalInputs input:focus { border-color: #4f46e5; box-shadow: 0 0 0 2px rgba(79,70,229,.18); }
+    #modalInputs input:focus { border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37,99,235,.18); }
     #modalInputs .checkboxRow { display: flex; align-items: center; gap: 8px; }
-    #modalInputs .checkboxRow input { width: auto; padding: 0; cursor: pointer; accent-color: #4f46e5; }
+    #modalInputs .checkboxRow input { width: auto; padding: 0; cursor: pointer; accent-color: #2563eb; }
     #modalInputs .checkboxRow label { font-size: 13px; font-weight: 600; color: #334155; margin: 0; cursor: pointer; }
     #modalButtons { flex: 0 0 auto; display: flex; justify-content: flex-end; gap: 9px; padding: 14px 22px 18px; border-top: 1px solid #eef2f7; }
-    button { border: 0; border-radius: 8px; padding: 9px 15px; font-weight: 700; cursor: pointer; background: #e2e8f0; color: #334155; }
-    button.primary { background: #4f46e5; color: white; }
+    button { border: 1px solid #dbe2ea; border-radius: 8px; padding: 8px 15px; font-weight: 700; cursor: pointer; background: transparent; color: #475569; }
+    button.primary { background: #2563eb; border-color: #2563eb; color: white; }
 
     /* Dunkelmodus: main.js haengt ?theme=dark an, wenn er im Hauptfenster
        eingeschaltet ist (local-settings.json -> uiPrefs.darkMode). */
@@ -69,8 +69,8 @@
     html.dark #modalInputs input { color-scheme: dark; background: #0f172a; color: #e2e8f0; border-color: #475569; caret-color: #e2e8f0; }
     html.dark #modalInputs input:focus { border-color: #818cf8; box-shadow: 0 0 0 2px rgba(129,140,248,.25); }
     html.dark #modalButtons { border-top-color: #334155; }
-    html.dark button { background: #334155; color: #e2e8f0; }
-    html.dark button.primary { background: #4f46e5; color: #ffffff; }
+    html.dark button { background: transparent; border-color: #3b4a61; color: #cbd5e1; }
+    html.dark button.primary { background: #2563eb; border-color: #2563eb; color: #ffffff; }
 </style>
 <script>
     if (new URLSearchParams(location.search).get('theme') === 'dark') {
