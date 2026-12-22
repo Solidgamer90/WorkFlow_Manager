@@ -282,7 +282,6 @@
         #view-main .btn-line, #view-main .btn-main, #barcodeInput { height: 38px; }
         /* Feste Hoehe: ohne senkrechten Innenabstand bleibt der Inhalt mittig */
         #view-main .btn-line, #view-main .btn-main { padding-top: 0; padding-bottom: 0; }
-        #renameBarcodeBtn svg, #previousBarcodeBtn svg, #nextBarcodeBtn svg { display: block; margin: 0 auto; }
         .btn-line { background-color: transparent; border: 1px solid #dbe2ea; color: #475569; }
         .btn-line:hover:not(:disabled) { background-color: #f1f5f9; color: #0f172a; }
         .btn-danger:hover:not(:disabled) { background-color: #fef2f2; border-color: #fecaca; color: #b91c1c; }
@@ -307,6 +306,24 @@
         button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800):not(header button):hover:not(:disabled), body.dark button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800):not(header button):hover:not(:disabled) { background-color: #1d4ed8; }
         button:is(.bg-red-500, .bg-red-600):not(header button) { background-color: #dc2626; color: #ffffff; }
         button:is(.bg-red-500, .bg-red-600):not(header button):hover:not(:disabled) { background-color: #b91c1c; }
+
+        /* Warnung: dunkleres Orange, damit die weisse Schrift lesbar ist */
+        button.bg-orange-500:not(header button) { background-color: #c2410c; color: #ffffff; }
+        button.bg-orange-500:not(header button):hover:not(:disabled) { background-color: #9a3412; }
+        /* Gefuellte Knoepfe so hoch wie die mit Rahmen daneben */
+        button:is(.bg-blue-600, .bg-indigo-600, .bg-green-600, .bg-purple-600, .bg-gray-800, .bg-red-500, .bg-red-600, .bg-orange-500):not(header button) { border: 1px solid transparent; }
+        /* Reine Symbolknoepfe: ohne Grundlinien-Versatz mittig */
+        button:not(.flex):not(.inline-flex) > svg:only-child:not(.hidden) { display: block; margin-left: auto; margin-right: auto; }
+        /* Blasse graue Knoepfe im hellen Modus besser sichtbar */
+        body:not(.dark) button.text-gray-400:not(:hover), body:not(.dark) button.text-gray-400.border { color: #64748b; }
+
+        /* Kopfzeile: Text mittig, solange Platz ist, sonst rueckt er zur Seite
+           und bricht um, statt das Nutzermenue zu ueberdecken. */
+        body > header.header-relative { display: grid; grid-template-columns: 1fr auto 1fr; column-gap: 1rem; }
+        body > header > #headerInfoText { position: static; transform: none; grid-column: 2; }
+        body > header > :first-child { justify-self: start; }
+        body > header > :last-child { grid-column: 3; justify-self: end; white-space: nowrap; }
+        body > header > :last-child > *, body > header > :last-child svg { flex-shrink: 0; max-width: none; }
 
         input[type="checkbox"], input[type="radio"] { accent-color: #2563eb !important; }
 
@@ -1111,7 +1128,7 @@
                         <p class="text-xs text-gray-500 mb-3" style="max-width: 40rem;">
                             Eine Zeile pro Konto, Format <code class="bg-gray-100 px-1 rounded">Nutzername;Passwort</code>. Bereits vorhandene Nutzernamen werden übersprungen. Passwort: <span data-min-password></span>
                         </p>
-                        <label class="inline-flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded text-sm cursor-pointer transition w-fit">
+                        <label class="inline-flex items-center gap-2 btn-line px-4 py-2 rounded text-sm cursor-pointer transition w-fit" style="border-radius: 8px;">
                             <i data-lucide="upload-cloud" class="w-4 h-4"></i> TXT-Datei auswählen
                             <input type="file" id="import_accounts_file_input" accept=".txt,.csv" class="hidden" onchange="importUserAccountsFile(event)">
                         </label>
@@ -1805,7 +1822,7 @@
                     <button onclick="cancelImportWithSave()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
                     <button onclick="confirmImportWithSave()" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Speichern</button>
                 </div>
-                <button onclick="confirmImportWithSaveAndContinue()" class="w-full py-2 rounded bg-green-600 text-white hover:bg-green-700 transition font-medium flex items-center justify-center gap-2">
+                <button onclick="confirmImportWithSaveAndContinue()" class="w-full py-2 rounded btn-line transition font-medium flex items-center justify-center gap-2">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i> Speichern &amp; weitere Anlage
                 </button>
                 <p class="text-xs text-center text-gray-400 mt-2">"Speichern &amp; weitere Anlage": Barcode, <span data-field-label="feld7">Feld 7</span> und <span data-field-label="feld2">Feld 2</span> werden geleert, die restlichen Stammdaten und die eingelesenen Arbeitsschritte bleiben für den nächsten Datensatz erhalten.</p>
@@ -1855,8 +1872,8 @@
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Alten Arbeitsplan löschen?</h3>
                 <p class="text-sm text-center text-gray-500 mb-6" id="replaceEntriesText"></p>
                 <div class="flex gap-2">
-                    <button onclick="closeReplaceEntriesModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
-                    <button onclick="confirmReplaceEntries()" class="flex-1 py-2 rounded bg-red-500 text-white hover:bg-red-600 transition font-medium">Ja, löschen &amp; neu anlegen</button>
+                    <button onclick="closeReplaceEntriesModal()" style="flex: 1 0 auto;" class="px-4 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
+                    <button onclick="confirmReplaceEntries()" style="flex: 1 0 auto;" class="px-4 py-2 rounded bg-red-500 text-white hover:bg-red-600 transition font-medium">Ja, löschen &amp; neu anlegen</button>
                 </div>
             </div>
         </div>
