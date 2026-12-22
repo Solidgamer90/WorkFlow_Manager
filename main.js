@@ -1716,7 +1716,9 @@ async function initializeApp() {
     // Taegliches Backup (siehe performBackupIfNeeded): einmal beim Start
     // pruefen, danach stuendlich erneut - faengt auch den Fall ab, dass eine
     // Instanz laenger als einen Tag durchgehend geoeffnet bleibt.
-    runBackupCheck();
+    // Vorher den Papierkorb aufraeumen, damit das Backup keine Dateien kopiert,
+    // die gerade geloescht werden. Der Start wartet auf beides nicht.
+    cleanupTrashAtStartup().then(runBackupCheck);
     setInterval(runBackupCheck, BACKUP_CHECK_INTERVAL_MS);
 
     // Update-Quelle GitHub: einmal beim Start (auch Pflichtupdates), danach stuendlich.
@@ -3152,10 +3154,20 @@ function getBarcodeMirrorField() {
     return BARCODE_MIRROR_FIELDS.has(field) ? field : '';
 }
 
-// Abgelaufene Pakete werden beim Ansehen des Papierkorbs entfernt - ein
-// eigener Hintergrundlauf ist dafuer nicht noetig.
+// Abgelaufene Pakete werden bei jedem Programmstart und beim Ansehen des
+// Papierkorbs entfernt.
 async function purgeExpiredTrashEntries() {
     unlinkAttachmentFiles(await dbFunctions.purgeExpiredTrash(db));
+}
+
+// Unabhaengig von Admin Level und Schreibrechten. Ein Fehler darf den Start
+// nicht stoeren - der naechste Start versucht es erneut.
+async function cleanupTrashAtStartup() {
+    try {
+        await purgeExpiredTrashEntries();
+    } catch (err) {
+        console.error('[Papierkorb] Aufräumen beim Start fehlgeschlagen:', err);
+    }
 }
 
 ipcMain.handle('trash:list', () => {

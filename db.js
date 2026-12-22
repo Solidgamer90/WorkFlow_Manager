@@ -3320,7 +3320,10 @@ function purgeTrash(db, id) {
 }
 
 function purgeExpiredTrash(db) {
-    return withRetry(() => db.transaction(() => trash.purgeExpired(db)).immediate(), 'purgeExpiredTrash');
+    // Laeuft bei jedem Programmstart: ohne Abgelaufenes keine Schreibsperre.
+    return withRetry(() => trash.hasExpired(db)
+        ? db.transaction(() => trash.purgeExpired(db)).immediate()
+        : [], 'purgeExpiredTrash');
 }
 
 function renameBarcode(db, oldBarcode, newBarcode, options) {

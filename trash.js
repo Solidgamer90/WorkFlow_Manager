@@ -217,9 +217,16 @@ function purge(db, id) {
     return attachments;
 }
 
+function expiryCutoff() {
+    return new Date(Date.now() - RETENTION_DAYS * 86400000).toISOString();
+}
+
+function hasExpired(db) {
+    return !!db.prepare('SELECT 1 FROM trash WHERE deleted_at < ? LIMIT 1').get(expiryCutoff());
+}
+
 function purgeExpired(db) {
-    const cutoff = new Date(Date.now() - RETENTION_DAYS * 86400000).toISOString();
-    return db.prepare('SELECT id FROM trash WHERE deleted_at < ?').all(cutoff)
+    return db.prepare('SELECT id FROM trash WHERE deleted_at < ?').all(expiryCutoff())
         .flatMap(row => purge(db, row.id));
 }
 
@@ -419,6 +426,7 @@ module.exports = {
     findDatasets,
     storedNames,
     purge,
+    hasExpired,
     purgeExpired,
     restore,
     renameBarcode,

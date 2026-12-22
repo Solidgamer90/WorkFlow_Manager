@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const db_ = require('../db');
 
 let passed = 0;
@@ -222,6 +223,39 @@ app.whenReady().then(async () => {
             db.prepare('UPDATE trash SET deleted_at = ?').run(new Date(Date.now() - 31 * 86400000).toISOString());
             await db_.purgeExpiredTrash(db);
             assert.equal(await db_.countTrash(db), 0);
+        });
+
+        await test('Programmstart loescht Abgelaufenes samt Anhangdatei, auch ohne Admin Level', async () => {
+            const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+            const files = path.join(dir, 'attachments');
+            fs.mkdirSync(files);
+            const errors = [];
+            const context = vm.createContext({ db, dbFunctions: db_, fs, path, ATTACHMENTS_DIR: files, console: { error: (...args) => errors.push(args) } });
+            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'cleanupTrashAtStartup']) {
+                vm.runInContext(main.match(new RegExp(`(async )?function ${name}\\([\\s\\S]*?\\n\\}`))[0], context);
+            }
+            assert.match(main, /cleanupTrashAtStartup\(\)\.then\(runBackupCheck\);/);
+
+            const ids = await create('900', ['alt', 'frisch', 'aktiv']);
+            const names = ['alt.txt', 'frisch.txt', 'aktiv.txt'];
+            for (let i = 0; i < 3; i++) {
+                fs.writeFileSync(path.join(files, names[i]), 'x');
+                await db_.addAttachment(db, { entryId: ids[i], originalName: names[i], storedName: names[i], mimeType: 'text/plain', size: 1 });
+            }
+            const packages = [];
+            for (const id of ids.slice(0, 2)) packages.push((await db_.deleteEntry(db, id, { deletedBy: 'test' })).trashId);
+            [31, 29].forEach((days, i) => db.prepare('UPDATE trash SET deleted_at = ? WHERE id = ?')
+                .run(new Date(Date.now() - days * 86400000).toISOString(), packages[i]));
+
+            await context.cleanupTrashAtStartup();
+            for (let i = 0; i < 40 && fs.existsSync(path.join(files, 'alt.txt')); i++) await new Promise(r => setTimeout(r, 50));
+            assert.deepEqual(fs.readdirSync(files).sort(), ['aktiv.txt', 'frisch.txt']);
+            assert.deepEqual((await db_.listTrash(db)).map(row => row.id), [packages[1]]);
+            assert.equal(errors.length, 0);
+
+            context.db = null; // Datenbankfehler: wird nur protokolliert
+            await context.cleanupTrashAtStartup();
+            assert.equal(errors.length, 1);
         });
 
         console.log(`\n${passed} Tests bestanden.`);
