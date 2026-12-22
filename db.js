@@ -3319,11 +3319,24 @@ function purgeTrash(db, id) {
     return withRetry(() => db.transaction(() => trash.purge(db, id)).immediate(), `purgeTrash(${id})`);
 }
 
-function purgeExpiredTrash(db) {
-    // Laeuft bei jedem Programmstart: ohne Abgelaufenes keine Schreibsperre.
-    return withRetry(() => trash.hasExpired(db)
+// quick (Programmstart): bei gesperrter Datenbank sofort aufgeben statt das
+// Programm anzuhalten.
+async function purgeExpiredTrash(db, { quick = false } = {}) {
+    // Ohne Abgelaufenes keine Schreibsperre.
+    const run = () => trash.hasExpired(db)
         ? db.transaction(() => trash.purgeExpired(db)).immediate()
-        : [], 'purgeExpiredTrash');
+        : [];
+    if (!quick) return withRetry(run, 'purgeExpiredTrash');
+    db.pragma('busy_timeout = 250');
+    try {
+        return run();
+    } finally {
+        db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    }
+}
+
+function setTrashServerTime(serverMs) {
+    trash.setServerTime(serverMs);
 }
 
 function renameBarcode(db, oldBarcode, newBarcode, options) {
@@ -3340,6 +3353,7 @@ module.exports = {
     restoreTrash,
     purgeTrash,
     purgeExpiredTrash,
+    setTrashServerTime,
     renameBarcode,
     followRename,
     listTimeUsernames,

@@ -16,8 +16,9 @@ app.whenReady().then(async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wm-trash-test-'));
     let db;
     let exitCode = 0;
+    const key = crypto.randomBytes(32).toString('hex');
     try {
-        db = await db_.initDatabase(path.join(dir, 'test.sqlite'), crypto.randomBytes(32).toString('hex'));
+        db = await db_.initDatabase(path.join(dir, 'test.sqlite'), key);
 
         const count = (sql, ...args) => db.prepare(`SELECT COUNT(*) AS n FROM ${sql}`).get(...args).n;
         const titles = async (barcode) => (await db_.getDataset(db, barcode)).eintraege.map(e => e.title);
@@ -230,11 +231,11 @@ app.whenReady().then(async () => {
             const files = path.join(dir, 'attachments');
             fs.mkdirSync(files);
             const errors = [];
-            const context = vm.createContext({ db, dbFunctions: db_, fs, path, ATTACHMENTS_DIR: files, console: { error: (...args) => errors.push(args) } });
-            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'cleanupTrashAtStartup']) {
+            const context = vm.createContext({ db, dbFunctions: db_, fs, path, dataDir: dir, ATTACHMENTS_DIR: files, console: { error: (...args) => errors.push(args) } });
+            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'syncTrashClock', 'cleanupTrashAtStartup']) {
                 vm.runInContext(main.match(new RegExp(`(async )?function ${name}\\([\\s\\S]*?\\n\\}`))[0], context);
             }
-            assert.match(main, /cleanupTrashAtStartup\(\)\.then\(runBackupCheck\);/);
+            assert.match(main, /closeStartupWindow\(\);[^}]*cleanupTrashAtStartup\(\)\.then\(runBackupCheck\);/);
 
             const ids = await create('900', ['alt', 'frisch', 'aktiv']);
             const names = ['alt.txt', 'frisch.txt', 'aktiv.txt'];
@@ -256,6 +257,54 @@ app.whenReady().then(async () => {
             context.db = null; // Datenbankfehler: wird nur protokolliert
             await context.cleanupTrashAtStartup();
             assert.equal(errors.length, 1);
+        });
+
+        await test('Falsche PC-Uhr loescht nichts, Loeschzeit kommt vom Dateiserver', async () => {
+            const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+            const context = vm.createContext({ db, dbFunctions: db_, fs, path, dataDir: dir, ATTACHMENTS_DIR: dir, console });
+            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'syncTrashClock', 'cleanupTrashAtStartup']) {
+                vm.runInContext(main.match(new RegExp(`(async )?function ${name}\\([\\s\\S]*?\\n\\}`))[0], context);
+            }
+            const realNow = Date.now;
+            const [a, b] = await create('910', ['a', 'b']);
+            const first = (await db_.deleteEntry(db, a, { deletedBy: 'test' })).trashId;
+            try {
+                for (const days of [40, -40]) {
+                    Date.now = () => realNow() + days * 86400000;
+                    await context.cleanupTrashAtStartup();
+                    const row = (await db_.listTrash(db)).find(r => r.id === first);
+                    assert.ok(row, `Uhr ${days} Tage falsch: Paket wurde geloescht`);
+                    assert.equal(row.days_left, 30);
+                }
+                // PC-Uhr 40 Tage zurueck: trotzdem die richtige Loeschzeit
+                const second = (await db_.deleteEntry(db, b, { deletedBy: 'test' })).trashId;
+                const stamp = Date.parse(db.prepare('SELECT deleted_at AS d FROM trash WHERE id = ?').get(second).d);
+                assert.ok(Math.abs(stamp - realNow()) < 60000);
+            } finally {
+                Date.now = realNow;
+                db_.setTrashServerTime(realNow());
+            }
+            assert.deepEqual(fs.readdirSync(dir).filter(n => n.startsWith('.clock-')), []);
+        });
+
+        await test('Gesperrte Datenbank haelt den Start nicht auf', async () => {
+            const other = await db_.initDatabase(path.join(dir, 'test.sqlite'), key);
+            try {
+                db.prepare('UPDATE trash SET deleted_at = ?').run(new Date(Date.now() - 31 * 86400000).toISOString());
+                const before = await db_.countTrash(db);
+                const timeout = db.pragma('busy_timeout', { simple: true });
+                other.exec('BEGIN IMMEDIATE');
+                const started = Date.now();
+                await assert.rejects(() => db_.purgeExpiredTrash(db, { quick: true }), /locked|busy/i);
+                assert.ok(Date.now() - started < 2000, `${Date.now() - started} ms`);
+                other.exec('COMMIT');
+                assert.equal(db.pragma('busy_timeout', { simple: true }), timeout);
+                assert.equal(await db_.countTrash(db), before);
+                await db_.purgeExpiredTrash(db, { quick: true });
+                assert.equal(await db_.countTrash(db), 0);
+            } finally {
+                other.close();
+            }
         });
 
         console.log(`\n${passed} Tests bestanden.`);
