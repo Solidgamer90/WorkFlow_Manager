@@ -19,18 +19,6 @@
 
 const RETENTION_DAYS = 30;
 
-// Abstand zur Uhr des Dateiservers. Loeschzeit und 30-Tage-Frist duerfen nicht
-// von der Uhr des einzelnen PCs abhaengen.
-let clockOffset = 0;
-
-function setServerTime(serverMs) {
-    clockOffset = serverMs - Date.now();
-}
-
-function now() {
-    return Date.now() + clockOffset;
-}
-
 function userError(message) {
     const err = new Error(message);
     err.isUserError = true;
@@ -98,7 +86,7 @@ function addPackage(db, { kind, barcode, title, entryCount, deletedBy, payload }
     return Number(db.prepare(`
         INSERT INTO trash (kind, barcode, title, entry_count, deleted_at, deleted_by, payload)
         VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(kind, barcode, title || '', entryCount, new Date(now()).toISOString(), deletedBy || '', JSON.stringify(payload)).lastInsertRowid);
+    `).run(kind, barcode, title || '', entryCount, new Date().toISOString(), deletedBy || '', JSON.stringify(payload)).lastInsertRowid);
 }
 
 function orderedEntries(db, barcode) {
@@ -174,7 +162,7 @@ function movePlan(db, barcode, deletedBy) {
 // ---------- Anzeigen ----------
 
 function list(db) {
-    const current = now();
+    const now = Date.now();
     return db.prepare('SELECT * FROM trash ORDER BY id DESC').all().map(row => {
         const { payload, ...info } = row;
         const data = JSON.parse(payload);
@@ -183,7 +171,7 @@ function list(db) {
             ...info,
             dataset: data.dataset || null,
             attachment_count: (data.attachments || []).length,
-            days_left: Math.max(0, Math.ceil((expires - current) / 86400000))
+            days_left: Math.max(0, Math.ceil((expires - now) / 86400000))
         };
     });
 }
@@ -230,7 +218,7 @@ function purge(db, id) {
 }
 
 function expiryCutoff() {
-    return new Date(now() - RETENTION_DAYS * 86400000).toISOString();
+    return new Date(Date.now() - RETENTION_DAYS * 86400000).toISOString();
 }
 
 function hasExpired(db) {
@@ -439,7 +427,6 @@ module.exports = {
     storedNames,
     purge,
     hasExpired,
-    setServerTime,
     purgeExpired,
     restore,
     renameBarcode,

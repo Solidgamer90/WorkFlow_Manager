@@ -2999,7 +2999,6 @@ ipcMain.handle('db:deleteDataset', async (event, barcode) => {
         await requireWriteAccess();
         await requireAdminSession();
         // Anhangdateien bleiben liegen, bis der Papierkorb sie endgueltig loescht.
-        await syncTrashClock();
         return dbFunctions.deleteDataset(db, barcode, loggedInUsername);
     });
 });
@@ -3011,7 +3010,6 @@ ipcMain.handle('db:deleteAllEntriesForBarcode', async (event, barcode) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        await syncTrashClock();
         return dbFunctions.deleteAllEntriesForBarcode(db, barcode, loggedInUsername);
     });
 });
@@ -3023,7 +3021,6 @@ ipcMain.handle('db:replaceEntriesWithImport', (event, { barcode, stammdaten, ent
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        await syncTrashClock();
         return dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || [], loggedInUsername);
     });
 });
@@ -3123,7 +3120,6 @@ ipcMain.handle('db:deleteEntry', async (event, id) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        await syncTrashClock();
         const result = await dbFunctions.deleteEntry(db, id, { deletedBy: loggedInUsername });
         sessionNewEntryIds.delete(Number(id));
         return result;
@@ -3161,20 +3157,7 @@ function getBarcodeMirrorField() {
 // Abgelaufene Pakete werden bei jedem Programmstart und beim Ansehen des
 // Papierkorbs entfernt.
 async function purgeExpiredTrashEntries(options) {
-    await syncTrashClock();
     unlinkAttachmentFiles(await dbFunctions.purgeExpiredTrash(db, options));
-}
-
-// Uhrzeit des Dateiservers: den Zeitstempel einer gerade geschriebenen Datei im
-// Datenordner lesen (auf einem Netzlaufwerk setzt ihn der Server).
-async function syncTrashClock() {
-    const probe = path.join(dataDir, `.clock-${Math.random().toString(36).slice(2)}`);
-    await fs.promises.writeFile(probe, 'x', { flag: 'wx' });
-    try {
-        dbFunctions.setTrashServerTime((await fs.promises.stat(probe)).mtimeMs);
-    } finally {
-        await fs.promises.unlink(probe).catch(() => {});
-    }
 }
 
 // Unabhaengig von Admin Level und Schreibrechten. Ein Fehler darf den Start
@@ -3214,7 +3197,6 @@ ipcMain.handle('trash:restore', (event, id) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireAdminSession();
-        await syncTrashClock();
         return dbFunctions.restoreTrash(db, Number(id), {
             restoredBy: loggedInUsername, mirrorField: getBarcodeMirrorField()
         });

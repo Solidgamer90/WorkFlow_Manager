@@ -231,8 +231,8 @@ app.whenReady().then(async () => {
             const files = path.join(dir, 'attachments');
             fs.mkdirSync(files);
             const errors = [];
-            const context = vm.createContext({ db, dbFunctions: db_, fs, path, dataDir: dir, ATTACHMENTS_DIR: files, console: { error: (...args) => errors.push(args) } });
-            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'syncTrashClock', 'cleanupTrashAtStartup']) {
+            const context = vm.createContext({ db, dbFunctions: db_, fs, path, ATTACHMENTS_DIR: files, console: { error: (...args) => errors.push(args) } });
+            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'cleanupTrashAtStartup']) {
                 vm.runInContext(main.match(new RegExp(`(async )?function ${name}\\([\\s\\S]*?\\n\\}`))[0], context);
             }
             assert.match(main, /closeStartupWindow\(\);[^}]*cleanupTrashAtStartup\(\)\.then\(runBackupCheck\);/);
@@ -257,34 +257,6 @@ app.whenReady().then(async () => {
             context.db = null; // Datenbankfehler: wird nur protokolliert
             await context.cleanupTrashAtStartup();
             assert.equal(errors.length, 1);
-        });
-
-        await test('Falsche PC-Uhr loescht nichts, Loeschzeit kommt vom Dateiserver', async () => {
-            const main = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
-            const context = vm.createContext({ db, dbFunctions: db_, fs, path, dataDir: dir, ATTACHMENTS_DIR: dir, console });
-            for (const name of ['getAttachmentStoredPath', 'unlinkAttachmentFiles', 'purgeExpiredTrashEntries', 'syncTrashClock', 'cleanupTrashAtStartup']) {
-                vm.runInContext(main.match(new RegExp(`(async )?function ${name}\\([\\s\\S]*?\\n\\}`))[0], context);
-            }
-            const realNow = Date.now;
-            const [a, b] = await create('910', ['a', 'b']);
-            const first = (await db_.deleteEntry(db, a, { deletedBy: 'test' })).trashId;
-            try {
-                for (const days of [40, -40]) {
-                    Date.now = () => realNow() + days * 86400000;
-                    await context.cleanupTrashAtStartup();
-                    const row = (await db_.listTrash(db)).find(r => r.id === first);
-                    assert.ok(row, `Uhr ${days} Tage falsch: Paket wurde geloescht`);
-                    assert.equal(row.days_left, 30);
-                }
-                // PC-Uhr 40 Tage zurueck: trotzdem die richtige Loeschzeit
-                const second = (await db_.deleteEntry(db, b, { deletedBy: 'test' })).trashId;
-                const stamp = Date.parse(db.prepare('SELECT deleted_at AS d FROM trash WHERE id = ?').get(second).d);
-                assert.ok(Math.abs(stamp - realNow()) < 60000);
-            } finally {
-                Date.now = realNow;
-                db_.setTrashServerTime(realNow());
-            }
-            assert.deepEqual(fs.readdirSync(dir).filter(n => n.startsWith('.clock-')), []);
         });
 
         await test('Gesperrte Datenbank haelt den Start nicht auf', async () => {

@@ -3335,10 +3335,6 @@ async function purgeExpiredTrash(db, { quick = false } = {}) {
     }
 }
 
-function setTrashServerTime(serverMs) {
-    trash.setServerTime(serverMs);
-}
-
 function renameBarcode(db, oldBarcode, newBarcode, options) {
     return withRetry(() => db.transaction(
         () => trash.renameBarcode(db, oldBarcode, newBarcode, options)
@@ -3353,7 +3349,6 @@ module.exports = {
     restoreTrash,
     purgeTrash,
     purgeExpiredTrash,
-    setTrashServerTime,
     renameBarcode,
     followRename,
     listTimeUsernames,
