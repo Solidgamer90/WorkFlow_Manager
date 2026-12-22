@@ -1,3 +1,14 @@
+Version 4.2.0
+
+Neu:
+- Arbeitsschritt: Verlauf und Anhänge wahlweise untereinander oder in Reitern, je Nutzer einstellbar.
+- Anhänge: Datum und Uhrzeit des Einfügens werden angezeigt.
+
+Geändert:
+- Arbeitsschritt: „Status-Änderungsverlauf“ heißt jetzt „Verlauf“.
+
+----------------------------------------
+
 Version 4.1.0
 
 Neu:

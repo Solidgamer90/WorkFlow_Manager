@@ -2642,16 +2642,23 @@ const UI_PREF_VALIDATORS = {
     // Optionen fuer Druck und PDF-Export (seit 3.50.0)
     exportIncludeHistory: isBoolean,
     exportHideEmptyFields: isBoolean,
-    exportShowRoleMarks: isBoolean
+    exportShowRoleMarks: isBoolean,
+    // Verlauf & Anhaenge im Arbeitsschritt: untereinander oder in Reitern
+    detailSideLayout: (value) => value === 'stacked' || value === 'tabs'
 };
+// Diese Einstellungen gelten je Nutzerkonto (auf diesem PC), nicht fuer alle,
+// die sich hier anmelden: uiPrefs.<key>ByUser.<kontoname>
+const PER_USER_UI_PREF_KEYS = new Set(['detailSideLayout']);
 const ALLOWED_UI_PREF_KEYS = new Set(Object.keys(UI_PREF_VALIDATORS));
 
 ipcMain.handle('settings:getUiPrefs', () => {
     const settings = loadLocalSettings();
     const prefs = settings && settings.uiPrefs && typeof settings.uiPrefs === 'object' ? settings.uiPrefs : {};
     const result = {};
+    const user = getCurrentUsername().toLowerCase();
     for (const key of ALLOWED_UI_PREF_KEYS) {
-        if (UI_PREF_VALIDATORS[key](prefs[key])) result[key] = prefs[key];
+        const value = PER_USER_UI_PREF_KEYS.has(key) ? (prefs[`${key}ByUser`] || {})[user] : prefs[key];
+        if (UI_PREF_VALIDATORS[key](value)) result[key] = value;
     }
     return result;
 });
@@ -2663,7 +2670,10 @@ ipcMain.handle('settings:setUiPref', (event, { key, value } = {}) => {
     try {
         const settings = loadLocalSettings() || {};
         const prefs = settings.uiPrefs && typeof settings.uiPrefs === 'object' ? settings.uiPrefs : {};
-        saveLocalSettings({ uiPrefs: Object.assign({}, prefs, { [key]: value }) });
+        const change = PER_USER_UI_PREF_KEYS.has(key)
+            ? { [`${key}ByUser`]: { ...prefs[`${key}ByUser`], [getCurrentUsername().toLowerCase()]: value } }
+            : { [key]: value };
+        saveLocalSettings({ uiPrefs: Object.assign({}, prefs, change) });
         return { success: true };
     } catch (err) {
         console.error('Fehler beim Speichern der Anzeige-Einstellung:', err);
