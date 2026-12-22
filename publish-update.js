@@ -123,7 +123,7 @@ if (sourceStat.size <= 0) fail('Die gebaute app.asar ist leer - Veröffentlichun
 // alten Build (Endlos-Update). MUSS mit "build.files" in der package.json
 // uebereinstimmen - jede Datei, die in die app.asar gebaut wird, gehoert hier hinein.
 const buildInputs = [
-    'package.json', 'main.js', 'preload.js', 'startup-preload.js', 'db.js', 'userRights.js', 'trash.js', 'update-shared.js', 'update-github.js', 'update-public-key.js', 'build-info.json',
+    'package.json', 'main.js', 'preload.js', 'startup-preload.js', 'db.js', 'userRights.js', 'trash.js', 'chatNotice.js', 'notice-preload.js', 'notice.html', 'update-shared.js', 'update-github.js', 'update-public-key.js', 'build-info.json',
     'startup.html', 'icons.js', 'tailwind-local.css', 'workflow-manager.html', 'logo.png', 'logo-header.png', 'icon.ico',
     'LICENSE', 'THIRD-PARTY-NOTICES.txt'
 ];

@@ -3,6 +3,8 @@ Version 4.3.0
 Neu:
 - Papierkorb: Gelöschte Datensätze und Arbeitsschritte lassen sich 30 Tage lang wiederherstellen (mit Admin Level).
 - Barcode: Der Barcode eines Datensatzes kann nachträglich geändert werden (mit Admin Level).
+- Chat: Direktchats zwischen zwei Nutzern als eigene Reiter, löschen können ihn beide.
+- Chat: Neue Nachrichten melden sich unten rechts, ein Klick öffnet den Chat (abschaltbar unter dem Chatfenster).
 
 Geändert:
 - Neue, ruhigere Optik mit einheitlichen Knöpfen.

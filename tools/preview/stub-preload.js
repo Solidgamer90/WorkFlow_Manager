@@ -118,6 +118,8 @@ const overrides = {
         { ...entries[0], id: 901, barcode: 'TEST4', status: 'Erledigt', title: 'Abschluss', feld4: 'Muster AG', feld3: 'Typ 2', feld9: 'P-777', set_at: now, set_by: 'vorschau', attachment_count: 2, total_minutes: 0, slave_minutes: 0, slave_count: 1 },
         { ...entries[3], id: 902, barcode: 'TEST7', status: 'Prüfung', role: null, feld4: 'Beispiel GmbH', feld3: '', feld9: '', set_at: null, set_by: null, total_minutes: 45, slave_minutes: null, slave_count: 0 }
     ] } }),
+    'chat.getNotice': () => ({ success: true, data: true }),
+    'chat.users': () => ({ success: true, data: ['AB', 'CD', 'leser'] }),
     'chat.list': () => ({ success: true, data: { enabled: true, messages: [
         { id: 1, kuerzel: 'AB', message: 'Moin zusammen, Typ 100 ist fertig.', created_at: daysAgo(0.2) },
         { id: 2, kuerzel: 'CD', message: 'Danke! Kontrolle startet nach der Mittagspause.', created_at: daysAgo(0.1) }] } }),

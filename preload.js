@@ -149,7 +149,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
     // Team-Chat (BETA)
     chat: {
-        list: () => ipcRenderer.invoke('chat:list'),
+        list: (payload) => ipcRenderer.invoke('chat:list', payload),
+        users: () => ipcRenderer.invoke('chat:users'),
+        markRead: (payload) => ipcRenderer.invoke('chat:markRead', payload),
+        deleteDirect: (payload) => ipcRenderer.invoke('chat:deleteDirect', payload),
+        getNotice: () => ipcRenderer.invoke('chat:getNotice'),
+        setNotice: (enabled) => ipcRenderer.invoke('chat:setNotice', enabled),
+        viewing: (view) => ipcRenderer.invoke('chat:viewing', view),
+        onNoticeOpen: (callback) => ipcRenderer.on('chatNotice:openChat', (event, key) => callback(key)),
         send: (payload) => ipcRenderer.invoke('chat:send', payload),
         clear: () => ipcRenderer.invoke('chat:clear')
     },

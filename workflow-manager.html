@@ -334,6 +334,16 @@
         /* Team-Chat: Symbol in der Kopfzeile, Fenster rechts darunter */
         #chatPanelContainer { position: fixed; top: 5.75rem; right: 1rem; width: 24rem; max-width: calc(100vw - 2rem); z-index: 40; border: 1px solid #e2e8f0; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22); }
         body.dark #chatPanelContainer { border-color: #475569; }
+        #chatTabs:not(.hidden) { display: flex; gap: 0.25rem; overflow-x: auto; margin-bottom: 0.5rem; padding-bottom: 2px; }
+        .chat-tab { display: flex; flex-shrink: 0; align-items: center; border: 1px solid #dbe2ea; border-radius: 8px; font-size: 0.75rem; color: #475569; }
+        .chat-tab button { padding: 0.2rem 0.5rem; }
+        .chat-tab button + button { padding-left: 0; }
+        .chat-tab.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+        .chat-tab-unread { display: inline-block; min-width: 1rem; margin-left: 0.3rem; padding: 0 0.25rem; border-radius: 9999px; background: #ef4444; color: #ffffff; font-size: 0.625rem; font-weight: 700; }
+        body.dark .chat-tab { border-color: #3b4a61; color: #cbd5e1; }
+        body.dark .chat-tab.active { border-color: #2563eb; color: #ffffff; }
+        #chatUserPicker button { display: block; width: 100%; padding: 0.3rem 0.6rem; text-align: left; }
+        #chatUserPicker button:hover { background: rgba(37, 99, 235, 0.14); }
         #chatNewBadge { position: absolute; top: -5px; right: -5px; min-width: 1.1rem; padding: 0 0.3rem; border-radius: 9999px; background: #ef4444; color: #ffffff; font-size: 0.6875rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
     </style>
 </head>
@@ -423,9 +433,12 @@
         <div class="flex items-center justify-between mb-2">
             <h3 class="text-sm font-bold text-gray-700 flex items-center gap-2">
                 <i data-lucide="message-circle" class="w-4 h-4 text-purple-500"></i>
-                Team-Chat
+                Chat
             </h3>
             <div class="flex items-center gap-3">
+                <button onclick="toggleChatUserPicker(event)" id="chatNewDirectBtn" title="Direktchat öffnen" aria-label="Direktchat öffnen" class="text-gray-400 hover:text-gray-600 transition">
+                    <i data-lucide="user-plus" class="w-4 h-4"></i>
+                </button>
                 <button onclick="loadChatMessages()" title="Aktualisieren" class="text-gray-400 hover:text-gray-600 transition">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i>
                 </button>
@@ -433,6 +446,14 @@
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
+        </div>
+        <div id="chatUserPicker" class="hidden border border-gray-200 rounded mb-2 overflow-y-auto text-sm" style="max-height: 11rem;"></div>
+        <div id="chatTabs" class="hidden"></div>
+        <div id="chatDirectBar" class="hidden flex items-center justify-between text-[10px] text-gray-500 mb-1">
+            <span id="chatDirectHint"></span>
+            <button onclick="promptClearChat(activeChatTab)" id="chatDirectDeleteBtn" title="Diesen Chat löschen" aria-label="Diesen Chat löschen" class="text-gray-400 hover:text-gray-600 transition">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+            </button>
         </div>
         <div id="chatBody" class="flex flex-col min-h-0" style="height: 320px;">
             <div id="chatMessagesList" class="flex-1 overflow-y-auto space-y-1.5 text-sm border border-gray-100 rounded p-2 bg-gray-50">
@@ -447,6 +468,10 @@
                 </button>
             </div>
         </div>
+        <label class="flex items-center gap-2 mt-2 text-xs text-gray-500 cursor-pointer select-none" title="Gilt nur für diesen PC">
+            <input type="checkbox" id="chatNoticeCheckbox" checked onchange="saveChatNotice(this.checked)">
+            <span>Benachrichtigung unten rechts anzeigen</span>
+        </label>
     </div>
 
     <!-- ========================================= -->
@@ -1235,9 +1260,9 @@
                         <input type="checkbox" id="admin_chat_enabled" onchange="toggleChatEnabled()" class="w-4 h-4 accent-purple-600 cursor-pointer">
                         <span class="text-sm text-gray-700">Chat für alle Nutzer aktiviert</span>
                     </label>
-                    <p class="text-xs text-gray-500 mb-3">Löscht den kompletten Chat-Verlauf für ALLE Nutzer unwiderruflich - danach beginnt ein neuer, leerer Verlauf.</p>
+                    <p class="text-xs text-gray-500 mb-3">Löscht den Verlauf des Team-Chats für ALLE Nutzer unwiderruflich. Direktchats bleiben erhalten.</p>
                     <button onclick="promptClearChat()" class="w-full bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
-                        <i data-lucide="trash-2" class="w-4 h-4"></i> Chat komplett löschen
+                        <i data-lucide="trash-2" class="w-4 h-4"></i> Team-Chat löschen
                     </button>
                     </div>
                 </div>
@@ -1780,8 +1805,8 @@
                 <div class="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i data-lucide="alert-triangle" class="w-6 h-6 text-red-600"></i>
                 </div>
-                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Chat komplett löschen?</h3>
-                <p class="text-sm text-center text-gray-500 mb-6">Der gesamte Chat-Verlauf wird für ALLE Nutzer unwiderruflich gelöscht. Ein neuer, leerer Verlauf beginnt danach.</p>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-2" id="clearChatTitle">Team-Chat löschen?</h3>
+                <p class="text-sm text-center text-gray-500 mb-6" id="clearChatText"></p>
                 <div class="flex gap-2">
                     <button onclick="document.getElementById('clearChatModal').classList.add('hidden')" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
                     <button onclick="executeClearChat()" class="flex-1 py-2 rounded bg-red-500 text-white hover:bg-red-600 transition font-medium">Ja, löschen</button>
@@ -10030,10 +10055,37 @@
         // TEAM-CHAT (BETA) - eigene Chat.sqlite, siehe db.js/main.js
         // ==========================================
         let chatPollingInterval = null;
+        let lastChatViewSignature = '';
+
+        // Dem Hauptprozess sagen, welcher Chat sichtbar ist (dafuer keine Meldung).
+        function reportChatView() {
+            const view = { open: !chatCollapsed, tab: activeChatTab };
+            const signature = JSON.stringify(view);
+            if (signature === lastChatViewSignature) return;
+            lastChatViewSignature = signature;
+            window.electronAPI.chat.viewing(view);
+        }
+
+        async function saveChatNotice(enabled) {
+            const result = await window.electronAPI.chat.setNotice(enabled);
+            if (!result.success) showToast(result.error);
+        }
+
+        // Klick auf die Meldung: Chatfenster oeffnen und zum Chat wechseln.
+        async function openChatFromNotice(name) {
+            if (!lastChatEnabledState) return;
+            if (name && !chatOpenTabs.includes(name)) { chatOpenTabs.push(name); saveChatTabs(); }
+            if (chatCollapsed) toggleChatCollapse();
+            await switchChatTab(name);
+        }
 
         function startChatPolling() {
             if (chatPollingInterval) return; // schon aktiv
             chatPollingInterval = setInterval(loadChatMessages, 5000);
+            window.electronAPI.chat.onNoticeOpen(openChatFromNotice);
+            window.electronAPI.chat.getNotice().then(result => {
+                if (result.success) document.getElementById('chatNoticeCheckbox').checked = result.data !== false;
+            });
         }
 
         let lastChatMessagesSignature = null; // verhindert unnoetiges Neuzeichnen (Flackern) beim Polling
@@ -10042,7 +10094,7 @@
             const list = document.getElementById('chatMessagesList');
 
             if (!messages || messages.length === 0) {
-                const emptySignature = 'empty';
+                const emptySignature = `empty:${activeChatTab}`;
                 if (emptySignature === lastChatMessagesSignature) return;
                 lastChatMessagesSignature = emptySignature;
                 list.innerHTML = '<p class="text-xs text-gray-400 text-center mt-4">Noch keine Nachrichten - schreib die erste!</p>';
@@ -10052,7 +10104,7 @@
             // Nur neu zeichnen, wenn sich die Nachrichten seit dem letzten Mal
             // tatsaechlich veraendert haben - sonst flackert die Liste bei jedem
             // Poll (alle 5s) sichtbar auf, obwohl keine neue Nachricht da ist.
-            const signature = JSON.stringify(messages.map(m => m.id));
+            const signature = JSON.stringify([activeChatTab, messages.map(m => m.id)]);
             if (signature === lastChatMessagesSignature) return;
             lastChatMessagesSignature = signature;
 
@@ -10087,8 +10139,12 @@
         let lastChatEnabledState = null; // verhindert unnoetiges Ein-/Ausblenden des Panels beim Polling
 
         async function loadChatMessages() {
-            const result = await window.electronAPI.chat.list();
+            const tab = activeChatTab;
+            const sent = chatSentCount;
+            const result = await window.electronAPI.chat.list({ partner: tab });
             if (!result.success) return; // stiller Fehlschlag (z.B. kurzzeitige Netzlaufwerk-Sperre) - naechster Poll versucht's erneut
+            if (tab !== activeChatTab) return; // inzwischen umgeschaltet - der neue Aufruf zeichnet
+            if (sent !== chatSentCount) return; // inzwischen gesendet - Stand ist ueberholt
 
             if (result.data.enabled !== lastChatEnabledState) {
                 lastChatEnabledState = result.data.enabled;
@@ -10102,7 +10158,9 @@
 
             const messages = result.data.messages;
             chatMessageIds = messages.map(m => m.id);
-            renderChatMessages(messages);
+            applyChatOverview(result.data);
+            if (tab !== activeChatTab) return; // Reiter wurde gerade geschlossen
+            renderChatMessages(tab ? (result.data.direct || []) : messages);
 
             latestChatMessageId = messages.length > 0 ? messages[messages.length - 1].id : null;
 
@@ -10123,22 +10181,175 @@
             // Ist der Chat gerade aufgeklappt UND das Nachrichtenfeld fokussiert,
             // gilt eine neue Nachricht direkt als gelesen (kein unnoetiges Blinken,
             // waehrend man ohnehin gerade selbst im Chat schreibt).
-            const inputHasFocus = document.activeElement === document.getElementById('chatMessageInput');
-            if (hasUnread && !chatCollapsed && inputHasFocus) {
-                lastSeenChatMessageId = latestChatMessageId;
-                badge.classList.add('hidden');
-                return;
+            // Liegt das Programm im Hintergrund, bleibt sie ungelesen.
+            const inputHasFocus = document.hasFocus() && document.activeElement === document.getElementById('chatMessageInput');
+            if (!chatCollapsed && inputHasFocus) {
+                if (activeChatTab) markDirectChatRead(activeChatTab);
+                else if (hasUnread) lastSeenChatMessageId = latestChatMessageId;
             }
 
             // Ist die zuletzt gesehene Nachricht nicht mehr in der Liste, zaehlen alle.
-            const unread = chatMessageIds.length - 1 - chatMessageIds.indexOf(lastSeenChatMessageId);
-            badge.textContent = unread > 99 ? '99+' : String(unread || '');
-            badge.classList.toggle('hidden', !hasUnread);
+            const teamUnread = lastSeenChatMessageId === latestChatMessageId ? 0
+                : chatMessageIds.length - 1 - chatMessageIds.indexOf(lastSeenChatMessageId);
+            const total = teamUnread + Object.values(chatPartners).reduce((sum, p) => sum + p.unread, 0);
+            badge.textContent = total > 99 ? '99+' : String(total || '');
+            badge.classList.toggle('hidden', !total);
+            renderChatTabs(teamUnread);
         }
 
         function markChatAsRead() {
-            lastSeenChatMessageId = latestChatMessageId;
-            document.getElementById('chatNewBadge').classList.add('hidden');
+            if (activeChatTab) markDirectChatRead(activeChatTab);
+            else lastSeenChatMessageId = latestChatMessageId;
+            updateChatNewMessageIndicator();
+        }
+
+        // ---------- Direktchats ----------
+        // activeChatTab: '' = Team, sonst Kontoname. Welche Reiter offen sind,
+        // merkt sich dieser PC je Konto; der Lesestand liegt in der Chat-Datenbank.
+        let activeChatTab = '';
+        let chatMe = '';
+        let chatOpenTabs = [];
+        let chatPartners = {};
+        let lastChatTabsSignature = null;
+        const chatDrafts = {};
+        const chatReadUpTo = {};
+        let chatSentCount = 0;
+        let lastShownChatTab = null;
+
+        function saveChatTabs() {
+            localStorage.setItem(`chatOpenTabs:${chatMe}`, JSON.stringify(chatOpenTabs));
+        }
+
+        function applyChatOverview(data) {
+            const previous = chatPartners;
+            const known = new Set((data.partners || []).map(p => p.partner));
+            if (!chatMe && data.me) {
+                chatMe = data.me;
+                try { chatOpenTabs = JSON.parse(localStorage.getItem(`chatOpenTabs:${chatMe}`)) || []; } catch (e) { chatOpenTabs = []; }
+                // Leere oder inzwischen geloeschte Chats nicht wieder oeffnen.
+                chatOpenTabs = chatOpenTabs.filter(name => known.has(name));
+            }
+            // Eine schon laufende Abfrage kennt den neuen Lesestand noch nicht - sonst
+            // ginge ein gerade geschlossener Reiter sofort wieder auf.
+            chatPartners = Object.fromEntries((data.partners || []).map(p =>
+                [p.partner, p.lastId <= (chatReadUpTo[p.partner] || 0) ? { ...p, unread: 0 } : p]));
+            // Schreibt jemand, erscheint der Reiter von selbst (ohne umzuschalten).
+            const neu = Object.values(chatPartners).filter(p => p.unread > 0 && !chatOpenTabs.includes(p.partner));
+            if (neu.length) {
+                chatOpenTabs.push(...neu.map(p => p.partner));
+                saveChatTabs();
+            }
+            // Hatte Nachrichten und ist jetzt weg: Der andere hat den Chat geloescht.
+            const deleted = chatOpenTabs.filter(name => previous[name] && !known.has(name));
+            if (deleted.length) {
+                chatOpenTabs = chatOpenTabs.filter(name => !deleted.includes(name));
+                saveChatTabs();
+                showToast(`Chat mit ${deleted.join(', ')} wurde gelöscht.`);
+                if (deleted.includes(activeChatTab)) switchChatTab('', true);
+            }
+        }
+
+        function markDirectChatRead(partner) {
+            const info = chatPartners[partner];
+            if (!info || !info.unread) return;
+            info.unread = 0;
+            chatReadUpTo[partner] = info.lastId;
+            window.electronAPI.chat.markRead({ partner, lastId: info.lastId });
+        }
+
+        function renderChatTabs(teamUnread = 0) {
+            const bar = document.getElementById('chatDirectBar');
+            bar.classList.toggle('hidden', !activeChatTab);
+            document.getElementById('chatDirectHint').textContent = activeChatTab ? `Nur du und ${activeChatTab}` : '';
+
+            const tabs = document.getElementById('chatTabs');
+            const signature = JSON.stringify([activeChatTab, teamUnread, chatOpenTabs.map(n => [n, chatPartners[n]?.unread || 0])]);
+            if (signature === lastChatTabsSignature) return;
+            lastChatTabsSignature = signature;
+            tabs.classList.toggle('hidden', !chatOpenTabs.length);
+            const scrollLeft = tabs.scrollLeft;
+            tabs.textContent = '';
+            const button = (text, onclick, title) => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = text;
+                b.onclick = onclick;
+                if (title) b.title = title;
+                return b;
+            };
+            ['', ...chatOpenTabs].forEach(name => {
+                const tab = document.createElement('div');
+                tab.className = 'chat-tab' + (name === activeChatTab ? ' active' : '');
+                const label = button(name || 'Team', () => switchChatTab(name));
+                const unread = name ? (chatPartners[name]?.unread || 0) : teamUnread;
+                if (unread) {
+                    const count = document.createElement('span');
+                    count.className = 'chat-tab-unread';
+                    count.textContent = unread > 99 ? '99+' : unread;
+                    label.appendChild(count);
+                }
+                tab.appendChild(label);
+                if (name) tab.appendChild(button('✕', () => closeChatTab(name), 'Chat schließen'));
+                tabs.appendChild(tab);
+            });
+            tabs.scrollLeft = scrollLeft;
+            if (activeChatTab !== lastShownChatTab) {
+                lastShownChatTab = activeChatTab;
+                tabs.querySelector('.active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }
+        }
+
+        // quiet: automatisch umgeschaltet - Cursor und Lesestand nicht anfassen.
+        async function switchChatTab(name, quiet = false) {
+            const input = document.getElementById('chatMessageInput');
+            // Entwurf je Reiter behalten - sonst landet Privates versehentlich im Team.
+            chatDrafts[activeChatTab] = input.value;
+            activeChatTab = name;
+            reportChatView();
+            input.value = chatDrafts[name] || '';
+            document.getElementById('chatUserPicker').classList.add('hidden');
+            const list = document.getElementById('chatMessagesList');
+            list.textContent = '';
+            lastChatMessagesSignature = null;
+            await loadChatMessages();
+            if (activeChatTab !== name) return;
+            list.scrollTop = list.scrollHeight;
+            if (quiet) return;
+            markChatAsRead();
+            input.focus();
+        }
+
+        function closeChatTab(name) {
+            markDirectChatRead(name); // sonst oeffnet er sich sofort wieder
+            chatOpenTabs = chatOpenTabs.filter(n => n !== name);
+            delete chatDrafts[name];
+            saveChatTabs();
+            if (activeChatTab === name) {
+                document.getElementById('chatMessageInput').value = '';
+                switchChatTab('').then(() => delete chatDrafts[name]);
+            } else {
+                updateChatNewMessageIndicator();
+            }
+        }
+
+        async function toggleChatUserPicker(event) {
+            event.stopPropagation();
+            const picker = document.getElementById('chatUserPicker');
+            if (!picker.classList.contains('hidden')) { picker.classList.add('hidden'); return; }
+            const result = await window.electronAPI.chat.users();
+            if (!result.success) { showToast(result.error); return; }
+            picker.textContent = result.data.length ? '' : 'Keine weiteren Konten vorhanden.';
+            result.data.forEach(name => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.textContent = name;
+                b.onclick = () => {
+                    if (!chatOpenTabs.includes(name)) { chatOpenTabs.push(name); saveChatTabs(); }
+                    switchChatTab(name);
+                };
+                picker.appendChild(b);
+            });
+            picker.classList.remove('hidden');
         }
 
         let chatCollapsed = true; // Chat-Fenster ist beim App-Start geschlossen
@@ -10147,6 +10358,7 @@
         function toggleChatCollapse() {
             chatCollapsed = !chatCollapsed;
             document.getElementById('chatPanelContainer').classList.toggle('hidden', chatCollapsed);
+            reportChatView();
             if (chatCollapsed) return;
             markChatAsRead(); // Oeffnen zaehlt als "gelesen"
             const list = document.getElementById('chatMessagesList');
@@ -10168,16 +10380,25 @@
             // eingeloggte Kontoname (siehe resolveIdentity).
             const username = resolveIdentity();
 
-            const result = await window.electronAPI.chat.send({ kuerzel: username, message });
+            const partner = activeChatTab;
+            const result = await window.electronAPI.chat.send({ kuerzel: username, message, partner });
             if (!result.success) {
                 showToast(result.error);
                 return;
             }
+            chatSentCount++;
+            // Sofort als vorhandenes Gespraech merken, damit ein Loeschen durch den
+            // anderen auch vor der naechsten Abfrage erkannt wird.
+            if (partner) chatPartners[partner] = { partner, unread: 0, ...chatPartners[partner], lastId: result.data.at(-1).id };
+            if (partner !== activeChatTab) { chatDrafts[partner] = ''; return; }
             messageInput.value = "";
             renderChatMessages(result.data);
-            latestChatMessageId = result.data.length > 0 ? result.data[result.data.length - 1].id : latestChatMessageId;
-            lastSeenChatMessageId = latestChatMessageId; // eigene Nachricht gilt sofort als "gelesen"
-            document.getElementById('chatNewBadge').classList.add('hidden');
+            if (!partner) {
+                chatMessageIds = result.data.map(m => m.id);
+                latestChatMessageId = result.data.length > 0 ? result.data[result.data.length - 1].id : latestChatMessageId;
+                lastSeenChatMessageId = latestChatMessageId; // eigene Nachricht gilt sofort als "gelesen"
+            }
+            updateChatNewMessageIndicator();
             document.getElementById('chatMessagesList').scrollTop = document.getElementById('chatMessagesList').scrollHeight;
         }
 
@@ -10187,18 +10408,33 @@
             }
         }
 
-        function promptClearChat() {
+        let clearChatPartner = ''; // '' = Team-Chat (Einstellungen), sonst ein Direktchat
+
+        function promptClearChat(partner = '') {
+            clearChatPartner = partner;
+            document.getElementById('clearChatTitle').textContent = partner ? 'Diesen Chat löschen?' : 'Team-Chat löschen?';
+            document.getElementById('clearChatText').textContent = partner
+                ? `Der Verlauf zwischen dir und ${partner} wird für beide unwiderruflich gelöscht.`
+                : 'Der Verlauf des Team-Chats wird für ALLE Nutzer unwiderruflich gelöscht. Direktchats bleiben erhalten.';
             document.getElementById('clearChatModal').classList.remove('hidden');
         }
 
         async function executeClearChat() {
-            const result = await window.electronAPI.chat.clear();
+            const result = clearChatPartner
+                ? await window.electronAPI.chat.deleteDirect({ partner: clearChatPartner })
+                : await window.electronAPI.chat.clear();
             document.getElementById('clearChatModal').classList.add('hidden');
             if (!result.success) {
                 showToast(result.error);
                 return;
             }
-            showToast("Chat-Verlauf wurde geleert.");
+            if (clearChatPartner) {
+                delete chatPartners[clearChatPartner];
+                closeChatTab(clearChatPartner);
+                showToast(`Chat mit ${clearChatPartner} wurde gelöscht.`);
+                return;
+            }
+            showToast("Team-Chat wurde geleert.");
             await loadChatMessages();
         }
 

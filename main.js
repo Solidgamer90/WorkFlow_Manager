@@ -1,6 +1,7 @@
 // Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net } = require('electron');
 const path = require('path');
+const { createChatNotice } = require('./chatNotice.js');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
@@ -1567,6 +1568,7 @@ async function createWindow() {
             nodeIntegration: false
         }
     });
+    chatNotice.start(win);
 
     const ready = new Promise((resolve, reject) => {
         let settled = false;
@@ -2826,7 +2828,7 @@ ipcMain.handle('admin:changePassword', (event, newPlainPassword) => {
 // ==========================================
 // IPC HANDLER: Team-Chat (BETA - eigene Chat.sqlite, siehe db.js)
 // ==========================================
-ipcMain.handle('chat:list', async () => {
+ipcMain.handle('chat:list', async (event, { partner } = {}) => {
     return safeDbCall(async () => {
         // Frisch nachladen, damit ein zwischenzeitliches Ein-/Ausschalten durch
         // einen Admin (auf einem anderen PC) beim naechsten Poll erkannt wird.
@@ -2836,11 +2838,20 @@ ipcMain.handle('chat:list', async () => {
         if (!enabled) {
             return { enabled: false, messages: [] };
         }
-        return { enabled: true, messages: await dbFunctions.getChatMessages(chatDb) };
+        // Direktchats: Absender/Empfaenger kommt immer aus der Anmeldung, nie aus
+        // der Oberflaeche - so sieht jeder nur die eigenen Gespraeche.
+        const me = getCurrentUsername();
+        return {
+            enabled: true,
+            messages: await dbFunctions.getChatMessages(chatDb),
+            me,
+            partners: me ? await dbFunctions.getDirectOverview(chatDb, me) : [],
+            direct: me && partner ? await dbFunctions.getDirectMessages(chatDb, me, String(partner)) : null
+        };
     });
 });
 
-ipcMain.handle('chat:send', async (event, { kuerzel, message } = {}) => {
+ipcMain.handle('chat:send', async (event, { kuerzel, message, partner } = {}) => {
     return safeDbCall(async () => {
         const freshConfig = loadConfigReadOnly();
         if (freshConfig) currentConfig = freshConfig;
@@ -2855,13 +2866,77 @@ ipcMain.handle('chat:send', async (event, { kuerzel, message } = {}) => {
         // bleibt trotzdem sinnvoll (Layout-Schutz gegen absurd lange Werte).
         const trimmedKuerzel = String(kuerzel || '').trim().slice(0, 64);
         const trimmedMessage = String(message || '').trim().slice(0, 1000);
-        if (!trimmedKuerzel) throw new Error('Kontoname ist erforderlich, um eine Nachricht zu senden.');
         if (!trimmedMessage) throw new Error('Nachricht darf nicht leer sein.');
+        if (partner) {
+            const me = getCurrentUsername();
+            const account = await requireAccount(partner);
+            if (!me || account.username === me) throw new Error('Direktnachrichten gehen nur an andere Konten.');
+            return dbFunctions.addDirectMessage(chatDb, { sender: me, recipient: account.username, message: trimmedMessage });
+        }
+        if (!trimmedKuerzel) throw new Error('Kontoname ist erforderlich, um eine Nachricht zu senden.');
         return dbFunctions.addChatMessage(chatDb, { kuerzel: trimmedKuerzel, message: trimmedMessage });
     });
 });
 
-// Loescht den kompletten Chat-Verlauf (Admin-Bereich). Die Berechtigung
+// Auswahlliste fuer Direktchats: nur die Kontonamen, ohne das eigene.
+ipcMain.handle('chat:users', () => {
+    return safeDbCall(async () => {
+        const me = getCurrentUsername();
+        return (await dbFunctions.listAccountsSafe(accountsDb)).map(a => a.username).filter(name => name !== me);
+    });
+});
+
+ipcMain.handle('chat:markRead', (event, { partner, lastId } = {}) => {
+    return safeDbCall(async () => {
+        const me = getCurrentUsername();
+        if (me && partner && Number.isInteger(lastId)) await dbFunctions.markDirectRead(chatDb, me, String(partner), lastId);
+        return true;
+    });
+});
+
+// Eigenen Direktchat fuer beide Seiten loeschen - darf jeder der beiden, ohne Admin.
+ipcMain.handle('chat:deleteDirect', (event, { partner } = {}) => {
+    return safeDbCall(async () => {
+        await dbFunctions.clearDirectChat(chatDb, getCurrentUsername(), String(partner || ''));
+        return true;
+    });
+});
+
+// Meldungsfenster unten rechts bei neuen Nachrichten (siehe chatNotice.js).
+// Abschaltbar unter dem Chatfenster, gemerkt je PC (local-settings.json).
+const isChatNoticeEnabled = () => loadLocalSettings().chatNotice !== false;
+
+async function loadChatNoticeData() {
+    const me = getCurrentUsername();
+    if (!me || !chatDb) return null;
+    const config = loadConfigReadOnly();
+    if (config && config.chatEnabled === false) return { off: true };
+    const loaded = await safeDbCall(async () => ({
+        me,
+        team: await dbFunctions.getChatMessages(chatDb),
+        direct: await dbFunctions.getUnreadDirect(chatDb, me)
+    }));
+    return loaded.success ? loaded.data : null;
+}
+
+const chatNotice = createChatNotice({
+    electron: require('electron'), BrowserWindow, ipcMain, appDir: __dirname,
+    load: loadChatNoticeData, isEnabled: isChatNoticeEnabled, isDark: () => isDarkModePreferred()
+});
+
+ipcMain.handle('chat:getNotice', () => ({ success: true, data: isChatNoticeEnabled() }));
+ipcMain.handle('chat:setNotice', (event, enabled) => {
+    try {
+        saveLocalSettings({ chatNotice: !!enabled });
+        chatNotice.check();
+        return { success: true, data: !!enabled };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+});
+ipcMain.handle('chat:viewing', (event, view) => chatNotice.setView(view));
+
+// Loescht den Verlauf des Team-Chats (Admin-Bereich). Die Berechtigung
 // wird bewusst auch im Main-Prozess geprueft; der Renderer ist keine
 // Sicherheitsgrenze.
 ipcMain.handle('chat:clear', async () => {
@@ -3934,6 +4009,11 @@ ipcMain.handle('accounts:create', (event, { username, password }) => {
         } catch (err) {
             await dbFunctions.deleteAccount(accountsDb, created); // kein Konto ohne Rechte zuruecklassen
             throw err;
+        }
+        try {
+            await dbFunctions.deleteDirectChatsOfUser(chatDb, created);
+        } catch (err) {
+            console.error('[Chat] Alte Direktchats konnten nicht entfernt werden:', err.message);
         }
         return created;
     });

@@ -2398,6 +2398,23 @@ function initChatDatabase(dbPath, dbKey) {
             created_at TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_chat_messages_created_at ON chat_messages(created_at);
+        -- Direktchats stehen bewusst in eigenen Tabellen: Aeltere Versionen lesen
+        -- chat_messages komplett und wuerden private Nachrichten sonst im Team-Chat zeigen.
+        CREATE TABLE IF NOT EXISTS chat_direct_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            sender TEXT NOT NULL,
+            recipient TEXT NOT NULL,
+            message TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_chat_direct_recipient ON chat_direct_messages(recipient, sender, id);
+        CREATE INDEX IF NOT EXISTS idx_chat_direct_sender ON chat_direct_messages(sender, recipient, id);
+        CREATE TABLE IF NOT EXISTS chat_direct_read (
+            username TEXT NOT NULL,
+            partner TEXT NOT NULL,
+            last_read_id INTEGER NOT NULL,
+            PRIMARY KEY (username, partner)
+        );
     `);
 
         return db;
@@ -2434,10 +2451,85 @@ function addChatMessage(chatDb, { kuerzel, message }) {
     }, 'addChatMessage');
 }
 
+// Loescht nur den Team-Chat (Einstellungen, nur Admin) - Direktchats bleiben.
 function clearChat(chatDb) {
     return withRetry(() => {
         chatDb.prepare('DELETE FROM chat_messages').run();
     }, 'clearChat');
+}
+
+// Beide Richtungen eines Gespraechs; Platzhalter: ich, Partner, Partner, ich.
+const CHAT_PAIR = '((sender = ? AND recipient = ?) OR (sender = ? AND recipient = ?))';
+
+function getDirectMessages(chatDb, me, partner) {
+    return withRetry(() => chatDb.prepare(
+        `SELECT id, sender AS kuerzel, message, created_at FROM chat_direct_messages WHERE ${CHAT_PAIR} ORDER BY id ASC`
+    ).all(me, partner, partner, me), 'getDirectMessages');
+}
+
+// Alle Gespraeche eines Nutzers mit der Anzahl noch ungelesener Nachrichten.
+function getDirectOverview(chatDb, me) {
+    return withRetry(() => chatDb.prepare(`
+        SELECT m.partner, MAX(m.id) AS lastId,
+               SUM(CASE WHEN m.incoming = 1 AND m.id > COALESCE(r.last_read_id, 0) THEN 1 ELSE 0 END) AS unread
+        FROM (
+            SELECT id, sender AS partner, 1 AS incoming FROM chat_direct_messages WHERE recipient = ?
+            UNION ALL
+            SELECT id, recipient AS partner, 0 AS incoming FROM chat_direct_messages WHERE sender = ?
+        ) m
+        LEFT JOIN chat_direct_read r ON r.username = ? AND r.partner = m.partner
+        GROUP BY m.partner ORDER BY lastId ASC
+    `).all(me, me, me), 'getDirectOverview');
+}
+
+// Ungelesenes je Partner mit der neuesten Nachricht (fuer die Meldung unten rechts).
+function getUnreadDirect(chatDb, me) {
+    return withRetry(() => chatDb.prepare(`
+        SELECT m.sender AS partner, COUNT(*) AS unread, MAX(m.id) AS lastId, m.message
+        FROM chat_direct_messages m
+        LEFT JOIN chat_direct_read r ON r.username = ? AND r.partner = m.sender
+        WHERE m.recipient = ? AND m.id > COALESCE(r.last_read_id, 0)
+        GROUP BY m.sender
+    `).all(me, me), 'getUnreadDirect');
+}
+
+function addDirectMessage(chatDb, { sender, recipient, message }) {
+    return withRetry(() => {
+        chatDb.transaction(() => {
+            chatDb.prepare('INSERT INTO chat_direct_messages (sender, recipient, message, created_at) VALUES (?, ?, ?, ?)')
+                .run(sender, recipient, message, new Date().toISOString());
+            // Je Gespraech bleiben die neuesten CHAT_MAX_MESSAGES Nachrichten.
+            chatDb.prepare(`DELETE FROM chat_direct_messages WHERE id IN (
+                SELECT id FROM chat_direct_messages WHERE ${CHAT_PAIR} ORDER BY id DESC LIMIT -1 OFFSET ?)`)
+                .run(sender, recipient, recipient, sender, CHAT_MAX_MESSAGES);
+        })();
+        return getDirectMessages(chatDb, sender, recipient);
+    }, 'addDirectMessage');
+}
+
+function markDirectRead(chatDb, me, partner, lastId) {
+    return withRetry(() => {
+        chatDb.prepare(`INSERT INTO chat_direct_read (username, partner, last_read_id) VALUES (?, ?, ?)
+            ON CONFLICT(username, partner) DO UPDATE SET last_read_id = MAX(last_read_id, excluded.last_read_id)`)
+            .run(me, partner, lastId);
+    }, 'markDirectRead');
+}
+
+function clearDirectChat(chatDb, me, partner) {
+    return withRetry(() => {
+        chatDb.prepare(`DELETE FROM chat_direct_messages WHERE ${CHAT_PAIR}`).run(me, partner, partner, me);
+    }, 'clearDirectChat');
+}
+
+// Beim Anlegen eines Kontos: Ein neues Konto darf nicht die Direktchats eines
+// frueher geloeschten Kontos mit gleichem Namen uebernehmen.
+function deleteDirectChatsOfUser(chatDb, username) {
+    return withRetry(() => {
+        chatDb.transaction(() => {
+            chatDb.prepare('DELETE FROM chat_direct_messages WHERE sender = ? OR recipient = ?').run(username, username);
+            chatDb.prepare('DELETE FROM chat_direct_read WHERE username = ? OR partner = ?').run(username, username);
+        })();
+    }, 'deleteDirectChatsOfUser');
 }
 
 // ==========================================
@@ -3424,6 +3516,13 @@ module.exports = {
     getChatMessages,
     addChatMessage,
     clearChat,
+    getDirectMessages,
+    getDirectOverview,
+    getUnreadDirect,
+    addDirectMessage,
+    markDirectRead,
+    clearDirectChat,
+    deleteDirectChatsOfUser,
     initUsersDatabase,
     recordUserHeartbeat,
     getUserSessions,

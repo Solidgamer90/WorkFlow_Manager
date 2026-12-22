@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<!-- Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE. -->
+<!-- Meldungsfenster unten rechts fuer neue Chatnachrichten (siehe chatNotice.js). -->
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Workflow Manager - Meldung</title>
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0; overflow: hidden; user-select: none;
+            font-family: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+        }
+        body { background: #ffffff; color: #1e293b; }
+        #card { border: 1px solid #bfdbfe; border-top: 4px solid #2563eb; }
+        header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 4px 14px; }
+        h1 { font-size: 13px; font-weight: 700; margin: 0; }
+        button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+        #closeBtn { font-size: 16px; line-height: 1; padding: 4px 8px; border-radius: 6px; color: #64748b; }
+        #closeBtn:hover { background: #f1f5f9; }
+        .row { display: block; width: 100%; text-align: left; padding: 8px 14px; border-top: 1px solid #eef2f7; font-size: 13px; }
+        .row:hover { background: #eff6ff; }
+        .row span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .label { font-weight: 600; }
+        .meta { font-size: 12px; color: #64748b; }
+        html.dark body { color-scheme: dark; background: #1e293b; color: #e2e8f0; }
+        html.dark #card { border-color: #475569; border-top-color: #3b82f6; }
+        html.dark #closeBtn, html.dark .meta { color: #94a3b8; }
+        html.dark #closeBtn:hover, html.dark .row:hover { background: #334155; }
+        html.dark .row { border-top-color: #334155; }
+    </style>
+    <script>
+        if (new URLSearchParams(location.search).get('theme') === 'dark') document.documentElement.classList.add('dark');
+    </script>
+</head>
+<body>
+    <div id="card">
+        <header>
+            <h1 id="title"></h1>
+            <button type="button" id="closeBtn" title="Schließen">✕</button>
+        </header>
+        <div id="rows"></div>
+    </div>
+
+    <script>
+        // Nur textContent: Namen und Nachrichten sind Nutzereingaben.
+        function addLine(parent, className, text) {
+            const line = document.createElement('span');
+            line.className = className;
+            line.textContent = text;
+            parent.appendChild(line);
+        }
+
+        function render(data) {
+            if (!data || !data.total) return;
+            const messages = data.items.reduce((sum, item) => sum + item.count, 0);
+            document.getElementById('title').textContent = 'Workflow Manager · '
+                + (messages === 1 && !data.more ? 'Neue Nachricht' : 'Neue Nachrichten');
+            const rows = document.getElementById('rows');
+            rows.textContent = '';
+            data.items.forEach(item => {
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = 'row';
+                row.onclick = () => window.noticeAPI.open(item.key);
+                addLine(row, 'label', item.label + (item.count > 1 ? ` (${item.count})` : ''));
+                addLine(row, 'message', (item.from ? `${item.from}: ` : '') + item.message);
+                rows.appendChild(row);
+            });
+            if (data.more) {
+                const more = document.createElement('div');
+                more.className = 'row';
+                addLine(more, 'meta', `und ${data.more} weitere`);
+                rows.appendChild(more);
+            }
+            window.noticeAPI.resize(document.getElementById('card').offsetHeight);
+        }
+
+        document.getElementById('closeBtn').addEventListener('click', () => window.noticeAPI.dismiss());
+        window.noticeAPI.onItems(render);
+        window.noticeAPI.ready().then(render);
+    </script>
+</body>
+</html>
