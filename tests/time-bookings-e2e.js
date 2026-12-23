@@ -118,22 +118,30 @@ app.whenReady().then(async () => {
 
         // 2) Aendern und Entfernen ueber die Buttons in der Liste.
         r = await page(`
-            const hintShown = () => !document.getElementById('timeEntryUnsavedHint').classList.contains('hidden');
+            const hintEl = document.getElementById('timeEntryUnsavedHint');
+            const hintShown = () => !hintEl.classList.contains('hidden') && getComputedStyle(hintEl).visibility === 'visible';
             const row = [...document.querySelectorAll('#timeEntryTableBody tr')].find(tr => tr.querySelector('.booking-minutes').value === '15');
             const input = row.querySelector('.booking-minutes');
             const btn = row.querySelector('.booking-save');
+            btn.style.transition = 'none'; // Farbe sofort lesbar
+            const position = () => [input, btn, document.getElementById('timeEntryInput')].map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; });
+            const before = position();
             const initial = { orange: btn.classList.contains('booking-save-dirty'), hint: hintShown() };
             input.value = '22'; input.dispatchEvent(new Event('input'));
             const changed = { orange: btn.classList.contains('booking-save-dirty'), hint: hintShown(), bg: getComputedStyle(btn).backgroundColor };
+            const moved = JSON.stringify(position()) !== JSON.stringify(before);
+            const pill = !!input.dirtyPill && input.dirtyPill.getBoundingClientRect().width > 20;
             input.value = '15'; input.dispatchEvent(new Event('input'));
             const reverted = { orange: btn.classList.contains('booking-save-dirty'), hint: hintShown() };
             input.value = '20'; input.dispatchEvent(new Event('input'));
             btn.click();
             await new Promise(r => setTimeout(r, 400));
-            return { initial, changed, reverted, afterSave: hintShown(),
+            return { initial, changed, reverted, moved, pill, afterSave: hintShown(),
                      period: document.getElementById('timeEntryPeriodTotal').textContent, toast: __toasts.at(-1) };`);
         assert.deepEqual(r.initial, { orange: false, hint: false });
         assert.deepEqual(r.changed, { orange: true, hint: true, bg: 'rgb(249, 115, 22)' }, 'Speichern orange + Hinweis bei ungespeicherter Aenderung');
+        assert.equal(r.moved, false, 'Hinweis verschiebt keine Felder');
+        assert.equal(r.pill, true, 'Pille am geaenderten Minutenfeld');
         assert.deepEqual(r.reverted, { orange: false, hint: false }, 'alter Wert = keine Aenderung');
         assert.equal(r.afterSave, false, 'Hinweis nach dem Speichern weg');
         assert.deepEqual({ period: r.period, toast: r.toast }, { period: '50 Min', toast: 'Buchung geändert.' });

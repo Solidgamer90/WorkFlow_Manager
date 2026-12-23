@@ -31,8 +31,18 @@
         /* Ungespeicherte Aenderungen (wie in UnitHub/HintHub): Hinweis-Pille in der
            Kopfzeile der Einstellungs-Kachel bzw. neben dem Speichern-Knopf und
            oranger Speichern-Knopf. */
-        .settings-dirty-hint { display: none; margin-left: auto; margin-right: 0.75rem; font-size: 0.75rem; font-weight: 700; color: #ffffff; background: #f97316; border-radius: 9999px; padding: 0.125rem 0.625rem; white-space: nowrap; }
+        .settings-dirty-hint { display: none; margin: -0.25rem 0.75rem -0.25rem auto; font-size: 0.75rem; font-weight: 700; color: #ffffff; background: #f97316; border-radius: 9999px; padding: 0.125rem 0.625rem; white-space: nowrap; }
         .settings-dirty .settings-dirty-hint, .settings-dirty-hint.is-dirty { display: inline-block; }
+        /* Fester Platz fuer den Hinweis neben Ueberschrift/Bezeichnung: beeinflusst das
+           Layout nie (Felder und Knoepfe bleiben stehen). Reicht er nicht fuer den
+           Text, bleibt ein oranger Punkt. */
+        .dirty-hint-slot { flex: 1 1 0; min-width: 0.75rem; display: flex; align-items: center; container-type: inline-size; }
+        .dirty-hint-slot .settings-dirty-hint { margin: -0.25rem 0; }
+        @container (max-width: 12.5rem) {
+            .dirty-hint-slot .settings-dirty-hint { width: 0.625rem; height: 0.625rem; padding: 0; margin: 0; font-size: 0; }
+        }
+        /* Pille "geändert" am oberen Rand jedes geaenderten Felds. Schwebt, verschiebt also nie etwas. */
+        .dirty-pill { position: absolute; z-index: 5; margin: 0 !important; padding: 0 0.375rem; border-radius: 9999px; background: #f97316; color: #ffffff; font-size: 0.625rem; font-weight: 700; font-style: normal; line-height: 0.875rem; white-space: nowrap; pointer-events: none; }
         .settings-dirty button[onclick^="save"], .dirty-save-btn { background-color: #f97316 !important; border-color: #ea580c !important; color: #ffffff !important; }
         .settings-dirty button[onclick^="save"]:hover, .dirty-save-btn:hover { background-color: #ea580c !important; }
         /* Seitenspalte im Arbeitsschritt: Verlauf & Anhaenge */
@@ -271,7 +281,8 @@
 
         /* Buchungsfenster: "Speichern" einer Buchung mit ungespeicherter
            Aenderung - orange, hell wie dunkel (ueberschreibt text-indigo-600). */
-        .booking-save-dirty { background-color: #f97316; color: #fff !important; border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-weight: 600; }
+        .booking-save { border-radius: 0.25rem; padding: 0.125rem 0.5rem; font-weight: 600; } /* Masse immer gleich, sonst springt die Zeile */
+        .booking-save-dirty { background-color: #f97316; color: #fff !important; }
         .booking-save-dirty:hover { background-color: #ea580c; }
 
         /* Knoepfe der Startseite: .btn-line = leichter Rahmen ohne Fuellung,
@@ -543,12 +554,12 @@
             <!-- Editierbare Stammdaten -->
             <div class="bg-white p-4 rounded-lg shadow relative">
                 <div class="flex justify-between items-center" id="stammdatenHeaderRow">
-                    <h3 class="font-semibold text-gray-700 flex items-center gap-2">
-                        <i data-lucide="file-text" class="w-4 h-4 text-blue-500"></i> Stammdaten
-                        <span id="stammdatenDirtyHint" class="settings-dirty-hint" style="margin: 0;">Ungespeicherte Änderungen</span>
+                    <h3 style="flex: 1 1 auto;" class="font-semibold text-gray-700 flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-4 h-4 text-blue-500 flex-shrink-0"></i> Stammdaten
                         <!-- Kurzinfo, die nur im eingeklappten Zustand erscheint, damit
                              auch dann erkennbar bleibt, welcher Datensatz offen ist. -->
                         <span id="stammdatenCollapsedSummary" class="hidden text-xs font-normal text-gray-500 font-mono"></span>
+                        <span class="dirty-hint-slot"><span id="stammdatenDirtyHint" class="settings-dirty-hint" title="Ungespeicherte Änderungen">Ungespeicherte Änderungen</span></span>
                     </h3>
                     <div class="flex gap-2 items-center flex-wrap">
                         <button onclick="openExportOptions('pdf')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
@@ -696,7 +707,7 @@
                             <div class="flex-1 flex flex-col gap-4 min-h-0">
                                 <div>
                                     <label class="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">Titel / Kurzbeschreibung
-                                        <span id="entryDirtyHint" class="settings-dirty-hint" style="margin: 0;">Ungespeicherte Änderungen</span>
+                                        <span class="dirty-hint-slot"><span id="entryDirtyHint" class="settings-dirty-hint" title="Ungespeicherte Änderungen">Ungespeicherte Änderungen</span></span>
                                     </label>
                                     <input type="text" id="edit_title" class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
                                 </div>
@@ -3664,6 +3675,8 @@
                         saveBtn.dataset.bookingId = row.id;
                         saveBtn.classList.toggle('booking-save-dirty', dirty);
                         updateTimeEntryUnsavedHint();
+                        setDirtyPill(minutesEl, minutesEl.value !== String(row.minutes));
+                        setDirtyPill(workAtEl, !!workAtEl && workAtEl.value !== originalWorkAt);
                     };
                     minutesEl.addEventListener('input', markDirty);
                     if (workAtEl) {
@@ -3683,7 +3696,11 @@
         // Buchung ungespeicherte Aenderungen hat (orange "Speichern").
         function updateTimeEntryUnsavedHint() {
             const dirty = !!document.querySelector('#timeEntryTableBody .booking-save[data-dirty="1"]');
-            document.getElementById('timeEntryUnsavedHint').classList.toggle('hidden', !dirty);
+            const hint = document.getElementById('timeEntryUnsavedHint');
+            // Platz freihalten, solange es aenderbare Buchungen gibt: Sonst springt
+            // das mittig stehende Fenster samt Feldern beim ersten Tippen.
+            hint.classList.toggle('hidden', !document.querySelector('#timeEntryTableBody .booking-save'));
+            hint.style.visibility = dirty ? 'visible' : 'hidden';
         }
 
         function parseBookingMinutes(raw) {
@@ -7980,8 +7997,74 @@
             refreshDirtyIndicators();
         }
 
+        // Zeigt bzw. entfernt die Pille "geändert" an einem Feld (bei Haken an der Beschriftung).
+        function setDirtyPill(field, dirty) {
+            if (!field) return;
+            let pill = field.dirtyPill;
+            const anchor = field.type === 'checkbox' ? field.closest('label') || field : field;
+            if (!dirty || !anchor.offsetParent) {
+                if (pill) pill.remove();
+                field.dirtyPill = null;
+                return;
+            }
+            const parent = anchor.parentElement;
+            if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+            if (!pill || pill.parentElement !== parent) {
+                if (pill) pill.remove();
+                pill = field.dirtyPill = document.createElement('span');
+                pill.className = 'dirty-pill';
+                pill.dataset.for = field.id || '';
+                pill.textContent = 'geändert';
+                parent.appendChild(pill);
+            }
+            // offsetLeft/Top beziehen sich auf den (jetzt positionierten) Elternknoten.
+            const lift = field.type === 'checkbox' ? 11 : 8;
+            pill.style.top = `${anchor.offsetTop - lift}px`;
+            pill.style.left = `${Math.max(0, anchor.offsetLeft + anchor.offsetWidth - pill.offsetWidth - (field.type === 'checkbox' ? 0 : 6))}px`;
+        }
+
+        function refreshFieldPills(writable) {
+            const byId = id => document.getElementById(id);
+
+            const loaded = writable && currentBarcode && currentDataset;
+            const values = readStammdatenInputs('field_');
+            Object.keys(values).forEach(key => setDirtyPill(byId('field_' + key),
+                !!loaded && values[key] !== String(currentDataset[key] || '').replace(/[\r\n]/g, '').trim()));
+
+            const id = parseInt(byId('currentEntryId').value);
+            const entry = writable && currentDataset && currentDataset.eintraege.find(e => e.id === id);
+            const master = byId('edit_role_master'), slave = byId('edit_role_slave');
+            setDirtyPill(byId('edit_title'), !!entry && (entry.title || '') !== byId('edit_title').value);
+            setDirtyPill(byId('edit_text'), !!entry && (entry.text || '') !== byId('edit_text').value);
+            setDirtyPill(byId('edit_status'), !!entry && (entry.status || '') !== byId('edit_status').value);
+            setDirtyPill(master, !!entry && master.checked !== (entry.role === 'master'));
+            setDirtyPill(slave, !!entry && slave.checked !== (entry.role === 'slave'));
+
+            const header = byId('admin_header_info'), savedHeader = byId('headerInfoText');
+            if (header && savedHeader) setDirtyPill(header, writable && header.value.trim() !== savedHeader.textContent.trim());
+
+            if (stammdatenFieldSettingsFormBaseline !== null) {
+                const saved = JSON.parse(stammdatenFieldSettingsFormBaseline);
+                saved.forEach(([key, admin, required, overview, label]) => {
+                    const q = (attr) => document.querySelector(`#stammdatenFieldSettingsList [${attr}="${key}"]`);
+                    const box = (attr, old) => { const el = q(attr); setDirtyPill(el, writable && !!el && el.checked !== old); };
+                    box('data-field-key', admin);
+                    box('data-field-key-required', required);
+                    box('data-field-key-overview', overview);
+                    const name = q('data-field-key-label');
+                    setDirtyPill(name, writable && !!name && name.value.trim() !== label);
+                });
+            }
+
+            const target = byId('targetMinutesInput');
+            const targetEntry = targetMinutesModalEntryId !== null && currentDataset
+                && currentDataset.eintraege.find(e => e.id === targetMinutesModalEntryId);
+            setDirtyPill(target, writable && !!targetEntry && target.value.trim() !== String(Number(targetEntry.target_minutes) || ''));
+        }
+
         function refreshDirtyIndicators() {
             const writable = canWrite();
+            refreshFieldPills(writable);
 
             const headerCard = document.getElementById('headerInfoCard');
             const headerInput = document.getElementById('admin_header_info');
@@ -8017,6 +8100,7 @@
             // Auffangnetz fuer programmatische Aenderungen (Datensatz/Arbeitsschritt
             // laden, Speichern, Schreibrechte erteilt/entzogen).
             setInterval(refreshDirtyIndicators, 800);
+            window.addEventListener('resize', refreshDirtyIndicators);
             refreshDirtyIndicators();
         }
 
