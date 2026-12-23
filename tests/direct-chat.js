@@ -81,6 +81,33 @@ app.whenReady().then(async () => {
             assert.deepEqual(names, ['ben', 'carl']);
         });
 
+        await test('Namenssuche: filtert, Anfang zuerst, Enter oeffnet, Escape schliesst', async () => {
+            await login('anna');
+            const r = await page(`const $ = id => document.getElementById(id), o = {};
+                const names = () => [...document.querySelectorAll('#chatUserPicker button')].map(b => b.textContent);
+                const type = text => { $('chatUserSearch').value = text; $('chatUserSearch').dispatchEvent(new Event('input')); };
+                const key = k => $('chatUserSearch').dispatchEvent(new KeyboardEvent('keydown', { key: k }));
+                const isOpen = () => !$('chatUserPicker').classList.contains('hidden');
+                toggleChatCollapse(); $('chatNewDirectBtn').click(); await pause();
+                o.fokus = document.activeElement.id;
+                key('Enter'); o.enterOhneText = [isOpen(), activeChatTab];
+                chatUserNames = ['Robert', 'Bernd', 'Albert', '<b>x'];
+                type(' BER '); o.treffer = names();
+                type('<b>'); o.html = [names(), document.querySelectorAll('#chatUserList b').length];
+                type('zzz'); o.keiner = [names(), $('chatUserList').textContent]; key('Enter'); o.enterOhneTreffer = isOpen();
+                key('Escape'); o.escape = [isOpen(), document.activeElement.id];
+                $('chatNewDirectBtn').click(); await pause(); o.neu = [$('chatUserSearch').value, names()];
+                type('ar'); key('Enter'); await pause(); o.enter = [isOpen(), activeChatTab];
+                closeChatTab('carl'); await pause();
+                return o;`);
+            assert.deepEqual(r, {
+                fokus: 'chatUserSearch', enterOhneText: [true, ''], treffer: ['Bernd', 'Robert', 'Albert'], html: [['<b>x'], 0],
+                keiner: [[], 'Kein passender Name.'], enterOhneTreffer: true, escape: [false, 'chatMessageInput'],
+                neu: ['', ['ben', 'carl']], enter: [false, 'carl']
+            });
+            await login('anna');
+        });
+
         await test('Mehrere Direktchats als Reiter, Nachrichten getrennt', async () => {
             await open('ben'); await write('nur fuer ben <img src=x onerror=window.__xss=1>');
             await open('carl'); await write('nur fuer carl');

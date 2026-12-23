@@ -148,6 +148,62 @@ app.whenReady().then(async () => {
         for (const [name, res] of Object.entries(r)) assert.deepEqual(res, { count: 1, near: true, left: 0 }, name);
         pass('Pille "geändert" direkt neben dem Titel des geaenderten Felds, nach Zuruecksetzen wieder weg');
 
+        // --- Buchungsfenster (eigene Zeiten und Admin-Sicht) ---
+        r = await page(`
+            const rows = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, username: 'ben', minutes: 30, source: 'manual', period_open: 1,
+                period_name: 'Test', period_closed_at: null, work_at: '2026-12-01T08:00:00.000Z', created_at: '2026-12-01T08:00:00.000Z', updated_at: '2026-12-01T08:00:00.000Z' }));
+            const realApi = window.electronAPI, fakeTime = {
+                getOwnBookingsForEntry: async () => ({ success: true, data: { rows, bookings: rows, totalMinutes: 900, periodMinutes: 900 } }),
+                getEntryBookings: async () => ({ success: true, data: { rows, totalMinutes: 900 } }) };
+            const time = new Proxy(realApi.time, { get: (api, key) => fakeTime[key] || api[key] });
+            window.electronAPI = new Proxy(realApi, { get: (api, key) => key === 'time' ? time : api[key] });
+            hasWriteAccess = true; isAdminLevelActive = true;
+            const id = currentDataset.eintraege[0].id, result = {};
+            for (const [name, open, close, body, field, save] of [
+                ['eigene', () => openTimeEntryModal(id), closeTimeEntryModal, 'timeEntryTableBody', '.booking-minutes', '.booking-save'],
+                ['admin', () => openAdminTimeEntryModal(id), closeAdminTimeEntryModal, 'timeEntryAdminTableBody', '.admin-entry-time-input', '.admin-entry-time-save']]) {
+                await open(); await new Promise(r => setTimeout(r, 200));
+                const tbody = document.getElementById(body), el = tbody.querySelector(field), btn = tbody.querySelector(save);
+                const set = v => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
+                const state = () => [tbody.querySelectorAll('.dirty-pill').length, btn.classList.contains('booking-save-dirty')];
+                const before = el.getBoundingClientRect().top;
+                set('31'); const dirty = state(), moved = el.getBoundingClientRect().top !== before;
+                // Unter die feste Kopfzeile gescrollt darf die Pille nicht durchscheinen.
+                const box = tbody.closest('.overflow-y-auto'), head = tbody.parentElement.querySelector('thead');
+                const pill = el.dirtyPill; pill.style.pointerEvents = 'auto';
+                box.scrollTop = pill.getBoundingClientRect().top - head.getBoundingClientRect().top - 8;
+                const p = pill.getBoundingClientRect(), covered = !!document.elementFromPoint(p.left + p.width / 2, p.top + p.height / 2).closest('thead');
+                set('30'); result[name] = { dirty, moved, covered, clean: state() };
+                close();
+            }
+            window.electronAPI = realApi;
+            return result;`);
+        for (const [name, res] of Object.entries(r)) assert.deepEqual(res, { dirty: [1, true], moved: false, covered: true, clean: [0, false] }, name);
+        pass('Buchungsfenster: Pille und oranger Knopf, auch in der Admin-Sicht, Kopfzeile verdeckt sie beim Scrollen');
+
+        // --- Kachel zu- und aufklappen: Aenderungen bleiben, Hinweis auch zugeklappt sichtbar ---
+        r = await page(`
+            const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+            isAdminLevelActive = true; hasWriteAccess = true; switchView('admin'); await sleep(200);
+            const result = {};
+            for (const [card, btn, get] of [
+                ['headerInfoCard', 'headerInfoToggleBtn', () => $('admin_header_info')],
+                ['stammdatenFieldSettingsCard', 'stammdatenFieldSettingsToggleBtn', () => document.querySelector('[data-field-key-label="feld2"]')]]) {
+                const body = $(card + 'Body'), toggle = async () => { $(btn).click(); await sleep(200); refreshDirtyIndicators(); };
+                const state = () => [body.classList.contains('hidden'), $(card).querySelector('.settings-dirty-hint').offsetWidth > 0];
+                if (body.classList.contains('hidden')) await toggle();
+                const old = get().value; get().value = 'Offen'; refreshDirtyIndicators();
+                await toggle(); const zu = state();
+                await toggle(); const auf = [...state(), get().value, !!get().dirtyPill];
+                get().value = old; refreshDirtyIndicators();
+                await toggle(); result[card] = { zu, auf, sauber: state() };
+                await toggle();
+            }
+            switchView('main');
+            return result;`);
+        for (const [name, res] of Object.entries(r)) assert.deepEqual(res, { zu: [true, true], auf: [false, true, 'Offen', true], sauber: [true, false] }, name);
+        pass('Kachel zugeklappt: Hinweis bleibt sichtbar, Aenderungen sind nach dem Aufklappen noch da');
+
         // --- Einstellungen mit ungespeicherten Aenderungen verlassen ---
         r = await page(`
             const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
