@@ -4,6 +4,7 @@ Neu:
 - Papierkorb: Gelöschte Datensätze und Arbeitsschritte lassen sich 30 Tage lang wiederherstellen (mit Admin Level).
 - Barcode: Der Barcode eines Datensatzes kann nachträglich geändert werden (mit Admin Level).
 - Chat: Direktchats zwischen zwei Nutzern als eigene Reiter mit Namenssuche, löschen können ihn beide.
+- Chat: Ein „i“ im Chatfenster weist darauf hin, dass dort nichts Vertrauliches geteilt werden sollte.
 - Chat: Neue Nachrichten melden sich unten rechts, ein Klick öffnet den Chat (abschaltbar unter dem Chatfenster).
 - Backup: Zusätzlich in einen zweiten, frei wählbaren Ordner sicherbar.
 
@@ -12,11 +13,13 @@ Geändert:
 - Neue, ruhigere Optik mit einheitlichen Knöpfen.
 - Geänderte, noch nicht gespeicherte Felder tragen die Markierung „geändert“.
 - Einstellungen: Beim Verlassen mit ungespeicherten Änderungen erscheint eine Rückfrage.
+- Programm schließen: Bei ungespeicherten Änderungen erscheint vorher eine Rückfrage.
 - Team-Chat: Öffnet sich jetzt über das Symbol oben rechts.
 - Startseite: Meldungen zum Barcode erscheinen unten rechts und verdecken keine Knöpfe mehr.
 
 Behoben:
 - Felder und Knöpfe verschieben sich nicht mehr, wenn „Ungespeicherte Änderungen“ erscheint.
+- Stammdaten: Beim Wechsel zu einem anderen Datensatz erscheint bei ungespeicherten Änderungen jetzt eine Rückfrage.
 
 ----------------------------------------
 

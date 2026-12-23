@@ -246,6 +246,43 @@ app.whenReady().then(async () => {
         });
         pass('Einstellungen verlassen: Rueckfrage mit Speichern, Verwerfen und Abbrechen, auch beim Ausschalten des Admin Levels');
 
+        // --- Datensatz mit ungespeicherten Stammdaten verlassen ---
+        r = await page(`
+            const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+            const asked = () => !$('unsavedEntryChangesModal').classList.contains('hidden');
+            const button = async text => { [...$('unsavedEntryChangesModal').querySelectorAll('button')].find(b => b.textContent.startsWith(text)).click(); await sleep(250); };
+            const [a, b] = sortBarcodes((await window.electronAPI.db.getAllBarcodes()).data);
+            hasWriteAccess = true; isAdminLevelActive = true; switchView('main');
+            const start = async () => { await performLoadDataset(a); };
+            const search = async () => { $('barcodeInput').value = b; await loadDataset(); await sleep(250); };
+            const f = $('field_feld2'), o = {};
+            await start(); await search(); o.sauber = [asked(), currentBarcode === b];
+            await start(); f.value = 'Neu'; await search(); o.suche = [asked(), currentBarcode === a, $('unsavedEntryChangesText').textContent.split(' wurde')[0]];
+            await button('Abbrechen'); o.abbrechen = [asked(), currentBarcode === a, f.value];
+            navigateBarcode(1); await sleep(100); o.pfeil = asked(); await button('Abbrechen');
+            selectDatasetFromActivity(b, null); await sleep(100); o.verlauf = asked(); await button('Abbrechen');
+            const realApi = window.electronAPI; let loggedOut = false;
+            window.electronAPI = new Proxy(realApi, { get: (api, key) => key === 'logout' ? async () => { loggedOut = true; return { success: true }; } : api[key] });
+            logoutAccount(); await sleep(100); o.abmelden = [asked(), loggedOut]; await button('Abbrechen');
+            window.electronAPI = realApi;
+            // Wechsel zum Arbeitsschritt im selben Datensatz fragt nicht nach den Stammdaten.
+            guardUnsavedEntryChanges(() => { o.schrittwechsel = [asked(), f.value]; });
+            await search(); await button('Verwerfen'); o.verwerfen = [asked(), currentBarcode === b, f.value !== 'Neu'];
+            await start(); f.value = 'Neu'; const loaded = currentDataset; await search(); await button('Speichern');
+            o.speichern = [asked(), currentBarcode === b, loaded.feld2];
+            await start(); const f1 = $('field_feld1'); f1.value = ''; await search(); await button('Speichern'); o.pflichtfeld = [asked(), currentBarcode === a, f1.value];
+            await start(); await selectEntry(currentDataset.eintraege[0].id); f.value = 'Neu'; $('edit_title').value += 'x';
+            await search(); o.beides = [asked(), $('unsavedEntryChangesText').textContent.split(' wurde')[0]];
+            await button('Verwerfen'); o.beidesVerworfen = [asked(), currentBarcode === b];
+            return o;`);
+        assert.deepEqual(r, {
+            sauber: [false, true], suche: [true, true, 'Die Stammdaten'], abbrechen: [false, true, 'Neu'],
+            pfeil: true, verlauf: true, abmelden: [true, false], schrittwechsel: [false, 'Neu'],
+            verwerfen: [false, true, true], speichern: [false, true, 'Neu'], pflichtfeld: [false, true, ''],
+            beides: [true, 'Stammdaten und Arbeitsschritt'], beidesVerworfen: [false, true]
+        });
+        pass('Datensatz verlassen: Rueckfrage auch bei ungespeicherten Stammdaten (Suche, Pfeile, Verlauf, Abmelden)');
+
         assert.deepEqual(errors, [], 'keine Konsolenfehler');
         console.log(`\n${passed} Pruefungen bestanden.`);
     } catch (err) {

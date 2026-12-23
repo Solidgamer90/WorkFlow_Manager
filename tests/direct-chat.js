@@ -108,6 +108,18 @@ app.whenReady().then(async () => {
             await login('anna');
         });
 
+        await test('Hinweis zur Vertraulichkeit: Klick auf das i zeigt ihn, ohne etwas zu verschieben', async () => {
+            const r = await page(`const $ = id => document.getElementById(id);
+                if (chatCollapsed) toggleChatCollapse();
+                const shown = () => $('chatInfoText').offsetWidth > 0, top = () => $('chatMessagesList').getBoundingClientRect().top;
+                const before = top(), o = [shown()];
+                $('chatInfoBtn').click(); o.push(shown(), top() === before, /verschlüsselt.*keine vertraulichen/.test($('chatInfoText').textContent));
+                $('chatInfoBtn').click(); o.push(shown());
+                toggleChatCollapse();
+                return o;`);
+            assert.deepEqual(r, [false, true, true, true, false]);
+        });
+
         await test('Mehrere Direktchats als Reiter, Nachrichten getrennt', async () => {
             await open('ben'); await write('nur fuer ben <img src=x onerror=window.__xss=1>');
             await open('carl'); await write('nur fuer carl');

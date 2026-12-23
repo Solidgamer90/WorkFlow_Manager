@@ -350,6 +350,11 @@
         /* Team-Chat: Symbol in der Kopfzeile, Fenster rechts darunter */
         #chatPanelContainer { position: fixed; top: 5.75rem; right: 1rem; width: 24rem; max-width: calc(100vw - 2rem); z-index: 40; border: 1px solid #e2e8f0; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.22); }
         body.dark #chatPanelContainer { border-color: #475569; }
+        /* Hinweis hinter dem "i": schwebt ueber dem Chat, verschiebt nichts */
+        #chatInfoText { display: none; position: absolute; top: 2.5rem; left: 0.75rem; right: 0.75rem; z-index: 10; padding: 0.5rem 0.75rem; border-radius: 8px; background: #1e293b; color: #ffffff; font-size: 0.75rem; font-weight: 400; line-height: 1.4; box-shadow: 0 8px 20px rgba(15, 23, 42, 0.3); }
+        #chatInfoBtn:hover + #chatInfoText, #chatInfoBtn:focus-visible + #chatInfoText, #chatInfoBtn.open + #chatInfoText { display: block; }
+        #unsavedEntryChangesModal, #settingsUnsavedModal { z-index: 60; } /* auch ueber anderen offenen Fenstern */
+        body.dark #chatInfoText { background: #334155; border: 1px solid #475569; }
         #chatTabs:not(.hidden) { display: flex; gap: 0.25rem; overflow-x: auto; margin-bottom: 0.5rem; padding-bottom: 2px; }
         .chat-tab { display: flex; flex-shrink: 0; align-items: center; border: 1px solid #dbe2ea; border-radius: 8px; font-size: 0.75rem; color: #475569; }
         .chat-tab button { padding: 0.2rem 0.5rem; }
@@ -454,6 +459,11 @@
             <h3 class="text-sm font-bold text-gray-700 flex items-center gap-2">
                 <i data-lucide="message-circle" class="w-4 h-4 text-purple-500"></i>
                 Chat
+                <button type="button" id="chatInfoBtn" aria-label="Hinweis zur Vertraulichkeit" aria-describedby="chatInfoText" class="text-gray-400 hover:text-gray-600 transition"
+                        onclick="this.classList.toggle('open')" onblur="this.classList.remove('open')" onkeydown="if(event.key === 'Escape') this.classList.remove('open')">
+                    <i data-lucide="info" class="w-4 h-4"></i>
+                </button>
+                <span id="chatInfoText" role="tooltip">Die Chat-Datenbank ist verschlüsselt. Bitte trotzdem keine vertraulichen Inhalte wie Passwörter oder persönliche Daten im Chat teilen.</span>
             </h3>
             <div class="flex items-center gap-3">
                 <button onclick="toggleChatUserPicker(event)" id="chatNewDirectBtn" title="Direktchat öffnen" aria-label="Direktchat öffnen" class="text-gray-400 hover:text-gray-600 transition">
@@ -2524,7 +2534,8 @@
                             <li>Übersicht aller Datensätze mit Fortschritt und offenen Calls</li>
                             <li>Arbeitspläne per TXT/CSV-Datei oder aus dem Vorlagen-Ordner importieren</li>
                             <li>Zeiterfassung mit Ist/Soll-Vergleich (wenn aktiviert)</li>
-                            <li>PDF-Export und Druck eines Datensatzes, Team-Chat</li>
+                            <li>Chat: Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten</li>
+                            <li>PDF-Export und Druck eines Datensatzes</li>
                         </ul>
                         <p class="font-semibold text-gray-700 mt-3 mb-1">Sicherheit</p>
                         <ul class="pl-4" style="list-style: disc; line-height: 1.5;">
@@ -2778,7 +2789,21 @@
         // Die Daten kommen jetzt aus der SQLite-Datenbank im Main-Prozess
         // (siehe db.js) - kein mockDatabase-Objekt mehr im Frontend.
 
+        // Programm schliessen (X, Alt+F4, Taskleiste): erst nach Ungespeichertem fragen.
+        function requestAppClose() {
+            let closing = false;
+            const close = () => { closing = true; window.electronAPI.closeGuard.answer(true); };
+            try {
+                guardUnsavedSettings(() => guardUnsavedBeforeClose(close));
+            } catch (err) {
+                console.error('[Schließen] Prüfung fehlgeschlagen:', err);
+                close();
+            }
+            if (!closing) window.electronAPI.closeGuard.answer(false); // Rueckfrage ist offen
+        }
+
         window.onload = async function() {
+            window.electronAPI.closeGuard?.onRequest(requestAppClose);
             document.getElementById('appVersionText').textContent = `v${APP_VERSION}${APP_IS_BETA ? ' BETA' : ''}`;
             // Bewusst awaited: syncConfigUI() setzt u.a. timeTrackingEnabled und
             // multiCopyRequiresAdmin, auf die der restliche Start bereits
@@ -3019,7 +3044,7 @@
         // aktuell geoeffneten Arbeitsschritt werden dabei genauso abgesichert
         // wie bei jeder anderen Navigation (siehe guardUnsavedEntryChanges).
         function logoutAccount() {
-            guardUnsavedSettings(() => guardUnsavedEntryChanges(async () => {
+            guardUnsavedSettings(() => guardUnsavedDataset(async () => {
                 const result = await window.electronAPI.logout();
                 if (!result.success) showToast('Abmelden fehlgeschlagen.');
                 // Bei Erfolg startet main.js die App automatisch neu - hier ist nichts weiter zu tun.
@@ -6703,7 +6728,7 @@
 
         function navigateBarcode(direction) {
             if (barcodeNavigationInProgress || !currentDataset || !currentBarcode) return;
-            guardUnsavedEntryChanges(() => performBarcodeNavigation(direction));
+            guardUnsavedDataset(() => performBarcodeNavigation(direction));
         }
 
         async function performBarcodeNavigation(direction) {
@@ -7207,7 +7232,7 @@
         function selectDatasetFromActivity(barcode, entryId) {
             closeGlobalActivityModal();
             document.getElementById('barcodeInput').value = barcode;
-            guardUnsavedEntryChanges(async () => {
+            guardUnsavedDataset(async () => {
                 await performLoadDataset(barcode);
                 if (!entryId || currentBarcode !== barcode) return;
                 const exists = currentDataset && currentDataset.eintraege.some(e => e.id === entryId);
@@ -7630,7 +7655,7 @@
         async function loadDataset() {
             const barcode = document.getElementById('barcodeInput').value.trim();
             if (!barcode) return;
-            guardUnsavedEntryChanges(() => performLoadDataset(barcode));
+            guardUnsavedDataset(() => performLoadDataset(barcode));
         }
 
         async function performLoadDataset(barcode) {
@@ -10869,13 +10894,38 @@
         // Andernfalls erscheint der Dialog, und `proceedFn` wird erst nach "Speichern"
         // (bei Erfolg) oder "Verwerfen" ausgefuehrt - bei "Abbrechen" gar nicht.
         let pendingLeaveEntryAction = null;
+        let pendingLeaveIncludesStammdaten = false;
+        let pendingLeaveIncludesBookings = false;
 
+        // Nur fuer Wechsel INNERHALB des Datensatzes (Stammdaten bleiben dabei stehen).
         function guardUnsavedEntryChanges(proceedFn) {
-            if (!hasUnsavedEntryChanges()) {
+            askUnsavedBeforeLeaving(proceedFn, false);
+        }
+
+        // Fuer alles, was den Datensatz verlaesst oder neu laedt: prueft auch die Stammdaten.
+        function guardUnsavedDataset(proceedFn) {
+            askUnsavedBeforeLeaving(proceedFn, canWrite() && hasUnsavedStammdaten());
+        }
+
+        // Beim Schliessen des Programms zaehlen auch geaenderte Buchungen im Zeitfenster.
+        function guardUnsavedBeforeClose(proceedFn) {
+            askUnsavedBeforeLeaving(proceedFn, canWrite() && hasUnsavedStammdaten(), canWrite() && getDirtyBookingButtons().length > 0);
+        }
+
+        function askUnsavedBeforeLeaving(proceedFn, stammdatenDirty, bookingsDirty = false) {
+            const entryDirty = hasUnsavedEntryChanges();
+            if (!entryDirty && !stammdatenDirty && !bookingsDirty) {
                 proceedFn();
                 return;
             }
             pendingLeaveEntryAction = proceedFn;
+            pendingLeaveIncludesStammdaten = stammdatenDirty;
+            pendingLeaveIncludesBookings = bookingsDirty;
+            const parts = [stammdatenDirty && 'Stammdaten', entryDirty && 'Arbeitsschritt', bookingsDirty && 'Zeitbuchungen'].filter(Boolean);
+            const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} und ${parts[parts.length - 1]} wurden`
+                : (entryDirty ? 'Dieser Arbeitsschritt wurde' : `Die ${parts[0]} wurden`);
+            document.getElementById('unsavedEntryChangesText').textContent =
+                `${what} noch nicht gespeichert. Möchtest du die Änderungen speichern oder verwerfen?`;
             document.getElementById('unsavedEntryChangesModal').classList.remove('hidden');
         }
 
@@ -10889,7 +10939,15 @@
             const proceedFn = pendingLeaveEntryAction;
             pendingLeaveEntryAction = null;
 
-            const saved = await saveCurrentEntry();
+            if (pendingLeaveIncludesBookings) {
+                await saveDirtyTimeBookings();
+                if (getDirtyBookingButtons().length > 0) return;
+            }
+            if (pendingLeaveIncludesStammdaten) {
+                await saveStammdaten();
+                if (hasUnsavedStammdaten()) return; // z.B. Pflichtfeld leer - Meldung kam schon
+            }
+            const saved = !hasUnsavedEntryChanges() || await saveCurrentEntry();
             // Nur bei tatsaechlichem Erfolg weiterleiten. Bei einem offenen
             // Bearbeitungskonflikt bleibt der Nutzer bewusst auf dem
             // Arbeitsschritt stehen (dessen jeweiliges Fenster ist bereits
@@ -10903,6 +10961,12 @@
             document.getElementById('unsavedEntryChangesModal').classList.add('hidden');
             const proceedFn = pendingLeaveEntryAction;
             pendingLeaveEntryAction = null;
+
+            if (pendingLeaveIncludesStammdaten && currentDataset) {
+                // Zuruecksetzen, falls danach kein anderer Datensatz geladen wird (Barcode unbekannt).
+                STAMMDATEN_FIELD_MAP.forEach(({ id, key }) => { document.getElementById(id).value = currentDataset[key] || ''; });
+                refreshDirtyIndicators();
+            }
 
             const id = parseInt(document.getElementById('currentEntryId').value);
             const entry = currentDataset ? currentDataset.eintraege.find(e => e.id === id) : null;
@@ -11926,7 +11990,7 @@
             }
             const data = result.data;
             if (currentDataset && currentBarcode === data.barcode) {
-                if (data.kind === 'plan') guardUnsavedEntryChanges(() => performLoadDataset(data.barcode));
+                if (data.kind === 'plan') guardUnsavedDataset(() => performLoadDataset(data.barcode));
                 else await refreshEntriesList();
             }
             loadLatestActivity();

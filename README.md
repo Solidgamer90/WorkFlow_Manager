@@ -17,7 +17,8 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Übersicht aller Datensätze mit Fortschritt und Suche über alle Felder
 - Arbeitspläne per TXT/CSV oder aus einem Vorlagen-Ordner importieren
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
-- PDF-Export, Druck und Team-Chat
+- Chat (abschaltbar): Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten
+- PDF-Export und Druck
 - Nutzerkonten mit Passwort, Datenbank AES-256-verschlüsselt (SQLCipher)
 - Automatische, verschlüsselte Backups
 - Updates ohne Installer, im Normalfall über GitHub
@@ -150,7 +151,7 @@ die `Key.txt` sicher und nicht im Datenordner.
 | Datei | Ort | Inhalt |
 | --- | --- | --- |
 | `Workflow Manager.sqlite` | Datenordner | Datensätze, Arbeitsschritte, Verlauf, Einstellungen, Rechte der Konten, Admin-Kennwort (gehasht) |
-| `Chat.sqlite`, `USERS.sqlite` | Datenordner | Team-Chat, Anmeldeliste und Online-Status |
+| `Chat.sqlite`, `USERS.sqlite` | Datenordner | Team-Chat und Direktchats, Anmeldeliste und Online-Status |
 | `accounts.sqlite` | Datenordner | Konten mit verpacktem Datenbankschlüssel |
 | `config.json` | Datenordner | gemeinsame Einstellungen |
 | `attachments/`, `backups/` | Datenordner | Anhänge, Backups |

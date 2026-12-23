@@ -165,6 +165,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getSession: () => ipcRenderer.invoke('session:getInfo'),
     logout: () => ipcRenderer.invoke('session:logout'),
 
+    // Rueckfrage beim Schliessen des Programms (siehe closeGuard.js)
+    closeGuard: {
+        onRequest: (callback) => {
+            ipcRenderer.on('app:closeRequested', () => callback());
+            ipcRenderer.send('app:closeGuardReady');
+        },
+        answer: (proceed) => ipcRenderer.send('app:closeAnswer', proceed === true)
+    },
+
     // Nutzerkonten (seit 3.29.0, ersetzt die alte Schreibrechte-Liste)
     accounts: {
         list: () => ipcRenderer.invoke('accounts:list'),

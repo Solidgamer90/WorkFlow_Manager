@@ -2,6 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net } = require('electron');
 const path = require('path');
 const { createChatNotice } = require('./chatNotice.js');
+const { attachCloseGuard } = require('./closeGuard.js');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
@@ -1571,6 +1572,7 @@ async function createWindow() {
         }
     });
     chatNotice.start(win);
+    attachCloseGuard(win, { ipcMain, app, dialog });
 
     const ready = new Promise((resolve, reject) => {
         let settled = false;
