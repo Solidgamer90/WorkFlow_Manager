@@ -13,6 +13,7 @@ Geändert:
 - Neue, ruhigere Optik mit einheitlichen Knöpfen.
 - Geänderte, noch nicht gespeicherte Felder tragen die Markierung „geändert“.
 - Einstellungen: Beim Verlassen mit ungespeicherten Änderungen erscheint eine Rückfrage.
+- Anhänge: Das Auge für die Vorschau erscheint nur noch bei Bildern und PDFs.
 - Programm schließen: Bei ungespeicherten Änderungen erscheint vorher eine Rückfrage.
 - Team-Chat: Öffnet sich jetzt über das Symbol oben rechts.
 - Startseite: Meldungen zum Barcode erscheinen unten rechts und verdecken keine Knöpfe mehr.

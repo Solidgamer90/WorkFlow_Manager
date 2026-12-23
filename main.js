@@ -4442,7 +4442,10 @@ function getValidatedAttachment(row) {
 }
 
 ipcMain.handle('attachments:list', (event, entryId) => {
-    return safeDbCall(() => dbFunctions.getAttachments(db, entryId));
+    return safeDbCall(async () => {
+        const rows = await dbFunctions.getAttachments(db, entryId);
+        return rows.map(row => ({ ...row, previewable: canPreviewAttachment(row) }));
+    });
 });
 
 ipcMain.handle('attachments:add', async (event, { entryId, name, mimeType, dataBase64 }) => {
@@ -4582,6 +4585,11 @@ const PREVIEWABLE_ATTACHMENT_MIMES = new Set([
 
 function isPreviewableMime(mimeType) {
     return PREVIEWABLE_ATTACHMENT_MIMES.has(String(mimeType || '').toLowerCase());
+}
+
+// Fuer die Anhangliste: Nur Anhaenge mit Vorschau bekommen das Auge.
+function canPreviewAttachment(row) {
+    try { return isPreviewableMime(getValidatedAttachment(row).mimeType); } catch (err) { return false; }
 }
 
 ipcMain.handle('attachments:getData', async (event, id) => {

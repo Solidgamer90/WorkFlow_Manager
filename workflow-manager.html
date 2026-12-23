@@ -10120,9 +10120,9 @@
                         <div class="text-gray-400">${formatFileSize(att.size)}</div>
                         <div class="text-gray-400" title="Eingefügt am">${addedText}</div>
                     </div>
-                    <button onclick="previewAttachmentItem(${att.id})" title="Vorschau" class="text-green-500 transition flex-shrink-0">
+                    ${att.previewable ? `<button onclick="previewAttachmentItem(${att.id})" title="Vorschau" class="text-green-500 transition flex-shrink-0">
                         <i data-lucide="eye" class="w-4 h-4"></i>
-                    </button>
+                    </button>` : ''}
                     <button onclick="openAttachmentItem(${att.id})" title="Extern öffnen" class="text-indigo-500 hover:text-indigo-700 transition flex-shrink-0">
                         <i data-lucide="file-down" class="w-4 h-4"></i>
                     </button>
