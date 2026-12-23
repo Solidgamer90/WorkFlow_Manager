@@ -25,6 +25,14 @@ app.whenReady().then(async () => {
         await wait(2500);
         const page = (code) => win.webContents.executeJavaScript(`(async () => { ${code} })()`);
 
+        // Die neue Breite kommt verzoegert in der Seite an - darauf warten.
+        const resize = async (width) => {
+            win.setContentSize(width, 900);
+            for (let i = 0; i < 50 && Math.abs(await page('return innerWidth;') - width) > 1; i++) await wait(100);
+            assert.ok(Math.abs(await page('return innerWidth;') - width) <= 1, `Fensterbreite ${width}`);
+            await wait(100);
+        };
+
         // --- Einstellungen ---
         let r = await page(`
             hasWriteAccess = true; refreshDirtyIndicators();
@@ -86,8 +94,7 @@ app.whenReady().then(async () => {
 
         // --- Der Hinweis darf nichts verschieben, auch nicht in schmalen Fenstern ---
         for (const width of [1400, 1024, 800]) {
-            win.setContentSize(width, 900);
-            await wait(200);
+            await resize(width);
             const moved = await page(`
                 isAdminLevelActive = true;
                 const position = () => JSON.stringify([...document.querySelectorAll('input, textarea, select, button')].filter(e => e.offsetParent)
@@ -108,18 +115,25 @@ app.whenReady().then(async () => {
         pass('Hinweis verschiebt weder Felder noch Knoepfe (1400, 1024 und 800 px)');
 
         // --- Pille "geändert" an genau den geaenderten Feldern ---
+        await resize(1400); // schmaler weicht die Pille beim Titel an den Feldrand aus
         r = await page(`
             isAdminLevelActive = true;
             const pills = () => [...document.querySelectorAll('.dirty-pill')].length;
             const result = {};
             const check = (name, el, change, undo) => { change(el); refreshDirtyIndicators();
                 const p = el.dirtyPill, b = p && p.getBoundingClientRect(), f = (el.type === 'checkbox' ? el.closest('label') : el).getBoundingClientRect();
-                const near = !!b && b.width > 20 && b.right <= f.right + 1 && b.top < f.top && b.bottom > f.top - 6;
+                let near = !!b && b.width > 20 && (b.top < f.top || el.id.startsWith('edit_'));
+                if (near && (el.type !== 'checkbox' || el.id.startsWith('edit_'))) { // direkt hinter dem Titel, auf gleicher Hoehe
+                    const range = document.createRange(); range.selectNodeContents(el.type === 'checkbox' ? el.closest('label') : el.previousElementSibling);
+                    const t = [...range.getClientRects()].filter(x => x.width > 0).pop();
+                    near = Math.abs(b.left - t.right - 5) <= 1.5 && Math.abs((b.top + b.bottom) / 2 - (t.top + t.bottom) / 2) < 1;
+                }
                 const count = pills(); undo(el); refreshDirtyIndicators(); result[name] = { count, near, left: pills() }; };
             const text = (name, id) => { const el = document.getElementById(id), old = el.value; check(name, el, e => e.value = old + 'x', e => e.value = old); };
             const box = (name, el) => { const old = el.checked; check(name, el, e => e.checked = !old, e => e.checked = old); };
             switchView('main'); refreshDirtyIndicators();
             text('stammdaten', 'field_feld2'); text('titel', 'edit_title'); text('detailtext', 'edit_text');
+            { const st = document.getElementById('edit_status'), old = st.selectedIndex; check('status', st, e => e.selectedIndex = old ? 0 : 1, e => e.selectedIndex = old); }
             box('slave', document.getElementById('edit_role_slave'));
             switchView('admin');
             if (document.getElementById('headerInfoCardBody').classList.contains('hidden')) toggleAdminCard('headerInfo');
@@ -132,7 +146,49 @@ app.whenReady().then(async () => {
             switchView('main');
             return result;`);
         for (const [name, res] of Object.entries(r)) assert.deepEqual(res, { count: 1, near: true, left: 0 }, name);
-        pass('Pille "geändert" genau am geaenderten Feld, nach Zuruecksetzen wieder weg');
+        pass('Pille "geändert" direkt neben dem Titel des geaenderten Felds, nach Zuruecksetzen wieder weg');
+
+        // --- Einstellungen mit ungespeicherten Aenderungen verlassen ---
+        r = await page(`
+            const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+            const asked = () => !$('settingsUnsavedModal').classList.contains('hidden');
+            const inAdmin = () => !$('view-admin').classList.contains('hidden');
+            const button = text => [...$('settingsUnsavedModal').querySelectorAll('button')].find(b => b.textContent.startsWith(text)).click();
+            const back = () => document.querySelector('#view-admin button[onclick="leaveSettings()"]').click();
+            const name = () => document.querySelector('[data-field-key-label="feld2"]');
+            const enter = async () => { isAdminLevelActive = true; switchView('admin'); await sleep(200); };
+            const o = {};
+            await enter(); back(); o.ohneAenderung = [asked(), inAdmin()];
+            await enter(); const savedHeader = $('admin_header_info').value, savedName = name().value;
+            $('admin_header_info').value = 'Neu'; name().value = 'Neuer Name';
+            back(); o.gefragt = [asked(), inAdmin(), $('settingsUnsavedList').textContent];
+            button('Abbrechen'); o.abgebrochen = [asked(), inAdmin(), $('admin_header_info').value, name().value];
+            document.querySelector('header [onclick="leaveSettings()"], [onclick="leaveSettings()"]').click(); o.logo = [asked(), inAdmin()];
+            button('Verwerfen'); await sleep(50); o.verworfen = [asked(), inAdmin(), $('admin_header_info').value === savedHeader, name().value === savedName];
+            await enter(); $('admin_header_info').value = 'Neu';
+            const realSave = saveHeaderInfo; saveHeaderInfo = async () => {};
+            back(); button('Speichern'); await sleep(200); o.speichernFehlgeschlagen = [asked(), inAdmin(), $('admin_header_info').value];
+            saveHeaderInfo = realSave;
+            back(); button('Speichern'); await sleep(300); o.gespeichert = [asked(), inAdmin(), $('headerInfoText').textContent];
+            await enter(); $('admin_header_info').value = 'Neu 2';
+            await toggleAdminLevel(); o.adminLevel = [asked(), isAdminLevelActive];
+            button('Verwerfen'); await sleep(200); o.adminLevelAus = [asked(), isAdminLevelActive];
+            isAdminLevelActive = true; switchView('main'); $('admin_header_info').value = 'x'; leaveSettings(); o.startseite = asked();
+            $('admin_header_info').value = $('headerInfoText').textContent; refreshDirtyIndicators();
+            return o;`);
+        assert.deepEqual(r, {
+            ohneAenderung: [false, false],
+            gefragt: [true, true, 'Header Text, Stammdaten Felder'],
+            abgebrochen: [false, true, 'Neu', 'Neuer Name'],
+            logo: [true, true],
+            verworfen: [false, false, true, true],
+            speichernFehlgeschlagen: [false, true, 'Neu'],
+            gespeichert: [false, false, 'Neu'],
+            adminLevel: [true, true],
+            adminLevelAus: [false, false],
+            startseite: false
+        });
+        pass('Einstellungen verlassen: Rueckfrage mit Speichern, Verwerfen und Abbrechen, auch beim Ausschalten des Admin Levels');
 
         assert.deepEqual(errors, [], 'keine Konsolenfehler');
         console.log(`\n${passed} Pruefungen bestanden.`);

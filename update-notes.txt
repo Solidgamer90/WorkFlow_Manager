@@ -11,6 +11,7 @@ Geändert:
 - Backup: Es bleibt eine feste Anzahl Tagesbackups erhalten (14 bis 28) statt einer Zahl von Tagen.
 - Neue, ruhigere Optik mit einheitlichen Knöpfen.
 - Geänderte, noch nicht gespeicherte Felder tragen die Markierung „geändert“.
+- Einstellungen: Beim Verlassen mit ungespeicherten Änderungen erscheint eine Rückfrage.
 - Team-Chat: Öffnet sich jetzt über das Symbol oben rechts.
 - Startseite: Meldungen zum Barcode erscheinen unten rechts und verdecken keine Knöpfe mehr.
 

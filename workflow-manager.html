@@ -41,8 +41,12 @@
         @container (max-width: 12.5rem) {
             .dirty-hint-slot .settings-dirty-hint { width: 0.625rem; height: 0.625rem; padding: 0; margin: 0; font-size: 0; }
         }
-        /* Pille "geändert" am oberen Rand jedes geaenderten Felds. Schwebt, verschiebt also nie etwas. */
+        /* Pille "geändert" neben dem Titel jedes geaenderten Felds. Schwebt, verschiebt also nie etwas. */
         .dirty-pill { position: absolute; z-index: 5; margin: 0 !important; padding: 0 0.375rem; border-radius: 9999px; background: #f97316; color: #ffffff; font-size: 0.625rem; font-weight: 700; font-style: normal; line-height: 0.875rem; white-space: nowrap; pointer-events: none; }
+        /* Status/Master/Slave: fester Platz fuer die Pille neben der Bezeichnung, wenn die Zeile
+           breit genug ist. Sonst sitzt sie am oberen Rand (siehe setDirtyPill). */
+        .entry-meta-box { container-type: inline-size; }
+        @container (min-width: 33rem) { .entry-meta-box .pill-room { margin-right: 3.5rem; } }
         .settings-dirty button[onclick^="save"], .dirty-save-btn { background-color: #f97316 !important; border-color: #ea580c !important; color: #ffffff !important; }
         .settings-dirty button[onclick^="save"]:hover, .dirty-save-btn:hover { background-color: #ea580c !important; }
         /* Seitenspalte im Arbeitsschritt: Verlauf & Anhaenge */
@@ -370,14 +374,14 @@
 
     <!-- Navigation / Header -->
     <header class="bg-slate-800 text-white p-4 shadow-md flex justify-between items-center z-20 header-relative">
-        <div class="flex items-center gap-2 cursor-pointer" onclick="switchView('main')">
+        <div class="flex items-center gap-2 cursor-pointer" onclick="leaveSettings()">
             <!-- WFM-Zeichen statt Text (wie HintHub/UnitHub). Weisse Anteile, daher
                  nur auf dunklem Grund - auf hellem Grund logo.png. -->
             <h1 title="Workflow Manager"><img src="logo-header.png" alt="Workflow Manager" style="height: 52px; width: auto;"></h1>
             <!-- Versionsnummer + (nur bei zuvor auf "Später" geschobenem Update)
                  ein Button, der das Update-Fenster erneut oeffnet. Der Klick darf
                  NICHT bis zum umgebenden div durchschlagen (dort haengt
-                 switchView('main')) - daher stopPropagation. -->
+                 leaveSettings()) - daher stopPropagation. -->
             <div class="flex flex-col items-start ml-2">
                 <!-- Text und "i"-Symbol getrennt (wie HintHub/UnitHub): beim Start wird
                      nur appVersionText gesetzt, das Symbol bleibt erhalten. -->
@@ -696,6 +700,7 @@
 
                     <div class="bg-gray-50 p-3 border-b border-gray-200 font-semibold text-gray-700 flex justify-between items-center">
                         <span>Arbeitsschritt bearbeiten</span>
+                        <span class="dirty-hint-slot" style="margin: 0 0.75rem;"><span id="entryDirtyHint" class="settings-dirty-hint" title="Ungespeicherte Änderungen">Ungespeicherte Änderungen</span></span>
                         <span id="edit_id_display" class="text-xs text-gray-400 font-mono"></span>
                     </div>
                     
@@ -707,7 +712,6 @@
                             <div class="flex-1 flex flex-col gap-4 min-h-0">
                                 <div>
                                     <label class="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">Titel / Kurzbeschreibung
-                                        <span class="dirty-hint-slot"><span id="entryDirtyHint" class="settings-dirty-hint" title="Ungespeicherte Änderungen">Ungespeicherte Änderungen</span></span>
                                     </label>
                                     <input type="text" id="edit_title" class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
                                 </div>
@@ -759,12 +763,12 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center justify-between mt-2 pt-4 border-t border-gray-100 flex-wrap gap-3">
+                        <div class="entry-meta-box"><div class="flex items-center justify-between mt-2 pt-4 border-t border-gray-100 flex-wrap gap-3">
                             <div class="flex items-center gap-3 flex-wrap">
-                                <label class="text-sm font-medium text-gray-700">Status:</label>
+                                <label class="pill-room text-sm font-medium text-gray-700">Status:</label>
                                 <select id="edit_status" class="border border-gray-300 rounded p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
                                 </select>
-                                <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
+                                <label class="pill-room flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
                                     <input type="checkbox" id="edit_role_master" onchange="if(this.checked) document.getElementById('edit_role_slave').checked=false; renderStatusSelect();">
                                     Master
                                 </label>
@@ -777,11 +781,11 @@
                                 <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line btn-danger">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i> Löschen
                                 </button>
-                                <button id="saveEntryBtn" onclick="saveCurrentEntry()" class="px-6 py-2 rounded flex items-center gap-2 transition btn-main">
+                                <button id="saveEntryBtn" onclick="saveCurrentEntry()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-main">
                                     <i data-lucide="check" class="w-4 h-4"></i> Arbeitsschritt Speichern
                                 </button>
                             </div>
-                        </div>
+                        </div></div>
                     </div>
                 </div>
             </div>
@@ -961,7 +965,7 @@
                 </h2>
                 <p class="text-gray-500 text-sm mt-1">DB Einstellungen anpassen, Nutzerkonten, Backups und mehr. Datensätze anlegen und importieren geht über den Knopf „Anlegen“ auf der Startseite.</p>
             </div>
-            <button onclick="switchView('main')" class="text-sm bg-white border border-gray-300 hover:bg-gray-100 px-4 py-2 rounded flex items-center gap-2 transition">
+            <button onclick="leaveSettings()" class="text-sm bg-white border border-gray-300 hover:bg-gray-100 px-4 py-2 rounded flex items-center gap-2 transition">
                 <i data-lucide="arrow-left" class="w-4 h-4"></i> Zurück zur Startseite
             </button>
         </div>
@@ -1779,6 +1783,25 @@
             </div>
         </div>
     </div>
+    <!-- Einstellungen mit ungespeicherten Änderungen verlassen (siehe guardUnsavedSettings) -->
+    <div id="settingsUnsavedModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-100">
+            <div class="p-6">
+                <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="alert-triangle" class="w-6 h-6 text-orange-600"></i>
+                </div>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Ungespeicherte Änderungen</h3>
+                <p class="text-sm text-center text-gray-500 mb-1">Noch nicht gespeichert:</p>
+                <p id="settingsUnsavedList" class="text-sm font-bold text-center text-gray-700 mb-6"></p>
+
+                <div class="flex flex-col gap-2">
+                    <button onclick="saveSettingsAndProceed()" class="w-full py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition font-medium">Speichern</button>
+                    <button onclick="discardSettingsAndProceed()" class="w-full py-2 rounded bg-red-100 text-red-700 hover:bg-red-200 transition font-medium">Verwerfen</button>
+                    <button onclick="closeSettingsUnsavedModal()" class="w-full py-2 rounded bg-gray-50 text-gray-500 hover:bg-gray-100 transition text-sm">Abbrechen (weiter bearbeiten)</button>
+                </div>
+            </div>
+        </div>
+    </div>
     <div id="deleteAttachmentModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm overflow-hidden transform transition-all scale-100">
             <div class="p-6">
@@ -2457,7 +2480,7 @@
     </div>
 
     <!-- "Über"-Modal: erreichbar per Klick auf die Versionsnummer im Header
-         (Logo/Titel daneben loesen weiterhin switchView('main') aus - der
+         (Logo/Titel daneben loesen weiterhin leaveSettings() aus - der
          Klick auf die Versionsnummer selbst stoppt die Propagation dafuer). -->
     <div id="aboutModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
         <!-- Zweispaltig und breit (Inline-Style statt max-w-*): links App-Info und
@@ -2987,11 +3010,11 @@
         // aktuell geoeffneten Arbeitsschritt werden dabei genauso abgesichert
         // wie bei jeder anderen Navigation (siehe guardUnsavedEntryChanges).
         function logoutAccount() {
-            guardUnsavedEntryChanges(async () => {
+            guardUnsavedSettings(() => guardUnsavedEntryChanges(async () => {
                 const result = await window.electronAPI.logout();
                 if (!result.success) showToast('Abmelden fehlgeschlagen.');
                 // Bei Erfolg startet main.js die App automatisch neu - hier ist nichts weiter zu tun.
-            });
+            }));
         }
 
         // Bei aktivem Admin Level gelten immer Schreibrechte: wer das
@@ -5429,9 +5452,11 @@
         // geladene Datensatz geladen, aber der Nutzer saehe ihn nicht, weil er
         // weiterhin im Admin Bereich steht.
         function selectDatasetFromAdminDiagnostic(barcode) {
-            switchView('main');
-            document.getElementById('barcodeInput').value = barcode;
-            loadDataset();
+            guardUnsavedSettings(() => {
+                switchView('main');
+                document.getElementById('barcodeInput').value = barcode;
+                loadDataset();
+            });
         }
 
         // Umgekehrte Richtung zu findOrphanedAttachments: sucht Datenbank-
@@ -5739,13 +5764,15 @@
 
         async function toggleAdminLevel() {
             if (isAdminLevelActive) {
-                // Auch serverseitig zuruecksetzen (siehe adminSessionUnlocked in
-                // main.js) - sonst blieben die Admin-Kanaele der Zeiterfassung
-                // fuer den Rest der Sitzung freigeschaltet, obwohl das Admin
-                // Level im Fenster laengst wieder aus ist.
-                await window.electronAPI.adminLock();
-                onAdminLevelDeactivated();
-                showToast("Admin Level deaktiviert.");
+                guardUnsavedSettings(async () => {
+                    // Auch serverseitig zuruecksetzen (siehe adminSessionUnlocked in
+                    // main.js) - sonst blieben die Admin-Kanaele der Zeiterfassung
+                    // fuer den Rest der Sitzung freigeschaltet, obwohl das Admin
+                    // Level im Fenster laengst wieder aus ist.
+                    await window.electronAPI.adminLock();
+                    onAdminLevelDeactivated();
+                    showToast("Admin Level deaktiviert.");
+                });
             } else {
                 // Konten mit automatischem Adminlevel (siehe toggleAccountIsAdmin im
                 // Admin Bereich) haben sich beim Login bereits authentifiziert - wer
@@ -7997,6 +8024,31 @@
             refreshDirtyIndicators();
         }
 
+        // Ende der Bezeichnung eines Felds (ueber oder links neben dem Feld, bei Haken
+        // die Beschriftung) und wie weit rechts davon Platz ist. null = keine Bezeichnung.
+        function fieldTitleEnd(field) {
+            const isBox = field.type === 'checkbox';
+            const title = isBox ? field.closest('label') : field.previousElementSibling;
+            if (!title || !title.matches('label, span:not(.dirty-pill)')) return null;
+            const range = document.createRange();
+            range.selectNodeContents(title);
+            const last = [...range.getClientRects()].filter(r => r.width > 0).pop();
+            if (!last) return null;
+            const box = field.getBoundingClientRect();
+            let limit = box.right;
+            if (isBox) {
+                // Naechstes Element in derselben Zeile, sonst das Ende der Zeile.
+                const group = title.parentElement;
+                const next = title.nextElementSibling && !title.nextElementSibling.matches('.dirty-pill')
+                    ? title.nextElementSibling : group.nextElementSibling;
+                const n = next && next.getBoundingClientRect();
+                limit = n && n.top < last.bottom && n.bottom > last.top ? n.left - 2 : group.parentElement.getBoundingClientRect().right;
+            } else if (last.bottom > box.top + 2) {
+                limit = box.left - 2; // Bezeichnung steht links neben dem Feld
+            }
+            return { right: last.right, middle: (last.top + last.bottom) / 2, limit };
+        }
+
         // Zeigt bzw. entfernt die Pille "geändert" an einem Feld (bei Haken an der Beschriftung).
         function setDirtyPill(field, dirty) {
             if (!field) return;
@@ -8017,10 +8069,20 @@
                 pill.textContent = 'geändert';
                 parent.appendChild(pill);
             }
-            // offsetLeft/Top beziehen sich auf den (jetzt positionierten) Elternknoten.
-            const lift = field.type === 'checkbox' ? 11 : 8;
-            pill.style.top = `${anchor.offsetTop - lift}px`;
-            pill.style.left = `${Math.max(0, anchor.offsetLeft + anchor.offsetWidth - pill.offsetWidth - (field.type === 'checkbox' ? 0 : 6))}px`;
+            const base = parent.getBoundingClientRect();
+            const box = anchor.getBoundingClientRect();
+            const width = pill.offsetWidth;
+            let left = box.right - width - (field.type === 'checkbox' ? 0 : 6);
+            let top = box.top - (field.type === 'checkbox' ? 11 : 8);
+            // Direkt hinter die Bezeichnung. Ohne Bezeichnung oder ohne Platz
+            // daneben bleibt die Pille am oberen Rand des Felds.
+            const title = fieldTitleEnd(field);
+            if (title && title.right + 4 + width <= title.limit) {
+                left = Math.min(title.right + 6, title.limit - width);
+                top = title.middle - pill.offsetHeight / 2;
+            }
+            pill.style.left = `${left - base.left - parent.clientLeft}px`;
+            pill.style.top = `${top - base.top - parent.clientTop}px`;
         }
 
         function refreshFieldPills(writable) {
@@ -8064,7 +8126,6 @@
 
         function refreshDirtyIndicators() {
             const writable = canWrite();
-            refreshFieldPills(writable);
 
             const headerCard = document.getElementById('headerInfoCard');
             const headerInput = document.getElementById('admin_header_info');
@@ -8087,6 +8148,58 @@
             const entryDirty = writable && hasUnsavedEntryChanges();
             document.getElementById('entryDirtyHint')?.classList.toggle('is-dirty', entryDirty);
             document.getElementById('saveEntryBtn')?.classList.toggle('dirty-save-btn', entryDirty);
+
+            refreshFieldPills(writable);
+        }
+
+        // --- Einstellungen mit ungespeicherten Aenderungen verlassen (wie in UnitHub) ---
+        const SETTINGS_SECTIONS = [
+            { cardId: 'headerInfoCard', title: 'Header Text', save: () => saveHeaderInfo() },
+            { cardId: 'stammdatenFieldSettingsCard', title: 'Stammdaten Felder', save: () => saveStammdatenFieldSettings() }
+        ];
+        let pendingSettingsProceed = null;
+
+        function getDirtySettingsSections() {
+            if (document.getElementById('view-admin').classList.contains('hidden')) return [];
+            refreshDirtyIndicators();
+            return SETTINGS_SECTIONS.filter(({ cardId }) => document.getElementById(cardId).classList.contains('settings-dirty'));
+        }
+
+        function leaveSettings() {
+            guardUnsavedSettings(() => switchView('main'));
+        }
+
+        // proceedFn laeuft sofort, wenn nichts offen ist, sonst erst nach
+        // "Speichern" (bei Erfolg) oder "Verwerfen".
+        function guardUnsavedSettings(proceedFn) {
+            const dirty = getDirtySettingsSections();
+            if (dirty.length === 0) return proceedFn();
+            pendingSettingsProceed = proceedFn;
+            document.getElementById('settingsUnsavedList').textContent = dirty.map(section => section.title).join(', ');
+            document.getElementById('settingsUnsavedModal').classList.remove('hidden');
+        }
+
+        function closeSettingsUnsavedModal() {
+            document.getElementById('settingsUnsavedModal').classList.add('hidden');
+            pendingSettingsProceed = null;
+        }
+
+        // Schlaegt ein Speichern fehl (Meldung aus der Speicherfunktion), bleibt
+        // man in den Einstellungen und sieht, welche Kachel noch offen ist.
+        async function saveSettingsAndProceed() {
+            const proceedFn = pendingSettingsProceed;
+            closeSettingsUnsavedModal();
+            // "Stammdaten Felder" laedt nach dem Speichern neu, "Header Text" bleibt davon unberuehrt.
+            for (const section of getDirtySettingsSections()) await section.save();
+            if (getDirtySettingsSections().length === 0 && proceedFn) proceedFn();
+        }
+
+        function discardSettingsAndProceed() {
+            const proceedFn = pendingSettingsProceed;
+            closeSettingsUnsavedModal();
+            document.getElementById('admin_header_info').value = document.getElementById('headerInfoText').textContent;
+            renderStammdatenFieldSettingsList(); // setzt auf den gespeicherten Stand zurueck
+            if (proceedFn) proceedFn();
         }
 
         function initializeDirtyIndicators() {
