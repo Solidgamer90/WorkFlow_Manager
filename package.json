@@ -22,6 +22,7 @@
     "test:account-rights": "node tests/run-electron-test.js account-rights.js",
     "test:report-options": "node tests/run-electron-test.js report-options.js",
     "test:trash": "node tests/run-electron-test.js trash.js",
+    "test:backup": "node tests/run-electron-test.js backup.js",
     "test:direct-chat": "node tests/run-electron-test.js direct-chat.js",
     "test:templates": "node tests/templates.js",
     "postinstall": "electron-rebuild",

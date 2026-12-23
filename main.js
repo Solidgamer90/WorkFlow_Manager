@@ -1230,10 +1230,12 @@ const DEFAULT_CONFIG = {
     // backupEnabled=false schaltet die automatische Pruefung komplett ab, ein
     // manuelles "Jetzt sichern" bleibt davon unabhaengig immer moeglich.
     // backupIntervalDays: alle wie viele Tage automatisch gesichert wird (1-7).
-    // backupRetentionDays: nach wie vielen Tagen ein Backup geloescht wird (14-28).
+    // backupRetentionDays: wie viele Tagesbackups aufbewahrt werden (14-28).
     backupEnabled: true,
     backupIntervalDays: 1,
-    backupRetentionDays: 14,
+    backupRetentionDays: 14, // Anzahl aufbewahrter Tagesbackups (Name aus aelteren Versionen)
+    backupRedundantEnabled: false, // zusaetzlich in einen zweiten Ordner sichern
+    backupRedundantPath: null,
     // Zeiterfassung (Beta, seit 3.25.0): standardmaessig AUS, damit die
     // Funktion gezielt zum Testen freigeschaltet werden kann, ohne bei allen
     // Kollegen sofort in der Oberflaeche aufzutauchen.
@@ -1962,6 +1964,8 @@ ipcMain.handle('config:get', () => {
         backupEnabled: currentConfig.backupEnabled !== false,
         backupIntervalDays: clampBackupIntervalDays(currentConfig.backupIntervalDays),
         backupRetentionDays: clampBackupRetentionDays(currentConfig.backupRetentionDays),
+        backupRedundantEnabled: currentConfig.backupRedundantEnabled === true,
+        backupRedundantPath: currentConfig.backupRedundantPath || '',
         // Zeiterfassung (Beta): Standard AUS - nur wenn ausdruecklich auf true
         // gesetzt, taucht die Funktion in der Oberflaeche auf.
         timeTrackingEnabled: currentConfig.timeTrackingEnabled === true,
@@ -3514,6 +3518,116 @@ function getBackupsDir() {
     return path.join(dataDir, 'backups');
 }
 
+// REDUNDANTER BACKUP-PFAD (wie in HintHub/UnitHub): Jedes vollstaendige Backup
+// wird zusaetzlich in einen frei waehlbaren Ordner gespiegelt (gleicher Aufbau
+// wie backups/). Gesichert wird in einen eigenen Unterordner: Das Aufraeumen
+// loescht dort datumsbenannte Ordner, das darf nie fremde Daten treffen.
+const REDUNDANT_BACKUP_SUBDIR = 'WorkflowManager-Backups';
+
+// null = aus oder noch kein Ordner gewaehlt.
+function getRedundantBackupsDir() {
+    const cfg = loadConfigReadOnly() || currentConfig || DEFAULT_CONFIG;
+    if (cfg.backupRedundantEnabled !== true) return null;
+    const base = typeof cfg.backupRedundantPath === 'string' ? cfg.backupRedundantPath.trim() : '';
+    return base ? path.join(base, REDUNDANT_BACKUP_SUBDIR) : null;
+}
+
+// Mit Zeitgrenze: Ein getrenntes Netzlaufwerk darf nichts aufhalten.
+function isDirectoryReachable(dir) {
+    let timer;
+    return Promise.race([
+        fs.promises.stat(dir).then(stat => stat.isDirectory(), () => false),
+        new Promise(resolve => { timer = setTimeout(() => resolve(false), 5000); })
+    ]).finally(() => clearTimeout(timer));
+}
+
+function readCompleteMarker(dayDir) {
+    try {
+        return fs.readFileSync(path.join(dayDir, '.complete'), 'utf-8');
+    } catch (err) {
+        return null;
+    }
+}
+
+// Kopiert das fertige Tagesbackup und die noch fehlenden Anhaenge in den
+// redundanten Pfad. Der Tagesordner erscheint dort erst, wenn alles da ist -
+// sonst holt catchUpRedundantBackup() es beim naechsten Durchlauf nach.
+async function mirrorBackupToRedundant(date) {
+    const targetDir = getRedundantBackupsDir();
+    if (!targetDir) return { status: 'off' };
+    const sourceDayDir = path.join(getBackupsDir(), date);
+    if (readCompleteMarker(sourceDayDir) === null) {
+        return { status: 'failed', error: 'Das Standard-Backup dieses Tages ist nicht vollständig.' };
+    }
+    const baseDir = path.dirname(targetDir);
+    if (!await isDirectoryReachable(baseDir)) {
+        return { status: 'failed', error: `Der redundante Backup-Pfad ist nicht erreichbar: ${baseDir}` };
+    }
+
+    const lockPath = path.join(targetDir, `.lock-${date}`);
+    const lockToken = `${process.pid}|${os.hostname()}|${crypto.randomUUID()}`;
+    const ownsLock = async () => await fs.promises.readFile(lockPath, 'utf-8').catch(() => null) === lockToken;
+    try {
+        await fs.promises.mkdir(targetDir, { recursive: true });
+        try {
+            await fs.promises.writeFile(lockPath, lockToken, { flag: 'wx' });
+        } catch (err) {
+            if (err.code !== 'EEXIST') throw err;
+            if (Date.now() - (await fs.promises.stat(lockPath)).mtimeMs <= BACKUP_STALE_LOCK_MS) {
+                return { status: 'busy', error: 'Der redundante Backup-Pfad wird gerade von einer anderen Instanz beschrieben.' };
+            }
+            await fs.promises.writeFile(lockPath, lockToken);
+        }
+
+        // Sperre frisch halten: Die erste Kopie vieler Anhaenge kann laenger als
+        // 30 Minuten dauern und darf dann nicht als abgestuerzt gelten.
+        const heartbeat = setInterval(async () => {
+            try {
+                if (await ownsLock()) await fs.promises.utimes(lockPath, new Date(), new Date());
+            } catch (err) { /* Netz kurz weg - naechster Takt versucht es erneut */ }
+        }, 5 * 60 * 1000);
+        if (heartbeat.unref) heartbeat.unref();
+
+        try {
+            const attachments = await syncAttachmentsArchive(
+                path.join(getBackupsDir(), 'attachments'), path.join(targetDir, 'attachments'));
+            if (attachments.failed || attachments.error) {
+                return { status: 'failed', error: 'Nicht alle Anhänge konnten in den redundanten Pfad kopiert werden.' };
+            }
+            const dayDir = path.join(targetDir, date);
+            const tempDir = path.join(targetDir, `.tmp-${date}`);
+            await fs.promises.rm(tempDir, { recursive: true, force: true });
+            await fs.promises.cp(sourceDayDir, tempDir, { recursive: true });
+            await fs.promises.rm(dayDir, { recursive: true, force: true });
+            await fs.promises.rename(tempDir, dayDir);
+            return { status: 'ok' };
+        } finally {
+            clearInterval(heartbeat);
+            try { if (await ownsLock()) await fs.promises.unlink(lockPath); } catch (err) { /* egal */ }
+        }
+    } catch (err) {
+        console.error('[Backup] Redundanter Pfad fehlgeschlagen:', err);
+        return { status: 'failed', error: err.message || String(err) };
+    }
+}
+
+// Datum des letzten Backups, das im redundanten Pfad noch fehlt (oder dort
+// aelter ist), sonst null.
+function getMissingRedundantDate(targetDir) {
+    const latest = getMostRecentCompletedBackupDate(getBackupsDir());
+    if (!latest) return null;
+    const same = readCompleteMarker(path.join(targetDir, latest)) === readCompleteMarker(path.join(getBackupsDir(), latest));
+    return same ? null : latest;
+}
+
+// Pfad war beim Sichern nicht erreichbar oder wurde erst spaeter eingerichtet.
+async function catchUpRedundantBackup() {
+    const targetDir = getRedundantBackupsDir();
+    if (!targetDir || !await isDirectoryReachable(path.dirname(targetDir))) return;
+    const missing = getMissingRedundantDate(targetDir);
+    if (missing) await mirrorBackupToRedundant(missing);
+}
+
 // Findet das Datum des zuletzt ERFOLGREICH abgeschlossenen Backups (mit
 // .complete-Markierung) - liefert null, wenn noch keins existiert. Ein
 // unvollstaendiger (abgestuerzter) Versuch zaehlt bewusst NICHT, damit ein
@@ -3602,20 +3716,20 @@ async function getDirSizeBytes(dir) {
 // Loeschen/Ueberschreiben), fuehrt ein gleichzeitiger Lauf mehrerer
 // Instanzen bestenfalls zu doppelter, aber ungefaehrlicher Arbeit, nicht
 // zu einem inkonsistenten Zustand.
-async function syncAttachmentsArchive() {
-    if (!fs.existsSync(ATTACHMENTS_DIR)) return { copied: 0 };
+async function syncAttachmentsArchive(sourceDir = ATTACHMENTS_DIR, archiveDir = path.join(getBackupsDir(), 'attachments')) {
+    if (!fs.existsSync(sourceDir)) return { copied: 0 };
 
-    const archiveDir = path.join(getBackupsDir(), 'attachments');
     try {
         if (!fs.existsSync(archiveDir)) {
             fs.mkdirSync(archiveDir, { recursive: true });
         }
 
-        const liveFiles = await fs.promises.readdir(ATTACHMENTS_DIR);
+        // .tmp = gerade laufende Kopie einer anderen Instanz
+        const liveFiles = (await fs.promises.readdir(sourceDir)).filter(name => !name.endsWith('.tmp'));
         let copied = 0;
         let failed = 0;
         for (const fileName of liveFiles) {
-            const srcPath = path.join(ATTACHMENTS_DIR, fileName);
+            const srcPath = path.join(sourceDir, fileName);
             const destPath = path.join(archiveDir, fileName);
             const tmpPath = `${destPath}.tmp`;
             try {
@@ -3651,7 +3765,15 @@ async function syncAttachmentsArchive() {
 }
 
 
+// Erst das Backup im Datenordner, danach (ausserhalb seiner Sperre) die Kopie:
+// Ein langsamer oder fehlender zweiter Pfad darf es nicht scheitern lassen.
 async function performBackupIfNeeded(force = false) {
+    const result = await performLocalBackup(force);
+    if (result.ran) result.redundant = await mirrorBackupToRedundant(result.date);
+    return result;
+}
+
+async function performLocalBackup(force) {
     if (!dataDir) return { ran: false, reason: 'Kein Datenordner konfiguriert.' };
 
     const backupsDir = getBackupsDir();
@@ -3842,7 +3964,7 @@ async function performBackupIfNeeded(force = false) {
             }
 
             console.log(`[Backup] Erfolgreich gesichert nach: ${dayDir}`);
-            return { ran: true };
+            return { ran: true, date: today };
         } finally {
             // Bei einem Fehlschlag bleibt der temporaere Ordner liegen -
             // aufraeumen, damit er nicht als vermeintliches Backup missverstanden
@@ -3861,44 +3983,59 @@ async function performBackupIfNeeded(force = false) {
     }
 }
 
-// Loescht Backup-Ordner, deren Datum im Namen laenger als
-// BACKUP_RETENTION_DAYS zurueckliegt. Laeuft UNABHAENGIG davon, ob das
-// heutige Backup erfolgreich war - alte Backups sollen auch dann aufgeraeumt
-// werden, wenn die heutige Sicherung aus irgendeinem Grund fehlgeschlagen ist.
-async function cleanupOldBackups() {
-    const backupsDir = getBackupsDir();
-    if (!fs.existsSync(backupsDir)) return;
+// Entfernt Reste hart abgebrochener Sicherungen frueherer Tage (.tmp-/.lock-).
+// Ordner mit frischer Sperre bleiben: Dort wird gerade gearbeitet.
+async function cleanupAbortedBackups(backupsDir, names) {
+    const today = todayDateString();
+    const dates = new Set(names.map(name => /^\.(?:tmp|lock)-(\d{4}-\d{2}-\d{2})$/.exec(name)).filter(Boolean).map(m => m[1]));
+    for (const date of dates) {
+        if (date >= today) continue;
+        const lockPath = path.join(backupsDir, `.lock-${date}`);
+        try {
+            const lock = await fs.promises.stat(lockPath).catch(err => { if (err.code === 'ENOENT') return null; throw err; });
+            if (lock && Date.now() - lock.mtimeMs <= BACKUP_STALE_LOCK_MS) continue;
+            await fs.promises.rm(path.join(backupsDir, `.tmp-${date}`), { recursive: true, force: true });
+            await fs.promises.rm(lockPath, { force: true });
+        } catch (err) {
+            console.error(`[Backup] Rest einer abgebrochenen Sicherung nicht gelöscht: ${date}`, err);
+        }
+    }
+}
 
+// Behaelt die neuesten N vollstaendigen Tagesbackups. Nach Anzahl statt nach
+// Alter: Auch nach Wochen ohne Sicherung (Betriebsruhe) bleiben alle erhalten.
+async function cleanupBackupsDir(backupsDir, keep) {
     let entries;
     try {
         entries = await fs.promises.readdir(backupsDir, { withFileTypes: true });
     } catch (err) {
         return;
     }
+    await cleanupAbortedBackups(backupsDir, entries.map(e => e.name));
+    // Nur datumsbenannte Ordner - "attachments" usw. werden nie angefasst.
+    const days = entries.filter(e => e.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(e.name)).map(e => e.name).sort();
+    const complete = days.filter(day => fs.existsSync(path.join(backupsDir, day, '.complete')));
+    if (complete.length <= keep) return;
+    const oldestKept = complete[complete.length - keep];
 
-    // Laeuft absichtlich UNABHAENGIG von backupEnabled: auch bei deaktiviertem
-    // automatischem Backup sollen bereits vorhandene alte Sicherungen gemaess
-    // der eingestellten Aufbewahrungsdauer aufgeraeumt werden.
-    const cfg = loadConfigReadOnly() || currentConfig || DEFAULT_CONFIG;
-    const retentionDays = clampBackupRetentionDays(cfg.backupRetentionDays);
-    const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
-    for (const entry of entries) {
-        if (!entry.isDirectory()) continue; // Lock-/Temp-/Complete-Dateien liegen als Dateien direkt in backups/, keine Ordner
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) continue; // nur datumsbenannte Ordner anfassen
-
-        const folderDate = new Date(entry.name + 'T00:00:00');
-        if (isNaN(folderDate.getTime())) continue;
-
-        if (folderDate.getTime() < cutoff) {
-            const fullPath = path.join(backupsDir, entry.name);
-            try {
-                await fs.promises.rm(fullPath, { recursive: true, force: true });
-                console.log(`[Backup] Alten Ordner gelöscht (älter als ${retentionDays} Tage): ${fullPath}`);
-            } catch (err) {
-                console.error(`[Backup] Konnte alten Ordner nicht löschen: ${fullPath}`, err);
-            }
+    for (const day of days.filter(name => name < oldestKept)) {
+        const fullPath = path.join(backupsDir, day);
+        try {
+            await fs.promises.rm(fullPath, { recursive: true, force: true });
+            console.log(`[Backup] Alten Ordner gelöscht (mehr als ${keep} Tagesbackups): ${fullPath}`);
+        } catch (err) {
+            console.error(`[Backup] Konnte alten Ordner nicht löschen: ${fullPath}`, err);
         }
     }
+}
+
+// Laeuft unabhaengig von backupEnabled und fuer beide Pfade mit derselben Anzahl.
+async function cleanupOldBackups() {
+    const cfg = loadConfigReadOnly() || currentConfig || DEFAULT_CONFIG;
+    const keep = clampBackupRetentionDays(cfg.backupRetentionDays);
+    await cleanupBackupsDir(getBackupsDir(), keep);
+    const redundantDir = getRedundantBackupsDir();
+    if (redundantDir && await isDirectoryReachable(redundantDir)) await cleanupBackupsDir(redundantDir, keep);
 }
 
 async function runBackupCheck() {
@@ -3918,6 +4055,7 @@ async function runBackupCheck() {
     }
     // Aufraeumen laeuft IMMER, auch bei deaktiviertem automatischem Backup -
     // bereits vorhandene alte Sicherungen sollen trotzdem aufgeraeumt werden.
+    await catchUpRedundantBackup();
     await cleanupOldBackups();
 }
 
@@ -4127,6 +4265,11 @@ ipcMain.handle('backup:list', async () => {
         const entries = await fs.promises.readdir(backupsDir, { withFileTypes: true });
         const dateFolders = entries.filter(e => e.isDirectory() && /^\d{4}-\d{2}-\d{2}$/.test(e.name));
 
+        // Zweiter Pfad: nur abfragen, wenn er eingerichtet ist. Ist er nicht
+        // erreichbar, gilt dort nichts als gesichert.
+        const redundantDir = getRedundantBackupsDir();
+        const redundantReachable = !!redundantDir && await isDirectoryReachable(path.dirname(redundantDir));
+
         const results = [];
         for (const entry of dateFolders) {
             const fullPath = path.join(backupsDir, entry.name);
@@ -4149,7 +4292,14 @@ ipcMain.handle('backup:list', async () => {
                 } catch { /* completedAt bleibt null */ }
             }
             const sizeBytes = await getDirSizeBytes(fullPath);
-            results.push({ date: entry.name, sizeBytes, complete, completedAt });
+            const row = { date: entry.name, sizeBytes, complete, completedAt };
+            if (redundantDir) {
+                // Gleicher Merker = gleicher Stand. Eine aeltere Kopie desselben
+                // Tages zaehlt nicht als gesichert.
+                row.redundantComplete = complete && redundantReachable
+                    && readCompleteMarker(path.join(redundantDir, entry.name)) === readCompleteMarker(fullPath);
+            }
+            results.push(row);
         }
         results.sort((a, b) => b.date.localeCompare(a.date)); // neueste zuerst
         return results;
@@ -4169,8 +4319,53 @@ ipcMain.handle('backup:runNow', async () => {
         if (!result.ran) {
             throw new Error(result.reason || 'Backup konnte nicht durchgeführt werden.');
         }
-        return true;
+        return { redundant: result.redundant };
     });
+});
+
+// Warnhinweis unter dem redundanten Pfad in den Einstellungen.
+ipcMain.handle('backup:redundantStatus', () => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        const targetDir = getRedundantBackupsDir();
+        if (!targetDir) return { warning: '' };
+        const baseDir = path.dirname(targetDir);
+        if (!await isDirectoryReachable(baseDir)) {
+            return { warning: 'Der Ordner ist von diesem PC aus gerade nicht erreichbar.' };
+        }
+        return { warning: getMissingRedundantDate(targetDir) ? 'Das letzte Backup liegt noch nicht in diesem Ordner.' : '' };
+    });
+});
+
+ipcMain.handle('backup:setRedundantEnabled', (event, enabled) => {
+    return updateConfigAsAdmin(cfg => { cfg.backupRedundantEnabled = !!enabled; });
+});
+
+// Vor dem Speichern wird geprueft, ob sich dort schreiben laesst - ein falscher
+// Pfad soll sofort auffallen, nicht erst beim naechsten Backup.
+ipcMain.handle('backup:chooseRedundantPath', async (event) => {
+    try {
+        await requireAdminSession();
+        const result = await dialog.showOpenDialog(BrowserWindow.fromWebContents(event.sender), {
+            title: 'Redundanten Backup-Pfad auswählen',
+            properties: ['openDirectory', 'createDirectory']
+        });
+        if (result.canceled || !result.filePaths.length) return { success: false, canceled: true };
+        const chosen = result.filePaths[0];
+        const targetDir = path.join(chosen, REDUNDANT_BACKUP_SUBDIR);
+        const relative = path.relative(path.resolve(dataDir), path.resolve(targetDir));
+        if (!relative.startsWith('..') && !path.isAbsolute(relative)) {
+            throw createUserError('Bitte einen Ordner außerhalb des Datenordners wählen.');
+        }
+        fs.mkdirSync(targetDir, { recursive: true });
+        const probe = path.join(targetDir, `.probe-${process.pid}`);
+        fs.writeFileSync(probe, '');
+        fs.unlinkSync(probe);
+        const saved = await updateConfigAsAdmin(cfg => { cfg.backupRedundantPath = chosen; });
+        return saved.success ? { success: true, data: chosen } : saved;
+    } catch (err) {
+        return { success: false, error: err.message || String(err) };
+    }
 });
 
 // ==========================================

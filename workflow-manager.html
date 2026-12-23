@@ -1378,7 +1378,7 @@
                 </h3>
 
                 <div id="backupCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Jede laufende App-Instanz prüft automatisch stündlich, ob laut Intervall wieder eine Datenbank-Sicherung fällig ist - falls ja, wird eine erstellt und unter <span class="font-mono">backups/JJJJ-MM-TT</span> im Datenordner abgelegt. Im selben Moment werden auch neue Anhänge in einen gemeinsamen, nur wachsenden Speicher unter <span class="font-mono">backups/attachments</span> archiviert (jede Datei nur EINMAL, da sich Anhänge nach dem Hochladen nie mehr ändern) - Datenbank- und Anhang-Sicherung sind dadurch immer zum exakt gleichen Zeitpunkt auf demselben Stand. Das hält den Speicherbedarf auch bei vielen aufbewahrten Sicherungstagen klein.</p>
+                    <p class="text-gray-500 text-sm mb-4">Jede laufende App-Instanz prüft automatisch stündlich, ob laut Intervall wieder eine Datenbank-Sicherung fällig ist - falls ja, wird eine erstellt und unter <span class="font-mono">backups/JJJJ-MM-TT</span> im Datenordner abgelegt. Im selben Moment werden auch neue Anhänge in einen gemeinsamen, nur wachsenden Speicher unter <span class="font-mono">backups/attachments</span> archiviert (jede Datei nur EINMAL, da sich Anhänge nach dem Hochladen nie mehr ändern) - Datenbank- und Anhang-Sicherung sind dadurch immer zum exakt gleichen Zeitpunkt auf demselben Stand. Das hält den Speicherbedarf auch bei vielen aufbewahrten Sicherungen klein. Aufbewahrt wird eine feste <strong>Anzahl</strong> Tagesbackups: Gelöscht wird das älteste erst, wenn ein neueres dazukommt - auch nach längerer Betriebsruhe bleiben also alle erhalten.</p>
 
                     <div class="bg-gray-50 border border-gray-200 rounded p-3 mb-4 flex flex-col gap-3">
                         <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
@@ -1397,12 +1397,29 @@
                                 </select>
                             </div>
                             <div>
-                                <label for="backup_retention_select" class="block text-xs text-gray-600 mb-1">Löschen nach</label>
+                                <label for="backup_retention_select" class="block text-xs text-gray-600 mb-1">Aufbewahren</label>
                                 <select id="backup_retention_select" onchange="onBackupRetentionChange()"
                                         class="border border-gray-300 rounded p-1.5 text-sm focus:ring-1 focus:ring-indigo-500 outline-none">
-                                    <!-- wird per JS mit 14-28 Tage befüllt -->
+                                    <!-- wird per JS mit 14-28 Backups befüllt -->
                                 </select>
                             </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-gray-50 border border-gray-200 rounded p-3 mb-4">
+                        <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
+                            <input type="checkbox" id="backup_redundant_checkbox" onchange="onBackupRedundantChange()" class="w-4 h-4">
+                            Redundanten Backup-Pfad aktivieren
+                        </label>
+                        <div id="backupRedundantBox" class="hidden mt-2" style="margin-left: 1.5rem;">
+                            <p class="text-xs text-gray-400 mb-2">Jedes Backup wird zusätzlich in diesen Ordner kopiert (Unterordner <span class="font-mono">WorkflowManager-Backups</span>), z.B. auf ein anderes Laufwerk. Gilt für alle PCs, daher am besten einen Netzwerkpfad wählen, den alle erreichen.</p>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <input type="text" id="backup_redundant_path" readonly placeholder="Noch kein Ordner gewählt" class="flex-1 min-w-0 border border-gray-300 rounded p-1.5 text-sm font-mono outline-none">
+                                <button onclick="chooseBackupRedundantPath()" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded flex items-center gap-2 transition text-xs">
+                                    <i data-lucide="folder-open" class="w-3.5 h-3.5"></i> Durchsuchen
+                                </button>
+                            </div>
+                            <p id="backupRedundantWarning" class="hidden text-xs text-orange-600 mt-1"></p>
                         </div>
                     </div>
 
@@ -1421,6 +1438,7 @@
                                 <th class="p-2">Datum / Uhrzeit</th>
                                 <th class="p-2">Größe</th>
                                 <th class="p-2">Status</th>
+                                <th class="p-2">Gesichert</th>
                             </tr>
                         </thead>
                         <tbody id="backupTableBody" class="divide-y divide-gray-100">
@@ -1448,7 +1466,7 @@
                                 <li><strong>Alle App-Instanzen schließen</strong> – auf allen Rechnern, inklusive deiner eigenen (zuletzt).</li>
                                 <li><strong>Aktuellen Stand zur Seite legen, nicht löschen.</strong> Verschiebe im Datenordner die vier <span class="font-mono">.sqlite</span>-Dateien in einen neuen Ordner, z.B. <span class="font-mono">defekt-JJJJ-MM-TT</span>. Falls die Sicherung doch nicht die gewünschte ist, kommst du so zurück. Den Ordner <span class="font-mono">attachments</span> dabei unangetastet lassen (siehe Schritt 4).</li>
                                 <li><strong>Journal-Reste mitnehmen.</strong> Liegen Dateien wie <span class="font-mono">Workflow Manager.sqlite-journal</span> im Datenordner, müssen die ebenfalls weg – sonst versucht SQLite, ein altes Journal auf die frisch eingespielte Datenbank anzuwenden.</li>
-                                <li><strong>Die vier <span class="font-mono">.sqlite</span>-Dateien</strong> aus <span class="font-mono">backups/JJJJ-MM-TT/</span> in den Datenordner zurückkopieren. <span class="font-mono">accounts.sqlite</span> gehört dazu, sonst passen Konten und Rechte nicht zusammen: Es gelten wieder die Konten, Passwörter und das Admin-Kennwort vom Tag der Sicherung. Die Datei <span class="font-mono">.complete</span> wird nicht gebraucht (nur eine interne Markierung).</li>
+                                <li><strong>Die vier <span class="font-mono">.sqlite</span>-Dateien</strong> aus <span class="font-mono">backups/JJJJ-MM-TT/</span> in den Datenordner zurückkopieren. <span class="font-mono">accounts.sqlite</span> gehört dazu, sonst passen Konten und Rechte nicht zusammen: Es gelten wieder die Konten, Passwörter und das Admin-Kennwort vom Tag der Sicherung. Die Datei <span class="font-mono">.complete</span> wird nicht gebraucht (nur eine interne Markierung). Ist der Ordner <span class="font-mono">backups</span> selbst nicht mehr verfügbar, liegt bei aktivem redundantem Pfad derselbe Aufbau im Unterordner <span class="font-mono">WorkflowManager-Backups</span> des gewählten Ordners.</li>
                                 <li><strong>Anhänge separat behandeln:</strong> Anders als die Datenbanken liegen Anhänge NICHT im datierten Ordner, sondern gesammelt unter <span class="font-mono">backups/attachments</span> (wächst fortlaufend, enthält immer alle jemals hochgeladenen Anhänge). Diesen Ordner als <span class="font-mono">attachments</span> in den Datenordner kopieren – dabei bereits vorhandene Dateien im Ziel überspringen, nicht überschreiben.</li>
                                 <li><strong>Nicht überschreiben:</strong> <span class="font-mono">config.json</span> (gemeinsame Einstellungen, wird nicht mitgesichert) sowie der Ordner <span class="font-mono">update</span>.</li>
                                 <li><strong>Eine Instanz starten und prüfen</strong>, bevor alle anderen wieder loslegen – Stichprobe: ein bekannter Barcode, dessen Arbeitsschritte und ein Anhang. Nutze danach unten bei <strong>"Verwaiste Anhänge aufräumen"</strong> die Prüfung <strong>"Fehlende Anhänge"</strong>, um zu sehen, ob Arbeitsschritte auf nicht vorhandene Dateien verweisen.</li>
@@ -3039,7 +3057,7 @@
         let backupRefreshInterval = null;
 
         // Befuellt die beiden Dropdowns der Backup-Karte einmalig mit den
-        // erlaubten Werten (1-7 bzw. 14-28 Tage) - die Optionen selbst aendern
+        // erlaubten Werten (1-7 Tage bzw. 14-28 Backups) - die Optionen selbst aendern
         // sich nie, daher ein Guard gegen mehrfaches Befuellen bei
         // wiederholtem syncConfigUI()-Aufruf.
         function populateBackupDropdowns() {
@@ -3057,18 +3075,17 @@
                 for (let d = 14; d <= 28; d++) {
                     const opt = document.createElement('option');
                     opt.value = d;
-                    opt.textContent = `${d} Tage`;
+                    opt.textContent = `${d} Backups`;
                     retentionSelect.appendChild(opt);
                 }
             }
         }
 
-        // Sperrt die beiden Dropdowns optisch/funktional, wenn das automatische
-        // Backup deaktiviert ist - sie haetten dann ohnehin keine Wirkung.
+        // Sperrt das Intervall, wenn das automatische Backup deaktiviert ist. Die
+        // Anzahl bleibt waehlbar, sie gilt auch fuer "Jetzt sichern".
         function applyBackupEnabledUI() {
             const enabled = document.getElementById('backup_enabled_checkbox').checked;
             document.getElementById('backup_interval_select').disabled = !enabled;
-            document.getElementById('backup_retention_select').disabled = !enabled;
         }
 
         async function onBackupEnabledChange() {
@@ -3100,7 +3117,7 @@
                 showToast(result.error);
                 return;
             }
-            showToast(`Aufbewahrungsdauer gespeichert: ${select.value} Tage.`);
+            showToast(`Gespeichert: Die letzten ${select.value} Tagesbackups bleiben erhalten.`);
         }
 
         // Aufklappbare Admin-Kacheln (seit 3.39.1, wie HintHub/UnitHub): statt nur
@@ -3142,6 +3159,44 @@
             lucide.createIcons();
         }
 
+        function applyBackupRedundantUI(enabled, folder) {
+            document.getElementById('backup_redundant_checkbox').checked = enabled;
+            document.getElementById('backupRedundantBox').classList.toggle('hidden', !enabled);
+            document.getElementById('backup_redundant_path').value = folder;
+        }
+
+        async function onBackupRedundantChange() {
+            const checkbox = document.getElementById('backup_redundant_checkbox');
+            const folder = document.getElementById('backup_redundant_path').value;
+            const result = await window.electronAPI.backup.setRedundantEnabled(checkbox.checked);
+            if (!result.success) {
+                showToast(result.error);
+                checkbox.checked = !checkbox.checked;
+                return;
+            }
+            applyBackupRedundantUI(checkbox.checked, folder);
+            showToast(checkbox.checked ? 'Redundanter Backup-Pfad aktiviert.' : 'Redundanter Backup-Pfad deaktiviert.');
+            await loadBackupList();
+        }
+
+        async function chooseBackupRedundantPath() {
+            const result = await window.electronAPI.backup.chooseRedundantPath();
+            if (!result.success) {
+                if (!result.canceled) showToast(result.error);
+                return;
+            }
+            document.getElementById('backup_redundant_path').value = result.data;
+            showToast('Redundanter Backup-Pfad gespeichert. Er wird ab dem nächsten Backup mitgesichert.');
+            await loadBackupList();
+        }
+
+        async function loadBackupRedundantStatus() {
+            const result = await window.electronAPI.backup.redundantStatus();
+            const warning = document.getElementById('backupRedundantWarning');
+            warning.textContent = result.success && result.data.warning || '';
+            warning.classList.toggle('hidden', !warning.textContent);
+        }
+
         function toggleBackupCard() {
             const body = document.getElementById('backupCardBody');
             const btn = document.getElementById('backupToggleBtn');
@@ -3175,6 +3230,7 @@
         }
 
         async function loadBackupList() {
+            loadBackupRedundantStatus();
             const result = await window.electronAPI.backup.list();
             if (!result.success) {
                 showToast(result.error);
@@ -3210,9 +3266,17 @@
                     <td class="p-2 font-mono text-gray-700">${escapeForDisplay(dateDisplay)}</td>
                     <td class="p-2 text-gray-600">${formatBytesHuman(row.sizeBytes)}</td>
                     <td class="p-2">${statusHtml}</td>
+                    <td class="p-2 whitespace-nowrap">${backupPathMark(row.complete, 'Standard')}${'redundantComplete' in row ? backupPathMark(row.redundantComplete, 'Redundant') : ''}</td>
                 `;
                 tbody.appendChild(tr);
             });
+            lucide.createIcons();
+        }
+
+        // Ein Haken je Backup-Pfad: gruen = dort vollstaendig gesichert, rot = fehlt.
+        function backupPathMark(ok, label) {
+            const title = `${label}: ${ok ? 'gesichert' : 'nicht gesichert'}`;
+            return `<span style="display:inline-flex;align-items:center;gap:.25rem;margin-right:1rem" class="${ok ? 'text-green-600' : 'text-red-500'}" title="${title}"><i data-lucide="${ok ? 'check' : 'x'}" class="w-4 h-4"></i><span class="text-xs">${label}</span></span>`;
         }
 
         async function runBackupNow() {
@@ -3231,7 +3295,9 @@
                 showToast(result.error);
                 return;
             }
-            showToast('Backup erfolgreich erstellt.');
+            const redundant = result.data && result.data.redundant;
+            if (redundant && redundant.error) showToast(`Backup erstellt, aber nicht im redundanten Pfad: ${redundant.error}`, 8000);
+            else showToast('Backup erfolgreich erstellt.');
             await loadBackupList();
         }
 
@@ -5204,6 +5270,7 @@
             document.getElementById('backup_interval_select').value = result.backupIntervalDays || 1;
             document.getElementById('backup_retention_select').value = result.backupRetentionDays || 14;
             applyBackupEnabledUI();
+            applyBackupRedundantUI(result.backupRedundantEnabled === true, result.backupRedundantPath || '');
 
             // Zeiterfassung (Beta): steuert, ob die Funktion ueberhaupt in der
             // Oberflaeche auftaucht - siehe applyTimeTrackingUI().

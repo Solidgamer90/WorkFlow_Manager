@@ -85,7 +85,7 @@ if (forcedTheme) writePrefs({ ...readPrefs(), darkMode: forcedTheme === '--previ
 const overrides = {
     getConfig: () => ({
         dbPath: 'X:\\Workflow\\Workflow Manager.sqlite', dataDir: 'X:\\Workflow', headerInfoText: 'Vorschau – keine echten Daten',
-        chatEnabled: true, backupEnabled: true, backupIntervalDays: 1, backupRetentionDays: 14, timeTrackingEnabled: true, timeTrackingManualTimestamp: true,
+        chatEnabled: true, backupEnabled: true, backupIntervalDays: 1, backupRetentionDays: 14, backupRedundantEnabled: true, backupRedundantPath: '\\\\server\\sicherung', timeTrackingEnabled: true, timeTrackingManualTimestamp: true,
         multiCopyRequiresAdmin: false, masterStatusRequiresAdmin: false, masterStatusWindowEnabled: true, templatesDir: 'X:\\Workflow\\Vorlagen', barcodeMirrorField: 'feld7'
     }),
     getUsername: () => ({ success: true, username: 'vorschau' }),
@@ -127,7 +127,8 @@ const overrides = {
         { id: 1, username: 'vorschau', can_write: 1, is_admin: 1, last_seen: now, created_at: daysAgo(90), password_changed_at: daysAgo(10) },
         { id: 2, username: 'leser', can_write: 0, is_admin: 0, last_seen: daysAgo(2), created_at: daysAgo(30) }] }),
     'users.list': () => ({ success: true, data: [{ username: 'vorschau', last_seen: now, app_version: '3.39.0' }, { username: 'leser', last_seen: daysAgo(1), app_version: '3.38.1' }] }),
-    'backup.list': () => ({ success: true, data: [{ date: daysAgo(0), size: 1234567, name: 'Backup_heute.zip' }, { date: daysAgo(1), size: 1200000, name: 'Backup_gestern.zip' }] }),
+    'backup.redundantStatus': () => ({ success: true, data: { warning: '' } }),
+    'backup.list': () => ({ success: true, data: [{ date: daysAgo(0).slice(0, 10), completedAt: daysAgo(0), sizeBytes: 1234567, complete: true, redundantComplete: true }, { date: daysAgo(1).slice(0, 10), completedAt: daysAgo(1), sizeBytes: 1200000, complete: true, redundantComplete: false }] }),
     'time.listPeriods': () => ({ success: true, data: [{ id: 1, name: 'November 2026', started_at: daysAgo(9), closed_at: null }] }),
     // Gesamtzeiten (alle Nutzer) fuer die Admin-Ansicht: Master 100 hat die
     // Slaves 101 (60 Min) und 102 (75 Min) -> "Slaves: 2 Std 15 Min".

@@ -5,8 +5,10 @@ Neu:
 - Barcode: Der Barcode eines Datensatzes kann nachträglich geändert werden (mit Admin Level).
 - Chat: Direktchats zwischen zwei Nutzern als eigene Reiter, löschen können ihn beide.
 - Chat: Neue Nachrichten melden sich unten rechts, ein Klick öffnet den Chat (abschaltbar unter dem Chatfenster).
+- Backup: Zusätzlich in einen zweiten, frei wählbaren Ordner sicherbar.
 
 Geändert:
+- Backup: Es bleibt eine feste Anzahl Tagesbackups erhalten (14 bis 28) statt einer Zahl von Tagen.
 - Neue, ruhigere Optik mit einheitlichen Knöpfen.
 - Team-Chat: Öffnet sich jetzt über das Symbol oben rechts.
 - Startseite: Meldungen zum Barcode erscheinen unten rechts und verdecken keine Knöpfe mehr.

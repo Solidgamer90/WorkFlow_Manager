@@ -184,6 +184,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
     // Automatisches Backup (Admin Bereich)
     backup: {
         list: () => ipcRenderer.invoke('backup:list'),
-        runNow: () => ipcRenderer.invoke('backup:runNow')
+        runNow: () => ipcRenderer.invoke('backup:runNow'),
+        redundantStatus: () => ipcRenderer.invoke('backup:redundantStatus'),
+        setRedundantEnabled: (enabled) => ipcRenderer.invoke('backup:setRedundantEnabled', enabled),
+        chooseRedundantPath: () => ipcRenderer.invoke('backup:chooseRedundantPath')
     }
 });
