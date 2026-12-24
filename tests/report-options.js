@@ -30,26 +30,28 @@ const labels = { feld1: 'Eins', feld2: 'Zwei', feld3: 'Drei', feld4: 'Vier', fel
 const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(' -webkit-print-color-adjust: exact; print-color-adjust: exact;', '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr')
     .replace(/\s*table\.arbeitsschritte td\.role-cell-[^\n]*/g, '').replace(/\s*\.role-dot[^\n]*/g, '') // Master/Slave-Markierung (seit 3.50.11), nur CSS
     .replace(/\.report-logo \{[^}]*\}/, '') // Logo-Groesse gehoert zum neuen, breiteren Logo
-    .replace('<h1>Datensatz-Export</h1>', '<h1>Workflow Manager - Datensatz-Export</h1>'); // Titel ohne App-Namen (seit 3.50.8)
+    .replace(/\.footer \{ margin-top: \d+px;/, '.footer {') // Abstand der Schlusszeile (seit 4.3.1)
+    .replace('<h1>Arbeitsschrittprotokoll</h1>', '<h1>Workflow Manager - Datensatz-Export</h1>') // Titel seit 4.3.1
+    .replace('<td class="label">Barcode</td>', '<td class="label">Kennung</td>'); // seit 4.3.1
 const labelCells = html => [...html.matchAll(/<td class="label">([^<]*)<\/td>/g)].map(m => m[1]);
 
 assert.equal(build(current), build(before), 'Standard ohne Optionen muss wie bisher aussehen');
 assert.equal(build(current, { includeHistory: true, hideEmptyFields: false }), build(before));
 assert.equal(build(current, { includeHistory: 'ja', hideEmptyFields: 1 }), build(before), 'nur echte Booleans wirken');
-assert.match(current(dataset, {}, null, '', '', labels), /<title>Workflow_B1<\/title>/);
-assert.match(current({ ...dataset, barcode: 'a/b:c<d' }, {}, null, '', '', labels), /<title>Workflow_a_b_c&lt;d<\/title>|<title>Workflow_a_b_c_d<\/title>/);
+assert.match(current(dataset, {}, null, '', '', labels), /<title>Arbeitsschrittprotokoll_B1<\/title>/);
+assert.match(current({ ...dataset, barcode: 'a/b:c<d' }, {}, null, '', '', labels), /<title>Arbeitsschrittprotokoll_a_b_c&lt;d<\/title>|<title>Arbeitsschrittprotokoll_a_b_c_d<\/title>/);
 console.log('PASS: default output identical to 3.49.0 (plus document title)');
 
 const noHistory = build(current, { includeHistory: false });
 assert.ok(!noHistory.includes('Änderungsverlauf') && !noHistory.includes('class="history"') && !noHistory.includes('ERLEDIGT Uhr'));
 assert.equal((noHistory.match(/<th>/g) || []).length, 3);
-assert.deepEqual(labelCells(noHistory), ['Barcode', ...Object.values(labels).slice(0, 2), 'Vier', 'Drei', ...['Fuenf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn']].filter(Boolean));
+assert.deepEqual(labelCells(noHistory), ['Kennung', ...Object.values(labels).slice(0, 2), 'Vier', 'Drei', ...['Fuenf', 'Sechs', 'Sieben', 'Acht', 'Neun', 'Zehn']].filter(Boolean));
 assert.ok(dataset.eintraege.every(e => e.history !== undefined));
 assert.match(current(dataset, {}, null, '', '', labels), /print-color-adjust: exact/);
 console.log('PASS: history column can be removed');
 
 const hidden = build(current, { hideEmptyFields: true });
-assert.deepEqual(labelCells(hidden), ['Barcode', 'Eins', 'Vier', 'Fuenf', 'Neun'], 'leere und nur-Leerzeichen-Felder fallen weg, Reihenfolge wie in der App');
+assert.deepEqual(labelCells(hidden), ['Kennung', 'Eins', 'Vier', 'Fuenf', 'Neun'], 'leere und nur-Leerzeichen-Felder fallen weg, Reihenfolge wie in der App');
 assert.ok(hidden.includes('&lt;b&gt;x&lt;/b&gt;') && !hidden.includes('<b>x</b>'));
 assert.ok(hidden.includes('Änderungsverlauf'));
 console.log('PASS: empty Stammdaten fields can be hidden');

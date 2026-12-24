@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getUsername: () => ipcRenderer.invoke('system:getUsername'),
     checkTermsAccepted: () => ipcRenderer.invoke('terms:check'),
     acceptTerms: () => ipcRenderer.invoke('terms:accept'),
+    setReportSettings: (settings) => ipcRenderer.invoke('config:setReportSettings', settings),
     setHeaderInfo: (text) => ipcRenderer.invoke('config:setHeaderInfo', text),
     setChatEnabled: (enabled) => ipcRenderer.invoke('config:setChatEnabled', enabled),
     setUpdateSource: (source) => ipcRenderer.invoke('config:setUpdateSource', source),

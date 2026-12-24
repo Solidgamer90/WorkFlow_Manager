@@ -90,6 +90,8 @@
            (leer) wird nichts angezeigt. */
         #headerInfoText { color: #1c90f8; background: rgba(28, 144, 248, 0.14); border: 1px solid rgba(28, 144, 248, 0.5); border-radius: 9999px; padding: 0.375rem 1.25rem; max-width: 45vw; text-align: center; line-height: 1.3; }
         #headerInfoText:empty { display: none; }
+        .report-part, .report-slot[draggable="true"] { cursor: grab; }
+        .report-slot.drag-over { border-color: #6366f1; }
 
         /* Master/Slave-Markierung: schmaler farbiger Streifen am linken Rand der Karte
            plus kleines Kuerzel (M / S) im Kreis. Der Tooltip nennt die Rolle. */
@@ -520,27 +522,27 @@
              das Barcode-Feld zusammenzudruecken. -->
         <div class="bg-white p-4 rounded-lg shadow flex flex-wrap items-end gap-2">
             <div class="flex-1" style="max-width: 20rem; min-width: 13rem;">
-                <label class="block text-sm font-medium text-gray-700 mb-1 whitespace-nowrap">Barcode scannen / eingeben:</label>
+                <label class="block text-sm font-medium text-gray-700 mb-1 whitespace-nowrap">Kennung eingeben:</label>
                 <div class="relative">
-                    <i data-lucide="barcode" class="absolute left-3 top-3 text-gray-400 w-5 h-5"></i>
+                    <i data-lucide="search" class="absolute left-3 top-3 text-gray-400 w-5 h-5"></i>
                     <input type="text" id="barcodeInput" placeholder="z.B. 123456" 
                            class="w-full pl-10 pr-4 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none"
                            onkeypress="handleBarcodeEnter(event)">
                 </div>
             </div>
             <!-- Nur mit Admin Level und geladenem Datensatz -->
-            <button id="renameBarcodeBtn" onclick="openRenameBarcodeModal()" title="Barcode ändern" aria-label="Barcode ändern"
+            <button id="renameBarcodeBtn" onclick="openRenameBarcodeModal()" title="Kennung ändern" aria-label="Kennung ändern"
                     class="hidden p-2 rounded transition btn-line">
                 <i data-lucide="pencil" class="w-5 h-5"></i>
             </button>
             <div class="flex gap-1">
                 <button id="previousBarcodeBtn" onclick="navigateBarcode(-1)" disabled
-                        title="Vorherigen Barcode laden" aria-label="Vorherigen Barcode laden"
+                        title="Vorherige Kennung laden" aria-label="Vorherige Kennung laden"
                         class="p-2 rounded transition opacity-50 btn-line">
                     <i data-lucide="chevron-left" class="w-5 h-5"></i>
                 </button>
                 <button id="nextBarcodeBtn" onclick="navigateBarcode(1)" disabled
-                        title="Nächsten Barcode laden" aria-label="Nächsten Barcode laden"
+                        title="Nächste Kennung laden" aria-label="Nächste Kennung laden"
                         class="p-2 rounded transition opacity-50 btn-line">
                     <i data-lucide="chevron-right" class="w-5 h-5"></i>
                 </button>
@@ -607,7 +609,7 @@
                 </div>
                 <div id="stammdatenBody" class="grid grid-cols-4 lg:grid-cols-5 gap-4 mt-3">
                     <div>
-                        <label id="label_feld1" class="block text-xs font-bold text-gray-700 mb-1">Feld 1 *</label>
+                        <label id="label_feld1" class="block text-xs font-bold text-gray-700 mb-1">Feld 1</label>
                         <input type="text" id="field_feld1" class="w-full border border-gray-300 rounded px-2 py-1.5 focus:ring-1 focus:ring-blue-500 outline-none">
                     </div>
                     <div>
@@ -840,20 +842,20 @@
                 
                 <!-- Zentrales Barcode Feld -->
                 <div class="mb-6 bg-indigo-50 p-4 rounded-lg border border-indigo-100">
-                    <label class="block text-sm font-bold text-indigo-900 mb-2">1. Barcode festlegen (Pflichtfeld)</label>
+                    <label class="block text-sm font-bold text-indigo-900 mb-2">1. Kennung festlegen (Pflichtfeld)</label>
                     <div class="relative">
-                        <i data-lucide="barcode" class="absolute left-3 top-2.5 text-indigo-400 w-5 h-5"></i>
+                        <i data-lucide="file-text" class="absolute left-3 top-2.5 text-indigo-400 w-5 h-5"></i>
                         <input type="text" id="admin_barcode" class="w-full pl-10 pr-4 py-2 border border-indigo-200 rounded focus:ring-2 focus:ring-indigo-500 outline-none font-mono text-lg" placeholder="z.B. 123456" oninput="hideAdminBarcodeTrashHint(); applyBarcodeMirror(); updateAdminLockState(); updateImportLockState();" onblur="checkAdminBarcodeExists()" onkeypress="handleAdminBarcodeEnter(event)">
                     </div>
                     <p id="adminBarcodeWarning" class="hidden text-xs font-bold text-red-600 mt-2 flex items-center gap-1">
                         <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i>
-                        Achtung: Für diesen Barcode sind bereits Stammdaten hinterlegt - Speichern oder Import überschreiben diese nach Bestätigung!
+                        Achtung: Für diese Kennung sind bereits Stammdaten hinterlegt - Speichern oder Import überschreiben diese nach Bestätigung!
                     </p>
                     <div id="adminBarcodeTrashHint" class="hidden text-xs bg-yellow-100 text-yellow-800 border border-yellow-200 rounded px-3 py-2 mt-2 flex items-center justify-between gap-3">
                         <span id="adminBarcodeTrashHintText"></span>
                         <button type="button" id="adminBarcodeTrashRestoreBtn" class="bg-white border border-gray-300 rounded px-2 py-1 font-bold flex-shrink-0">Wiederherstellen</button>
                     </div>
-                    <p class="text-xs text-indigo-700 mt-2">Dieser Barcode gilt für die Stammdaten (2a) und die Arbeitsschritte aus der Vorlage (2b). Gespeichert wird beides zusammen beim Import der Vorlage.</p>
+                    <p class="text-xs text-indigo-700 mt-2">Diese Kennung gilt für die Stammdaten (2a) und die Arbeitsschritte aus der Vorlage (2b). Gespeichert wird beides zusammen beim Import der Vorlage.</p>
                 </div>
 
                 <div id="reuseEntriesBanner" class="hidden mb-4 text-sm bg-green-50 border border-green-200 text-green-800 rounded-lg px-4 py-2 flex items-center justify-between gap-3">
@@ -874,9 +876,9 @@
                              3.38.0, zentral in config.json, gilt fuer alle Admins).
                              Eigene Zeile, damit die Ueberschrift nicht umbricht. -->
                         <label class="flex items-center gap-2 text-xs text-gray-500 mb-3"
-                               title="Der oben eingegebene Barcode wird automatisch in dieses Feld eingetragen (z.B. wenn der Barcode zugleich eine Nummer in den Stammdaten ist). Gilt für alle Nutzer.">
-                            <i data-lucide="barcode" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"></i>
-                            <span class="flex-shrink-0">Barcode automatisch übernehmen in:</span>
+                               title="Die oben eingegebene Kennung wird automatisch in dieses Feld eingetragen (z.B. wenn die Kennung zugleich eine Nummer in den Stammdaten ist). Gilt für alle Nutzer.">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-400 flex-shrink-0"></i>
+                            <span class="flex-shrink-0">Kennung automatisch übernehmen in:</span>
                             <select id="admin_barcode_mirror_select" onchange="setBarcodeMirrorField(this.value)"
                                     class="flex-1 min-w-0 border border-gray-300 rounded px-2 py-1 text-xs bg-white focus:border-indigo-500 outline-none">
                                 <option value="">– aus –</option>
@@ -884,7 +886,7 @@
                         </label>
                         <div class="grid grid-cols-2 gap-3 mb-4">
                             <div>
-                                <label id="label_admin_feld1" class="block text-xs text-gray-500 mb-1">Feld 1 *</label>
+                                <label id="label_admin_feld1" class="block text-xs text-gray-500 mb-1">Feld 1</label>
                                 <input type="text" id="admin_feld1" oninput="updateImportLockState()" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                             </div>
                             <div>
@@ -936,8 +938,8 @@
                             <i data-lucide="list-checks" class="w-4 h-4 text-gray-400"></i> 2b. Arbeitsschritte importieren
                         </h4>
                         <p class="text-xs text-gray-500 mb-4 flex-1">
-                            Vorlage anklicken und „Importieren“ (oder Doppelklick): Die Arbeitsschritte werden dem oben
-                            eingetragenen Barcode zugeordnet und die Stammdaten aus 2a gleichzeitig gespeichert.
+                            Vorlage anklicken und „Importieren“ (oder Doppelklick): Die Arbeitsschritte werden der oben
+                            eingetragenen Kennung zugeordnet und die Stammdaten aus 2a gleichzeitig gespeichert.
                             Dafür müssen alle Pflichtfelder (mit * gekennzeichnet) ausgefüllt sein.
                             Das Feld <b>„<span data-field-label="feld6">Feld 6</span>“ wird automatisch aus dem Vorlagennamen übernommen</b>
                             (z. B. "Vorlage A.txt" → „Vorlage A“).<br><br>
@@ -1017,6 +1019,52 @@
                     </div>
                 </div>
 
+            <!-- Karte: Ausdruck & PDF (seit 4.3.1) -->
+            <div id="reportCard" class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
+                <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-2">
+                        <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Ausdruck &amp; PDF
+                    </span>
+                    <span class="settings-dirty-hint">Ungespeicherte Änderungen</span>
+                    <button onclick="toggleAdminCard('report')" id="reportToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                        <i data-lucide="chevron-down" class="w-5 h-5"></i>
+                    </button>
+                </h3>
+                <div id="reportCardBody" class="hidden">
+                    <div class="space-y-3 max-w-2xl">
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Titel</label>
+                            <input type="text" id="admin_report_title" maxlength="80" placeholder="Arbeitsschrittprotokoll" oninput="updateReportFileNamePreview()"
+                                   class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Dateiname</label>
+                            <div id="admin_report_filename_mark"></div><!-- Ziel der Pille "geändert": neben der Überschrift -->
+                            <p class="text-xs text-gray-400 mb-2">Felder in die Plätze ziehen oder anklicken. Sie werden mit einem Unterstrich verbunden.</p>
+                            <input type="hidden" id="admin_report_filename">
+                            <div id="admin_report_filename_available" class="flex flex-wrap gap-2 border border-gray-200 rounded p-2 mb-2"
+                                 ondragover="event.preventDefault()" ondrop="removeDraggedReportPart(event)"></div>
+                            <div id="admin_report_filename_slots" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
+                            <p class="text-xs text-gray-400 mt-1">Vorschau: <span id="admin_report_filename_preview" class="font-mono break-all"></span></p>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-gray-700 mb-1">Fußzeile (unten auf jeder Seite)</label>
+                            <input type="text" id="admin_report_footer" maxlength="150" placeholder="z.B. Firmenname" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                        </div>
+                        <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
+                            <input type="checkbox" id="admin_report_pagenumbers" class="w-4 h-4 rounded border-gray-300 text-indigo-600" checked> Seitenzahlen ausgeben
+                        </label>
+                        <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
+                            <input type="checkbox" id="admin_report_creator" class="w-4 h-4 rounded border-gray-300 text-indigo-600" checked> Ersteller des Ausdrucks nennen
+                        </label>
+                        <p class="text-xs text-gray-400">Gilt für alle Nutzer. Der Hinweis „Workflow Manager“ am Ende des Ausdrucks bleibt immer stehen.</p>
+                        <button onclick="saveReportSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded transition text-sm flex items-center gap-2">
+                            <i data-lucide="save" class="w-4 h-4"></i> Speichern
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Karte: Stammdaten Felder -->
             <div id="stammdatenFieldSettingsCard" class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                 <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
@@ -1030,7 +1078,7 @@
                 </h3>
 
                 <div id="stammdatenFieldSettingsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen eines neuen Barcodes in den Einstellungen ausgefüllt sein. Feld 1 ist immer ein Pflichtfeld. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
+                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen einer neuen Kennung in den Einstellungen ausgefüllt sein. Die Kennung ist immer erforderlich. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
 
                 <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
                     <!-- Feld-Zeilen werden hier per JS eingefügt -->
@@ -1071,7 +1119,7 @@
                         <span class="text-sm text-gray-700">Zeiterfassung für alle Nutzer aktivieren</span>
                     </label>
 
-                    <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer" title="Aktiviert das Eintragen für manuell hinzugefügte Arbeitsschritte wie z.b. Calls">
+                    <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer" title="Aktiviert das Eintragen für manuell hinzugefügte Arbeitsschritte wie z.B. Nacharbeiten">
                         <input type="checkbox" id="admin_time_tracking_manual_only" onchange="setTimeTrackingMode(this.checked ? 'manual' : 'off')"
                                class="w-4 h-4 accent-purple-600 cursor-pointer">
                         <span class="text-sm text-gray-700">Zeiterfassung für neue Arbeitsschritte</span>
@@ -1118,7 +1166,7 @@
                                 <table class="w-full text-left text-sm border-collapse">
                                     <thead>
                                         <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
-                                            <th class="p-2">Barcode</th>
+                                            <th class="p-2">Kennung</th>
                                             <th class="p-2"><span data-field-label="feld9">Feld 9</span></th>
                                             <th class="p-2">Arbeitsschritt</th>
                                             <th class="p-2">Minuten</th>
@@ -1149,6 +1197,7 @@
                 <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
                     <span class="flex items-center gap-2">
                         <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i> Nutzerkonten
+                        <span id="userAccountsCount" class="text-sm font-normal text-gray-500"></span>
                     </span>
                     <button onclick="toggleUserAccountsCard()" id="userAccountsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
                         <i data-lucide="chevron-down" class="w-5 h-5"></i>
@@ -1503,7 +1552,7 @@
                                 <li><strong>Die vier <span class="font-mono">.sqlite</span>-Dateien</strong> aus <span class="font-mono">backups/JJJJ-MM-TT/</span> in den Datenordner zurückkopieren. <span class="font-mono">accounts.sqlite</span> gehört dazu, sonst passen Konten und Rechte nicht zusammen: Es gelten wieder die Konten, Passwörter und das Admin-Kennwort vom Tag der Sicherung. Die Datei <span class="font-mono">.complete</span> wird nicht gebraucht (nur eine interne Markierung). Ist der Ordner <span class="font-mono">backups</span> selbst nicht mehr verfügbar, liegt bei aktivem redundantem Pfad derselbe Aufbau im Unterordner <span class="font-mono">WorkflowManager-Backups</span> des gewählten Ordners.</li>
                                 <li><strong>Anhänge separat behandeln:</strong> Anders als die Datenbanken liegen Anhänge NICHT im datierten Ordner, sondern gesammelt unter <span class="font-mono">backups/attachments</span> (wächst fortlaufend, enthält immer alle jemals hochgeladenen Anhänge). Diesen Ordner als <span class="font-mono">attachments</span> in den Datenordner kopieren – dabei bereits vorhandene Dateien im Ziel überspringen, nicht überschreiben.</li>
                                 <li><strong>Nicht überschreiben:</strong> <span class="font-mono">config.json</span> (gemeinsame Einstellungen, wird nicht mitgesichert) sowie der Ordner <span class="font-mono">update</span>.</li>
-                                <li><strong>Eine Instanz starten und prüfen</strong>, bevor alle anderen wieder loslegen – Stichprobe: ein bekannter Barcode, dessen Arbeitsschritte und ein Anhang. Nutze danach unten bei <strong>"Verwaiste Anhänge aufräumen"</strong> die Prüfung <strong>"Fehlende Anhänge"</strong>, um zu sehen, ob Arbeitsschritte auf nicht vorhandene Dateien verweisen.</li>
+                                <li><strong>Eine Instanz starten und prüfen</strong>, bevor alle anderen wieder loslegen – Stichprobe: eine bekannte Kennung, deren Arbeitsschritte und ein Anhang. Nutze danach unten bei <strong>"Verwaiste Anhänge aufräumen"</strong> die Prüfung <strong>"Fehlende Anhänge"</strong>, um zu sehen, ob Arbeitsschritte auf nicht vorhandene Dateien verweisen.</li>
                             </ol>
 
                             <div class="bg-yellow-100 border border-yellow-200 rounded p-3 mt-4 text-sm text-gray-700 flex items-start gap-2">
@@ -1637,6 +1686,9 @@
                 <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportHideEmptyFields" class="cursor-pointer"> Leere Stammdaten-Felder ausblenden
                 </label>
+                <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                    <input type="checkbox" id="exportSignature" class="cursor-pointer"> Unterschriftsfeld am Ende
+                </label>
                 <label class="flex items-center gap-2 text-sm text-gray-700 cursor-pointer" style="margin-bottom:16px">
                     <input type="checkbox" id="exportShowRoleMarks" class="cursor-pointer" checked> Master/Slave-Markierung anzeigen
                 </label>
@@ -1667,7 +1719,7 @@
                     <i data-lucide="alert-triangle" class="w-6 h-6 text-red-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Datensatz wirklich löschen?</h3>
-                <p class="text-sm text-center text-gray-500 mb-6">Alle Stammdaten und Arbeitsschritte für diesen Barcode wandern für 30 Tage in den Papierkorb. Bitte Admin-Kennwort eingeben.</p>
+                <p class="text-sm text-center text-gray-500 mb-6">Alle Stammdaten und Arbeitsschritte für diese Kennung wandern für 30 Tage in den Papierkorb. Bitte Admin-Kennwort eingeben.</p>
                 
                 <input type="password" id="delete_dataset_pw" placeholder="Admin-Kennwort" class="w-full border border-gray-300 rounded-lg p-3 text-center tracking-widest focus:ring-2 focus:ring-red-500 outline-none mb-4" onkeypress="if(event.key === 'Enter') executeDeleteDataset()">
                 
@@ -1683,9 +1735,9 @@
     <!-- Barcode aendern -->
     <div id="renameBarcodeModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-sm p-6">
-            <h3 class="text-lg font-bold text-gray-800 mb-1">Barcode ändern</h3>
+            <h3 class="text-lg font-bold text-gray-800 mb-1">Kennung ändern</h3>
             <p class="text-sm text-gray-500 mb-4">Bisher: <span id="renameBarcodeOld" class="font-mono font-bold text-gray-800"></span></p>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Neuer Barcode</label>
+            <label class="block text-sm font-medium text-gray-700 mb-1">Neue Kennung</label>
             <input type="text" id="renameBarcodeInput" class="w-full border border-gray-300 rounded px-3 py-2 font-mono focus:ring-2 focus:ring-blue-500 outline-none"
                    oninput="updateRenameBarcodeState()" onkeydown="if(event.key === 'Enter') executeRenameBarcode(); if(event.key === 'Escape') closeRenameBarcodeModal()">
             <p id="renameBarcodeError" class="hidden text-xs font-bold text-red-600 mt-2"></p>
@@ -1922,7 +1974,7 @@
                 <button onclick="confirmImportWithSaveAndContinue()" class="w-full py-2 rounded btn-line transition font-medium flex items-center justify-center gap-2">
                     <i data-lucide="refresh-cw" class="w-4 h-4"></i> Speichern &amp; weitere Anlage
                 </button>
-                <p class="text-xs text-center text-gray-400 mt-2">"Speichern &amp; weitere Anlage": Barcode, <span data-field-label="feld7">Feld 7</span> und <span data-field-label="feld2">Feld 2</span> werden geleert, die restlichen Stammdaten und die eingelesenen Arbeitsschritte bleiben für den nächsten Datensatz erhalten.</p>
+                <p class="text-xs text-center text-gray-400 mt-2">"Speichern &amp; weitere Anlage": Kennung, <span data-field-label="feld7">Feld 7</span> und <span data-field-label="feld2">Feld 2</span> werden geleert, die restlichen Stammdaten und die eingelesenen Arbeitsschritte bleiben für den nächsten Datensatz erhalten.</p>
             </div>
         </div>
     </div>
@@ -1934,7 +1986,7 @@
                 <div class="w-12 h-12 bg-orange-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i data-lucide="alert-triangle" class="w-6 h-6 text-orange-600"></i>
                 </div>
-                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Barcode existiert bereits</h3>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Kennung existiert bereits</h3>
                 <p class="text-sm text-center text-gray-500 mb-6" id="overwriteBarcodeText"></p>
                 
                 <div class="flex gap-2">
@@ -1953,7 +2005,7 @@
                     <i data-lucide="info" class="w-6 h-6 text-blue-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Stammdaten geladen</h3>
-                <p class="text-sm text-center text-gray-500 mb-6">Für diesen Barcode sind bereits Stammdaten vorhanden - diese wurden automatisch in die Felder geladen.</p>
+                <p class="text-sm text-center text-gray-500 mb-6">Für diese Kennung sind bereits Stammdaten vorhanden - diese wurden automatisch in die Felder geladen.</p>
                 <button onclick="closeAdminBarcodeLoadedModal()" class="w-full py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition font-medium">OK</button>
             </div>
         </div>
@@ -2013,7 +2065,7 @@
                     <div class="flex-1">
                         <div class="relative">
                             <i data-lucide="search" class="absolute left-3 top-2.5 text-gray-400 w-4 h-4"></i>
-                            <input type="text" id="allDatasetsSearchInput" oninput="filterAllDatasetsList()" placeholder="Suchen in Barcode und allen Stammdaten..."
+                            <input type="text" id="allDatasetsSearchInput" oninput="filterAllDatasetsList()" placeholder="Suchen in Kennung und allen Stammdaten..."
                                    class="w-full pl-9 pr-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
                         </div>
                         <label class="flex items-center gap-2 text-xs text-gray-600 mt-1.5 cursor-pointer select-none"
@@ -2027,7 +2079,7 @@
                         <span>Sortierung:</span>
                         <select id="allDatasetsSortSelect" onchange="filterAllDatasetsList()"
                                 class="px-3 py-2 border border-gray-300 rounded bg-white focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
-                            <option value="barcode">Barcode</option>
+                            <option value="barcode">Kennung</option>
                             <option value="created" selected>Anlegedatum</option>
                             <option value="modified">Letzte Bearbeitung</option>
                         </select>
@@ -2041,17 +2093,17 @@
                 </div>
                 <p class="text-xs text-gray-500 mt-2 flex items-center gap-1.5">
                     <span class="inline-block w-1 h-4 flex-shrink-0" style="background-color: #ef4444;"></span>
-                    Roter Strich = enthält einen noch nicht erledigten Arbeitsschritt mit "Call" im Titel
+                    Roter Strich = enthält einen noch nicht erledigten Arbeitsschritt mit "Reklamation" im Titel
                 </p>
             </div>
             <div class="p-4 overflow-y-auto flex-1">
                 <table class="w-full text-left text-sm border-collapse">
                     <thead>
                         <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold sticky top-0">
-                            <th class="p-2">Barcode</th>
+                            <th class="p-2">Kennung</th>
                             <th id="allDatasetsProgressHeader" class="p-2" title="Erledigte von insgesamt gezählten Arbeitsschritten">Erledigt</th>
-                            <th id="allDatasetsTimeHeader" class="hidden p-2" title="Summe der erfassten Zeiten aller Nutzer für diesen Barcode, über alle Abrechnungszeiträume">Gesamtzeit (Ist)</th>
-                            <th id="allDatasetsSollzeitHeader" class="hidden p-2" title="Summe der geplanten Zeiten (Sollzeit) aller Arbeitsschritte dieses Barcodes">Sollzeit</th>
+                            <th id="allDatasetsTimeHeader" class="hidden p-2" title="Summe der erfassten Zeiten aller Nutzer für diese Kennung, über alle Abrechnungszeiträume">Gesamtzeit (Ist)</th>
+                            <th id="allDatasetsSollzeitHeader" class="hidden p-2" title="Summe der geplanten Zeiten (Sollzeit) aller Arbeitsschritte dieser Kennung">Sollzeit</th>
                             <th id="allDatasetsDiffHeader" class="hidden p-2" title="Ist minus Soll: negativ (grün) = unter Plan, positiv (rot) = über Plan">Differenz</th>
                         </tr>
                     </thead>
@@ -2077,7 +2129,7 @@
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </div>
-                <p class="text-xs text-gray-400 mt-1">Status-Änderungen, Titel- und Textänderungen, Anhänge sowie Stammdaten-Änderungen über alle Barcodes hinweg, neueste zuerst. Klick auf eine Zeile öffnet den zugehörigen Datensatz und - bei Änderungen an einem Arbeitsschritt - direkt diesen Arbeitsschritt.</p>
+                <p class="text-xs text-gray-400 mt-1">Status-Änderungen, Titel- und Textänderungen, Anhänge sowie Stammdaten-Änderungen über alle Kennungen hinweg, neueste zuerst. Klick auf eine Zeile öffnet den zugehörigen Datensatz und - bei Änderungen an einem Arbeitsschritt - direkt diesen Arbeitsschritt.</p>
                 <div class="flex gap-2 mt-3">
                     <button id="globalActivityTabAll" onclick="setGlobalActivityTab('all')" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Alle Änderungen</button>
                     <button id="globalActivityTabMaster" onclick="setGlobalActivityTab('master')" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Master Status Verlauf</button>
@@ -2390,7 +2442,7 @@
                         <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
                             <th class="p-2 whitespace-nowrap" title="Dies ist die relevante Zeit der Buchung für den Kalenderzeitraum">Zeitstempel</th>
                             <th class="p-2 whitespace-nowrap" title="Zeit der Erfassung der Buchung">Gebucht am</th>
-                            <th class="p-2">Barcode</th>
+                            <th class="p-2">Kennung</th>
                             <th class="p-2">Arbeitsschritt</th>
                             <th class="p-2">Minuten</th>
                             <th class="p-2">Entspricht</th>
@@ -2459,6 +2511,22 @@
         </div>
     </div>
 
+    <!-- Hinweis nach dem Anlegen, sobald es mehr als 15 Konten gibt (seit 4.3.1) -->
+    <div id="teamSizeModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
+            <div class="p-6">
+                <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i data-lucide="users" class="w-6 h-6 text-orange-500"></i>
+                </div>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Für kleine Teams gedacht</h3>
+                <p class="text-sm text-gray-600 mb-2">Es gibt jetzt <strong id="teamSizeCount"></strong> Nutzerkonten. Workflow Manager ist für Teams bis etwa 15 Personen ausgelegt.</p>
+                <p class="text-sm text-gray-600 mb-2">Alle arbeiten mit derselben Datenbankdatei auf dem Netzlaufwerk, und darin kann immer nur einer gleichzeitig schreiben. Arbeiten viele zur selben Zeit, kann das Speichern warten oder mit „Datenbank gesperrt“ fehlschlagen, und die App reagiert träger.</p>
+                <p class="text-sm text-gray-500 mb-6">Die Konten wurden trotzdem angelegt.</p>
+                <button onclick="document.getElementById('teamSizeModal').classList.add('hidden')" class="w-full py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition font-medium">OK</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Nutzerkonten TXT-Massenimport: Vorschau/Bestaetigung vor dem Anlegen -->
     <div id="importAccountsModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
@@ -2523,7 +2591,7 @@
                     <div class="text-left text-xs text-gray-600">
                         <p class="mb-2">
                             Der Workflow Manager bündelt alle Arbeitsschritte eines Datensatzes an einem Ort:
-                            Barcode scannen, Datensatz öffnen, Arbeitsschritte abarbeiten und dokumentieren.
+                            Kennung eingeben, Datensatz öffnen, Arbeitsschritte abarbeiten und dokumentieren.
                         </p>
                         <ul class="pl-4" style="list-style: disc; line-height: 1.5;">
                             <li>Stammdaten pro Datensatz mit frei benennbaren Feldern</li>
@@ -2531,7 +2599,7 @@
                             <li>Master/Slave-Schritte: Master wird automatisch erledigt, wenn alle Slaves fertig sind</li>
                             <li>Anhänge direkt am Arbeitsschritt, auch per Drag &amp; Drop</li>
                             <li>Lückenloser Änderungsverlauf: wer hat wann was geändert</li>
-                            <li>Übersicht aller Datensätze mit Fortschritt und offenen Calls</li>
+                            <li>Übersicht aller Datensätze mit Fortschritt</li>
                             <li>Arbeitspläne per TXT/CSV-Datei oder aus dem Vorlagen-Ordner importieren</li>
                             <li>Zeiterfassung mit Ist/Soll-Vergleich (wenn aktiviert)</li>
                             <li>Chat: Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten</li>
@@ -3512,7 +3580,7 @@
         let timeTrackingEnabled = false;
         // Nur relevant, wenn timeTrackingEnabled true ist: schraenkt die
         // Erfassung auf von Hand angelegte Arbeitsschritte ein (entry.is_manual),
-        // z.B. nachtraeglich ergaenzte Calls. Schliesst sich mit der "fuer alle
+        // z.B. Nacharbeiten. Schliesst sich mit der "fuer alle
         // Nutzer"-Checkbox gegenseitig aus (siehe setTimeTrackingMode()).
         let timeTrackingManualOnly = false;
         // "Zeitstempel manuell waehlen" (seit 3.44.0, Testphase) - Anzeige der
@@ -4572,7 +4640,7 @@
 
         // Ob der Zeit-Button fuer diesen einen Arbeitsschritt erscheint: im Modus
         // "manual" nur bei von Hand angelegten Arbeitsschritten (entry.is_manual,
-        // z.B. nachtraeglich ergaenzte Calls), im Modus "all" immer.
+        // z.B. Nacharbeiten), im Modus "all" immer.
         function isTimeTrackingVisibleForEntry(entry) {
             if (!timeTrackingEnabled) return false;
             if (timeTrackingManualOnly) return !!entry.is_manual;
@@ -4614,12 +4682,26 @@
             return `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`;
         }
 
+        const TEAM_SIZE_LIMIT = 15;
+        let userAccountCount = 0;
+
+        // Nach dem Anlegen: Hinweis, sobald es mehr Konten sind, als fuer ein
+        // kleines Team vorgesehen.
+        function warnIfTeamTooLarge() {
+            if (userAccountCount <= TEAM_SIZE_LIMIT) return;
+            document.getElementById('teamSizeCount').textContent = userAccountCount;
+            document.getElementById('teamSizeModal').classList.remove('hidden');
+        }
+
         async function loadUserAccounts() {
             const result = await window.electronAPI.accounts.list();
             if (!result.success) {
                 showToast(result.error);
                 return;
             }
+
+            userAccountCount = result.data.length;
+            document.getElementById('userAccountsCount').textContent = `(${userAccountCount} angelegt)`;
 
             const list = document.getElementById('userAccountsList');
             list.innerHTML = '';
@@ -4723,6 +4805,7 @@
             passwordInput.value = '';
             await loadUserAccounts();
             showToast(`Konto "${username}" wurde angelegt.`);
+            warnIfTeamTooLarge();
         }
 
         let pendingAccountImport = null;
@@ -4817,6 +4900,7 @@
 
             if (fileInputEvent) fileInputEvent.target.value = '';
             await loadUserAccounts();
+            if (created > 0) warnIfTeamTooLarge();
 
             if (errors.length === 0) {
                 showToast(`${created} Konto/Konten wurden angelegt.`);
@@ -5337,8 +5421,13 @@
             applyTemplatesDirUI(result.templatesDir || '');
             barcodeMirrorField = result.barcodeMirrorField || '';
             renderBarcodeMirrorOptions();
-            document.getElementById('admin_header_info').value = result.headerInfoText || '';
-            document.getElementById('headerInfoText').textContent = result.headerInfoText || '';
+            // Ungespeicherte Eingaben bleiben stehen
+            const headerInput = document.getElementById('admin_header_info');
+            const savedHeader = document.getElementById('headerInfoText');
+            const headerChanged = headerInput.value.trim() !== savedHeader.textContent.trim();
+            savedHeader.textContent = result.headerInfoText || '';
+            if (!headerChanged) headerInput.value = result.headerInfoText || '';
+            mergeReportSettings(result.reportSettings);
             document.getElementById('admin_chat_enabled').checked = result.chatEnabled !== false;
             document.getElementById(result.updateSource === 'folder' ? 'admin_update_source_folder' : 'admin_update_source_github').checked = true;
             multiCopyRequiresAdmin = result.multiCopyRequiresAdmin !== false;
@@ -5562,6 +5651,194 @@
             await findOrphanedAttachments(); // Liste danach direkt neu prüfen (sollte jetzt leer sein)
         }
 
+        // --- Kachel "Ausdruck & PDF" ---
+        const REPORT_INPUTS = {
+            title: 'admin_report_title', fileName: 'admin_report_filename', footer: 'admin_report_footer',
+            pageNumbers: 'admin_report_pagenumbers', creator: 'admin_report_creator'
+        };
+        let savedReportSettings = null;
+
+        function readReportSettingsForm() {
+            return Object.fromEntries(Object.entries(REPORT_INPUTS).map(([key, id]) => {
+                const el = document.getElementById(id);
+                return [key, el.type === 'checkbox' ? el.checked : el.value.trim()];
+            }));
+        }
+
+        function applyReportSettings(settings) {
+            if (settings) savedReportSettings = settings;
+            if (!savedReportSettings) return;
+            Object.entries(REPORT_INPUTS).forEach(([key, id]) => {
+                const el = document.getElementById(id);
+                if (el.type === 'checkbox') el.checked = savedReportSettings[key];
+                else el.value = savedReportSettings[key];
+            });
+            renderReportFileNameEditor();
+            updateReportFileNamePreview();
+        }
+
+        // Neuer Stand aus der Datenbank: ungespeicherte Eingaben bleiben stehen,
+        // alle uebrigen Angaben werden aktualisiert.
+        function mergeReportSettings(latest) {
+            if (!latest) return;
+            const form = readReportSettingsForm();
+            const kept = Object.keys(REPORT_INPUTS).filter(isReportSettingChanged);
+            applyReportSettings({ ...latest, ...Object.fromEntries(kept.map(key => [key, form[key]])) });
+            savedReportSettings = latest;
+            refreshDirtyIndicators();
+        }
+
+        async function refreshReportSettings() {
+            try {
+                mergeReportSettings((await window.electronAPI.getConfig()).reportSettings);
+            } catch (err) { /* gerade nicht lesbar - letzten Stand behalten */ }
+        }
+
+        function isReportSettingChanged(key) {
+            return !!savedReportSettings && readReportSettingsForm()[key] !== savedReportSettings[key];
+        }
+
+        // Dateiname wie in UnitHub: Felder per Ziehen oder Klick in feste
+        // Plaetze. Gespeichert wird weiterhin die Zeichenkette "{Titel}_{Kennung}".
+        const REPORT_PART_COUNT = 4;
+        let draggedReportPart = null;
+
+        function reportPartLabel(part) {
+            const field = /^\{Feld(\d+)\}$/i.exec(part);
+            return field ? getFieldLabel('feld' + field[1]) : part.slice(1, -1);
+        }
+
+        function reportParts() {
+            const found = document.getElementById('admin_report_filename').value.match(/\{(Titel|Kennung|Datum|Feld(?:10|[1-9]))\}/gi) || [];
+            return found.slice(0, REPORT_PART_COUNT);
+        }
+
+        // Die Plaetze ruecken auf, sobald eines entfernt wird.
+        function setReportParts(parts) {
+            document.getElementById('admin_report_filename').value = parts.filter(Boolean).slice(0, REPORT_PART_COUNT).join('_');
+            renderReportFileNameEditor();
+            updateReportFileNamePreview();
+            refreshDirtyIndicators();
+        }
+
+        function addReportPart(part) {
+            const parts = reportParts();
+            if (parts.length < REPORT_PART_COUNT && !parts.includes(part)) setReportParts([...parts, part]);
+        }
+
+        function removeReportPart(part) {
+            setReportParts(reportParts().filter(p => p !== part));
+        }
+
+        function startReportPartDrag(event, part) {
+            draggedReportPart = part;
+            event.dataTransfer.effectAllowed = 'move';
+            event.dataTransfer.setData('text/plain', part);
+        }
+
+        // Auf einen belegten Platz gezogen: getauscht (aus den Plaetzen) bzw.
+        // ersetzt (aus den verfuegbaren Feldern).
+        function placeDraggedReportPart(event, index) {
+            event.preventDefault();
+            const part = draggedReportPart;
+            draggedReportPart = null;
+            if (!part) return;
+            const parts = reportParts();
+            const source = parts.indexOf(part);
+            if (source >= 0) {
+                if (parts[index]) parts[source] = parts[index]; else parts.splice(source, 1);
+            }
+            parts[index] = part;
+            setReportParts(parts);
+        }
+
+        function removeDraggedReportPart(event) {
+            event.preventDefault();
+            if (draggedReportPart) removeReportPart(draggedReportPart);
+            draggedReportPart = null;
+        }
+
+        function renderReportFileNameEditor() {
+            const available = document.getElementById('admin_report_filename_available');
+            const slots = document.getElementById('admin_report_filename_slots');
+            const parts = reportParts();
+            const all = ['{Titel}', '{Kennung}', '{Datum}', ...STAMMDATEN_FIELD_MAP.map(f => '{Feld' + f.key.slice(4) + '}')];
+
+            available.replaceChildren(...all.filter(part => !parts.includes(part)).map(part => {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.draggable = true;
+                chip.dataset.part = part;
+                chip.className = 'report-part text-xs border border-gray-300 bg-white text-gray-600 rounded px-2 py-1 flex items-center gap-1';
+                chip.innerHTML = '<i data-lucide="grip-vertical" class="w-3 h-3"></i><span></span>';
+                chip.querySelector('span').textContent = reportPartLabel(part);
+                chip.onclick = () => addReportPart(part);
+                chip.ondragstart = event => startReportPartDrag(event, part);
+                return chip;
+            }));
+
+            slots.replaceChildren(...Array.from({ length: REPORT_PART_COUNT }, (_, index) => {
+                const part = parts[index];
+                const slot = document.createElement('div');
+                slot.className = 'report-slot border border-dashed border-gray-300 rounded p-2 min-w-0 text-xs text-gray-500 flex items-center gap-2';
+                slot.ondragover = event => { event.preventDefault(); slot.classList.add('drag-over'); };
+                slot.ondragleave = () => slot.classList.remove('drag-over');
+                slot.ondrop = event => placeDraggedReportPart(event, index);
+                if (part) {
+                    slot.draggable = true;
+                    slot.style.borderStyle = 'solid';
+                    slot.ondragstart = event => startReportPartDrag(event, part);
+                    slot.innerHTML = '<i data-lucide="grip-vertical" class="w-3 h-3 text-gray-400"></i><span class="truncate flex-1"></span><button type="button" title="Entfernen" class="text-gray-400 hover:text-gray-600"><i data-lucide="x" class="w-3 h-3"></i></button>';
+                    slot.querySelector('span').textContent = reportPartLabel(part);
+                    slot.querySelector('button').onclick = () => removeReportPart(part);
+                } else {
+                    slot.classList.add('justify-center');
+                    slot.textContent = `Platz ${index + 1}`;
+                }
+                return slot;
+            }));
+            lucide.createIcons();
+        }
+
+        // Gleiche Regeln wie buildReportFileName() in main.js, mit dem geladenen
+        // Datensatz oder einer Beispiel-Kennung.
+        function updateReportFileNamePreview() {
+            const form = readReportSettingsForm();
+            const data = currentDataset || { barcode: '123456' };
+            const d = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const values = {
+                titel: form.title || 'Arbeitsschrittprotokoll',
+                kennung: data.barcode || currentBarcode,
+                datum: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+            };
+            for (let i = 1; i <= 10; i++) values['feld' + i] = data['feld' + i] || (currentDataset ? '' : getFieldLabel('feld' + i));
+            const name = (form.fileName || '{Titel}_{Kennung}')
+                .split('_')
+                .map(part => part.replace(/\{(Titel|Kennung|Datum|Feld(?:10|[1-9]))\}/gi, (m, key) => String(values[key.toLowerCase()] ?? '').trim()))
+                .filter(Boolean)
+                .join('_')
+                .replace(/[\\/:*?"<>|\r\n]+/g, '_')
+                .slice(0, 180)
+                .replace(/[. ]+$/, '');
+            document.getElementById('admin_report_filename_preview').textContent = (name || 'Export') + '.pdf';
+        }
+
+        async function saveReportSettings() {
+            // Aenderungen eines anderen Admins an den uebrigen Angaben uebernehmen
+            await refreshReportSettings();
+            const form = readReportSettingsForm();
+            const result = await window.electronAPI.setReportSettings(form);
+            if (!result.success) {
+                showToast('Konnte die Einstellungen für den Ausdruck nicht speichern.');
+                return;
+            }
+            // Leere Angaben fallen auf den Standard zurueck (wie in main.js)
+            applyReportSettings({ ...form, title: form.title || 'Arbeitsschrittprotokoll', fileName: form.fileName || '{Titel}_{Kennung}' });
+            refreshDirtyIndicators();
+            showToast('Einstellungen für den Ausdruck gespeichert!');
+        }
+
         async function saveHeaderInfo() {
             const text = document.getElementById('admin_header_info').value.trim();
             const result = await window.electronAPI.setHeaderInfo(text);
@@ -5601,8 +5878,11 @@
                 // Frisch nachladen, falls ein anderer Nutzer die Einstellungen
                 // zwischenzeitlich geändert hat.
                 loadStammdatenFieldSettings();
+                refreshReportSettings();
                 // Fuellt auch den Vorlagen-Ordner in der Karte "Datenbank".
                 loadImportTemplates();
+                // Anzahl der Konten steht auch bei zugeklappter Karte im Kopf.
+                if (isAdminLevelActive) loadUserAccounts();
                 // Aufgeklappte Karten laden wieder live nach (Timer wurden beim Verlassen gestoppt).
                 if (isAdminLevelActive) {
                     if (!document.getElementById('backupCardBody').classList.contains('hidden')) {
@@ -6771,7 +7051,7 @@
             const searchInput = document.getElementById('allDatasetsSearchInput');
             searchInput.value = '';
             // Tooltip mit den aktuellen (ggf. umbenannten) Feldnamen.
-            searchInput.title = 'Durchsucht: Barcode, ' + STAMMDATEN_FIELD_MAP.map(f => getFieldLabel(f.key)).join(', ');
+            searchInput.title = 'Durchsucht: Kennung, ' + STAMMDATEN_FIELD_MAP.map(f => getFieldLabel(f.key)).join(', ');
             filterAllDatasetsList(); // beruecksichtigt "Erledigte ausblenden"
             document.getElementById('allDatasetsModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('allDatasetsSearchInput').focus(), 100);
@@ -6886,24 +7166,24 @@
                 emptyMsg.classList.add('hidden');
                 list.forEach(ds => {
                     const tr = document.createElement('tr');
-                    const hasOpenCall = !!ds.has_open_call;
+                    const hasMarkedStep = !!ds.has_marked_step;
                     // Dicker roter Strich links an der Zeile, wenn mind. ein
-                    // Arbeitsschritt-Titel "Call" enthaelt und noch nicht als
-                    // erledigt gilt (siehe has_open_call in getAllDatasets,
+                    // Arbeitsschritt-Titel "Reklamation" enthaelt und noch nicht als
+                    // erledigt gilt (siehe has_marked_step in getAllDatasets,
                     // db.js). Wird auf die ERSTE Zelle (Barcode) gesetzt statt
                     // auf die <tr> selbst - ein Border auf einzelnen <tr> wird
                     // bei Tabellen mit border-collapse unzuverlaessig
                     // gerendert, waehrend ein Border auf der ersten Zelle
                     // (kein Nachbar links) zuverlaessig ueber die volle
                     // Zeilenhoehe erscheint.
-                    tr.className = hasOpenCall
+                    tr.className = hasMarkedStep
                         ? "hover:bg-red-50 cursor-pointer transition-colors border-b border-gray-100 last:border-0"
                         : "hover:bg-blue-50 cursor-pointer transition-colors border-b border-gray-100 last:border-0";
-                    if (hasOpenCall) {
-                        tr.title = 'Enthält einen noch nicht erledigten Arbeitsschritt mit "Call" im Titel';
+                    if (hasMarkedStep) {
+                        tr.title = 'Enthält einen noch nicht erledigten Arbeitsschritt mit "Reklamation" im Titel';
                     }
                     tr.onclick = () => selectDatasetFromList(ds.barcode);
-                    const barcodeCellStyle = hasOpenCall ? 'border-left: 4px solid #ef4444;' : '';
+                    const barcodeCellStyle = hasMarkedStep ? 'border-left: 4px solid #ef4444;' : '';
                     let timeColumnsHtml = '';
                     if (showTimeColumn) {
                         const ist = ds.total_minutes || 0;
@@ -7728,11 +8008,11 @@
                 // Kopfzeile auf den neu geladenen Datensatz aktualisieren.
                 updateStammdatenCollapsedSummary();
 
-                if (!data.feld1 || !data.feld4 || !data.feld3 || !data.feld5 || !data.feld7) {
+                if (getMissingRequiredFieldLabels(data).length) {
                     showToast("Achtung: Pflicht-Stammdaten sind unvollständig!");
                 }
             } else {
-                showToast('Barcode nicht in Datenbank registriert.', 6000);
+                showToast('Kennung nicht in Datenbank registriert.', 6000);
                 document.getElementById('dataWorkspace').classList.add('hidden');
                 document.getElementById('renameBarcodeBtn').classList.add('hidden');
                 setBarcodeNavigationButtonState(false, false);
@@ -7795,13 +8075,11 @@
         };
 
         // Pflichtfelder legt ein Admin seit 3.47.0 pro Feld im Admin Bereich fest
-        // (stammdaten_field_settings.required). Feld 1 ist immer Pflicht. Das
+        // (stammdaten_field_settings.required). Das
         // Label eines Pflichtfelds bekommt ein "*" angehaengt, auch wenn der
         // Anzeigename selbst umbenannt wurde.
-        const ALWAYS_REQUIRED_FIELD_KEY = 'feld1';
 
         function isFieldRequired(key) {
-            if (key === ALWAYS_REQUIRED_FIELD_KEY) return true;
             return !!(stammdatenFieldSettings[key] && stammdatenFieldSettings[key].required);
         }
 
@@ -7860,6 +8138,8 @@
             });
             renderAllDatasetsHeaders(); // Spalten in "Alle Datensätze"
             renderBarcodeMirrorOptions(); // Feldnamen im Dropdown aktuell halten
+            renderReportFileNameEditor(); // Kachel "Ausdruck & PDF"
+            updateReportFileNamePreview();
         }
 
         // ==========================================
@@ -7914,7 +8194,7 @@
             }
             barcodeMirrorField = value;
             applyBarcodeMirror({ onlyIfEmpty: true });
-            showToast(value ? `Barcode wird automatisch in „${getFieldLabel(value)}“ übernommen.` : 'Automatische Barcode-Übernahme ausgeschaltet.');
+            showToast(value ? `Kennung wird automatisch in „${getFieldLabel(value)}“ übernommen.` : 'Automatische Übernahme der Kennung ausgeschaltet.');
         }
 
         // Beim Betreten des Admin Bereichs frisch aus config.json lesen, falls ein
@@ -7995,11 +8275,8 @@
                 const settings = stammdatenFieldSettings[key] || {};
                 const checked = settings.requiresAdmin ? 'checked' : '';
                 const currentLabel = settings.customLabel || defaultLabel;
-                const alwaysRequired = key === ALWAYS_REQUIRED_FIELD_KEY;
                 const requiredChecked = isFieldRequired(key) ? 'checked' : '';
-                const requiredTitle = alwaysRequired
-                    ? 'Dieses Feld ist immer ein Pflichtfeld'
-                    : 'Pflichtfeld: muss beim Speichern und Anlegen ausgefüllt sein';
+                const requiredTitle = 'Pflichtfeld: muss beim Speichern und Anlegen ausgefüllt sein';
 
                 const row = document.createElement('div');
                 row.className = 'flex items-center gap-4 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2';
@@ -8009,8 +8286,8 @@
                                class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-admin-checkbox">
                         <span class="text-xs text-gray-500">Admin Level</span>
                     </label>
-                    <label class="flex items-center gap-1.5 select-none flex-shrink-0 ${alwaysRequired ? 'cursor-not-allowed' : 'cursor-pointer'}" title="${requiredTitle}" style="width: 7rem;">
-                        <input type="checkbox" data-field-key-required="${key}" ${requiredChecked} ${alwaysRequired ? 'disabled' : ''}
+                    <label class="flex items-center gap-1.5 select-none flex-shrink-0 cursor-pointer" title="${requiredTitle}" style="width: 7rem;">
+                        <input type="checkbox" data-field-key-required="${key}" ${requiredChecked}
                                class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-required-checkbox">
                         <span class="text-xs text-gray-500">Pflichtfeld</span>
                     </label>
@@ -8149,6 +8426,8 @@
             const header = byId('admin_header_info'), savedHeader = byId('headerInfoText');
             if (header && savedHeader) setDirtyPill(header, writable && header.value.trim() !== savedHeader.textContent.trim());
 
+            Object.entries(REPORT_INPUTS).forEach(([key, id]) => setDirtyPill(byId(key === 'fileName' ? 'admin_report_filename_mark' : id), writable && isReportSettingChanged(key)));
+
             if (stammdatenFieldSettingsFormBaseline !== null) {
                 const saved = JSON.parse(stammdatenFieldSettingsFormBaseline);
                 saved.forEach(([key, admin, required, overview, label]) => {
@@ -8179,6 +8458,9 @@
                     writable && headerInput.value.trim() !== savedHeader.textContent.trim());
             }
 
+            document.getElementById('reportCard').classList.toggle('settings-dirty',
+                writable && Object.keys(REPORT_INPUTS).some(isReportSettingChanged));
+
             const fieldsCard = document.getElementById('stammdatenFieldSettingsCard');
             if (fieldsCard && stammdatenFieldSettingsFormBaseline !== null) {
                 fieldsCard.classList.toggle('settings-dirty',
@@ -8199,6 +8481,7 @@
         // --- Einstellungen mit ungespeicherten Aenderungen verlassen (wie in UnitHub) ---
         const SETTINGS_SECTIONS = [
             { cardId: 'headerInfoCard', title: 'Header Text', save: () => saveHeaderInfo() },
+            { cardId: 'reportCard', title: 'Ausdruck & PDF', save: () => saveReportSettings() },
             { cardId: 'stammdatenFieldSettingsCard', title: 'Stammdaten Felder', save: () => saveStammdatenFieldSettings() }
         ];
         let pendingSettingsProceed = null;
@@ -8242,6 +8525,7 @@
             const proceedFn = pendingSettingsProceed;
             closeSettingsUnsavedModal();
             document.getElementById('admin_header_info').value = document.getElementById('headerInfoText').textContent;
+            applyReportSettings();
             renderStammdatenFieldSettingsList(); // setzt auf den gespeicherten Stand zurueck
             if (proceedFn) proceedFn();
         }
@@ -8271,7 +8555,7 @@
                 // traegt und nicht als "benannt" gilt.
                 const typed = labelInput ? labelInput.value.trim() : '';
                 const requiredInput = document.querySelector(`.stammdaten-field-required-checkbox[data-field-key-required="${key}"]`);
-                const required = key === ALWAYS_REQUIRED_FIELD_KEY || !!(requiredInput && requiredInput.checked);
+                const required = !!(requiredInput && requiredInput.checked);
                 const overviewInput = document.querySelector(`.stammdaten-field-overview-checkbox[data-field-key-overview="${key}"]`);
                 return {
                     show_in_overview: overviewInput && overviewInput.checked ? 1 : 0,
@@ -8310,7 +8594,7 @@
             if (input.value.trim() === oldBarcode) input.value = barcode;
             updateStammdatenCollapsedSummary();
             updateBarcodeNavigationButtons();
-            showToast(`Barcode wurde in ${barcode} geändert.`, 8000);
+            showToast(`Kennung wurde in ${barcode} geändert.`, 8000);
             refreshEntriesList();
         }
 
@@ -8678,6 +8962,7 @@
             try { prefs = await window.electronAPI.getUiPrefs(); } catch (err) { /* Standard */ }
             document.getElementById('exportIncludeHistory').checked = !prefs || prefs.exportIncludeHistory !== false;
             document.getElementById('exportHideEmptyFields').checked = !!(prefs && prefs.exportHideEmptyFields);
+            document.getElementById('exportSignature').checked = !!(prefs && prefs.exportSignature);
             document.getElementById('exportShowRoleMarks').checked = !prefs || prefs.exportShowRoleMarks !== false;
             // Die Auswahl der Arbeitsschritte wird bewusst NICHT gemerkt: sonst fehlen
             // beim naechsten Ausdruck still Arbeitsschritte. Standard immer "Alle".
@@ -8715,7 +9000,8 @@
             const options = {
                 includeHistory: document.getElementById('exportIncludeHistory').checked,
                 hideEmptyFields: document.getElementById('exportHideEmptyFields').checked,
-                showRoleMarks: document.getElementById('exportShowRoleMarks').checked
+                showRoleMarks: document.getElementById('exportShowRoleMarks').checked,
+                signature: document.getElementById('exportSignature').checked
             };
             const roles = [];
             if (document.getElementById('exportRoleMaster').checked) roles.push('master');
@@ -8726,6 +9012,7 @@
             // Merken ist Komfort - ein Fehler hier darf den Export nicht verhindern.
             Promise.resolve(window.electronAPI.setUiPref('exportIncludeHistory', options.includeHistory)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportHideEmptyFields', options.hideEmptyFields)).catch(() => {});
+            Promise.resolve(window.electronAPI.setUiPref('exportSignature', options.signature)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportShowRoleMarks', options.showRoleMarks)).catch(() => {});
             if (mode === 'pdf') await exportDatasetPdf(options); else await printDataset(options);
         }
@@ -11395,7 +11682,7 @@
             if (reuseEntriesMode) {
                 banner.classList.remove('hidden');
                 const vorlage = selectedTemplateName ? `„${selectedTemplateName.replace(/\.[^/.]+$/, '')}“` : 'die Vorlage';
-                text.textContent = `Modus "weitere Anlage" aktiv: Die Stammdaten bleiben stehen. Für den nächsten Datensatz Barcode scannen und ${vorlage} erneut importieren (${reuseEntriesList.length} Arbeitsschritt(e)).`;
+                text.textContent = `Modus "weitere Anlage" aktiv: Die Stammdaten bleiben stehen. Für den nächsten Datensatz die Kennung eingeben und ${vorlage} erneut importieren (${reuseEntriesList.length} Arbeitsschritt(e)).`;
             } else {
                 banner.classList.add('hidden');
             }
@@ -11694,7 +11981,7 @@
                 // automatisch auch die Stammdaten gespeichert werden.
                 pendingImport = { targetBc, feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10, parsedEntries };
                 document.getElementById('importInfoText').textContent =
-                    `Der Import speichert automatisch die Stammdaten (${getFieldLabel('feld6')}: "${feld6}") für Barcode "${targetBc}" ` +
+                    `Der Import speichert automatisch die Stammdaten (${getFieldLabel('feld6')}: "${feld6}") für Kennung "${targetBc}" ` +
                     `und fügt ${parsedEntries.length} Arbeitsschritt(e) hinzu. Fortfahren?`;
                 document.getElementById('importInfoModal').classList.remove('hidden');
             }
@@ -11737,7 +12024,7 @@
             if (check.hasData) {
                 pendingOverwriteConfirm = { type: 'import', payload: importPayload };
                 document.getElementById('overwriteBarcodeText').textContent =
-                    `Für den Barcode "${importPayload.targetBc}" sind bereits Stammdaten hinterlegt. Möchtest du diese durch den Import überschreiben?`;
+                    `Für die Kennung "${importPayload.targetBc}" sind bereits Stammdaten hinterlegt. Möchtest du diese durch den Import überschreiben?`;
                 document.getElementById('overwriteBarcodeModal').classList.remove('hidden');
                 return;
             }
@@ -11761,7 +12048,7 @@
             if (existingEntries.length > 0) {
                 pendingReplaceEntries = importPayload;
                 document.getElementById('replaceEntriesText').textContent =
-                    `Für Barcode "${importPayload.targetBc}" existieren bereits ${existingEntries.length} Arbeitsschritt(e) inkl. eventueller Anhänge. Sollen diese komplett gelöscht und durch die ${importPayload.parsedEntries.length} neuen Arbeitsschritte aus der Datei ersetzt werden?`;
+                    `Für Kennung "${importPayload.targetBc}" existieren bereits ${existingEntries.length} Arbeitsschritt(e) inkl. eventueller Anhänge. Sollen diese komplett gelöscht und durch die ${importPayload.parsedEntries.length} neuen Arbeitsschritte aus der Datei ersetzt werden?`;
                 document.getElementById('replaceEntriesModal').classList.remove('hidden');
                 return;
             }
@@ -11834,7 +12121,7 @@
                 renderList();
             }
 
-            showToast(`Stammdaten gespeichert und ${importedEntries.length} Arbeitsschritt(e) für Barcode ${targetBc} importiert!`);
+            showToast(`Stammdaten gespeichert und ${importedEntries.length} Arbeitsschritt(e) für Kennung ${targetBc} importiert!`);
 
             if (continueMode) {
                 // "Speichern & weitere Anlage": nur Barcode, Feld 7 und Feld 2
@@ -11998,7 +12285,7 @@
             if (!document.getElementById('trashModal').classList.contains('hidden')) await loadTrashList();
             await refreshTrashCount();
 
-            if (data.renamed) showToast(`Der Barcode war schon vergeben - wiederhergestellt als ${data.barcode}.${data.warning ? ' ' + data.warning : ''}`, 8000);
+            if (data.renamed) showToast(`Die Kennung war schon vergeben - wiederhergestellt als ${data.barcode}.${data.warning ? ' ' + data.warning : ''}`, 8000);
             else if (data.warning) showToast(data.warning, 8000);
             else showToast('Wiederhergestellt.');
             return data;
@@ -12017,7 +12304,7 @@
 
             const deletedAt = new Date(found.deleted_at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
             document.getElementById('adminBarcodeTrashHintText').textContent =
-                `Zu diesem Barcode liegt ein gelöschter Datensatz im Papierkorb (${deletedAt}, ${found.entry_count} Arbeitsschritte).`;
+                `Zu dieser Kennung liegt ein gelöschter Datensatz im Papierkorb (${deletedAt}, ${found.entry_count} Arbeitsschritte).`;
             const restoreBtn = document.getElementById('adminBarcodeTrashRestoreBtn');
             resetSecondClick(restoreBtn); // Rueckfrage zu einem anderen Barcode verwerfen
             restoreBtn.onclick = () => confirmOnSecondClick(restoreBtn, 'Wirklich wiederherstellen?', async () => {
@@ -12073,8 +12360,8 @@
         function updateRenameBarcodeState(serverError = '') {
             const value = document.getElementById('renameBarcodeInput').value.trim();
             let message = serverError;
-            if (!message && value === currentBarcode) message = 'Das ist der bisherige Barcode.';
-            else if (!message && renameBarcodeTaken.has(value)) message = 'Dieser Barcode ist bereits vergeben.';
+            if (!message && value === currentBarcode) message = 'Das ist die bisherige Kennung.';
+            else if (!message && renameBarcodeTaken.has(value)) message = 'Diese Kennung ist bereits vergeben.';
             const error = document.getElementById('renameBarcodeError');
             error.textContent = message;
             error.classList.toggle('hidden', !message);
@@ -12095,7 +12382,7 @@
             closeRenameBarcodeModal();
             document.getElementById('barcodeInput').value = newBarcode;
             await performLoadDataset(newBarcode);
-            showToast(`Barcode geändert: ${oldBarcode} → ${newBarcode}`);
+            showToast(`Kennung geändert: ${oldBarcode} → ${newBarcode}`);
         }
 
     </script>

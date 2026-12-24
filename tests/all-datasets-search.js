@@ -40,7 +40,7 @@ app.whenReady().then(async () => {
                 title: document.getElementById('allDatasetsSearchInput').title
             };`);
         assert.equal(r.open, true);
-        assert.equal(r.title, 'Durchsucht: Barcode, Feld 1, Feld 2, Feld 3, Feld 4, Feld 5, Feld 6, Feld 7, Feld 8, Feld 9, Feld 10');
+        assert.equal(r.title, 'Durchsucht: Kennung, Feld 1, Feld 2, Feld 3, Feld 4, Feld 5, Feld 6, Feld 7, Feld 8, Feld 9, Feld 10');
         pass('Tooltip am Suchfeld nennt Barcode und alle Stammdaten-Felder');
 
         r = await page(`

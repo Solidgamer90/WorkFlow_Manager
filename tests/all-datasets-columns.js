@@ -59,8 +59,8 @@ app.whenReady().then(async () => {
             onOverviewColumnCheckboxChange();
             const disabled = boxes.filter(cb => cb.disabled).length;
             return { before, after, cells, boxCount: boxes.length, disabled };`);
-        assert.deepEqual(r.before.slice(0, 5), ['Barcode', 'Feld 1', 'Feld 3', 'Feld 4', 'Feld 7']);
-        assert.deepEqual(r.after.slice(0, 5), ['Barcode', 'Feld 1', 'Feld 2', 'Feld 3', 'Feld 4']);
+        assert.deepEqual(r.before.slice(0, 5), ['Kennung', 'Feld 1', 'Feld 3', 'Feld 4', 'Feld 7']);
+        assert.deepEqual(r.after.slice(0, 5), ['Kennung', 'Feld 1', 'Feld 2', 'Feld 3', 'Feld 4']);
         assert.equal(r.boxCount, 10);
         assert.equal(r.disabled, 2, 'bei 8 gewaehlten Feldern sind die uebrigen 2 gesperrt');
         pass('Spalten folgen der Auswahl (Standard 1/3/4/7), mehr als 8 lassen sich nicht anwaehlen');

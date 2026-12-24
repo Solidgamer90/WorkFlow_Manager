@@ -7,13 +7,13 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 
 ## Funktionen
 
-- Datensatz per Barcode öffnen oder anlegen, mit zehn frei benennbaren Stammdaten-Feldern
+- Datensatz per Kennung öffnen oder anlegen, mit zehn frei benennbaren Stammdaten-Feldern
 - Arbeitsschritte mit Status als Liste oder Kanban-Board
 - Master/Slave-Schritte: Ein Master wird automatisch erledigt, wenn alle Slaves fertig sind
 - Anhänge am Arbeitsschritt, auch per Drag & Drop (Anhänge sind unverschlüsselt abgelegt)
 - Lückenloser Änderungsverlauf (wer hat wann was geändert)
 - Papierkorb für Datensätze und Arbeitsschritte: 30 Tage lang wiederherstellbar (mit Adminlevel)
-- Barcode eines Datensatzes nachträglich ändern (mit Adminlevel)
+- Kennung eines Datensatzes nachträglich ändern (mit Adminlevel)
 - Übersicht aller Datensätze mit Fortschritt und Suche über alle Felder
 - Arbeitspläne per TXT/CSV oder aus einem Vorlagen-Ordner importieren
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export

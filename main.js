@@ -1242,7 +1242,7 @@ const DEFAULT_CONFIG = {
     // Kollegen sofort in der Oberflaeche aufzutauchen.
     timeTrackingEnabled: false,
     // Schaltet die Zeiterfassung auf Arbeitsschritte ein, die von Hand angelegt
-    // wurden (siehe entries.is_manual), z.B. nachtraeglich ergaenzte Calls -
+    // wurden (siehe entries.is_manual), z.B. Nacharbeiten -
     // im Unterschied zu timeTrackingEnabled=true, was sie fuer ALLE
     // Arbeitsschritte freischaltet. Beide Schalter schliessen sich gegenseitig
     // aus (siehe config:setTimeTrackingMode); Standard AUS erhaelt das
@@ -1980,6 +1980,7 @@ ipcMain.handle('config:get', () => {
         // Stammdatenfeld, in das der Barcode im Admin Bereich (2a) automatisch
         // uebernommen wird (seit 3.38.0). '' = aus.
         barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
+        reportSettings: readReportSettingsForUi(),
         // Update-Quelle: 'folder' (Netzlaufwerk) oder 'github' - aus der Datenbank, nicht aus config.json
         updateSource: getUpdateSource()
     };
@@ -2011,6 +2012,16 @@ ipcMain.handle('config:setBarcodeMirrorField', (event, field) => {
         return { success: false, error: 'Ungültiges Stammdatenfeld.' };
     }
     return updateConfigAsAdmin(cfg => { cfg.barcodeMirrorField = value; });
+});
+
+ipcMain.handle('config:setReportSettings', async (event, settings) => {
+    try {
+        await requireAdminSession();
+        await dbFunctions.setReportSettings(db, normalizeReportSettings(settings));
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err && err.message ? err.message : String(err) };
+    }
 });
 
 // Speichert den frei editierbaren Info-Text im Header (z.B. Abteilung) -
@@ -2164,7 +2175,7 @@ async function requireWriteAccess() {
 // Die beiden Admin-Checkboxen zur Zeiterfassung schliessen sich gegenseitig
 // aus (siehe Karte "Zeiterfassung"): 'off' = ganz aus, 'all' = wie bisher
 // fuer alle Arbeitsschritte, 'manual' = nur fuer von Hand angelegte
-// Arbeitsschritte (entries.is_manual, z.B. nachtraeglich ergaenzte Calls).
+// Arbeitsschritte (entries.is_manual, z.B. Nacharbeiten).
 ipcMain.handle('config:setTimeTrackingMode', (event, mode) => {
     const normalized = mode === 'all' || mode === 'manual' ? mode : 'off';
     return updateConfigAsAdmin(cfg => {
@@ -2440,7 +2451,7 @@ ipcMain.handle('time:exportCsv', async (event, { periodId, mode }) => {
             ].filter(Boolean).join(', ');
             const data = await dbFunctions.getAllTimeBookingsForPeriod(db, period.id);
             const fieldLabels = await loadStammdatenFieldLabels();
-            lines.push(['Nutzer', 'Zeitstempel', 'Gebucht am', 'Zuletzt geändert', 'Barcode', csvCell(fieldLabels.feld9), 'Arbeitsschritt', 'Minuten', 'Stunden', 'Hinweis'].join(';'));
+            lines.push(['Nutzer', 'Zeitstempel', 'Gebucht am', 'Zuletzt geändert', 'Kennung', csvCell(fieldLabels.feld9), 'Arbeitsschritt', 'Minuten', 'Stunden', 'Hinweis'].join(';'));
             data.rows.forEach(r => lines.push([
                 csvCell(r.username), csvCell(dateTimeOf(r.work_at)), csvCell(dateTimeOf(r.created_at)), csvCell(dateTimeOf(r.updated_at)),
                 csvCell(r.barcode), csvCell(r.feld9), csvCell(r.title), r.minutes,
@@ -2500,7 +2511,7 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         });
 
         const lines = [[
-            'Barcode', ...fieldKeys.map(k => labels[k] || k),
+            'Kennung', ...fieldKeys.map(k => labels[k] || k),
             'Arbeitsschritt', 'Status', 'Master/Slave', 'Detailtext', 'Anhangname', 'Anhang-UUID'
         ].map(csvCell).join(';')];
 
@@ -2653,6 +2664,7 @@ const UI_PREF_VALIDATORS = {
     exportIncludeHistory: isBoolean,
     exportHideEmptyFields: isBoolean,
     exportShowRoleMarks: isBoolean,
+    exportSignature: isBoolean,
     // Verlauf & Anhaenge im Arbeitsschritt: untereinander oder in Reitern
     detailSideLayout: (value) => value === 'stacked' || value === 'tabs'
 };
@@ -2984,7 +2996,7 @@ async function assertNotRenamed(barcode, marker) {
     if (marker === undefined) return;
     const moved = await dbFunctions.followRename(db, barcode, marker);
     if (moved && moved.barcode !== barcode) {
-        throw createUserError(`Der Barcode wurde in ${moved.barcode} geändert. Bitte in ein paar Sekunden erneut speichern.`);
+        throw createUserError(`Die Kennung wurde in ${moved.barcode} geändert. Bitte in ein paar Sekunden erneut speichern.`);
     }
 }
 
@@ -3000,7 +3012,7 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         const barcode = String(payload.barcode || '').trim();
-        if (!barcode) throw createUserError('Barcode darf nicht leer sein.');
+        if (!barcode) throw createUserError('Kennung darf nicht leer sein.');
         await assertNotRenamed(barcode, payload.renameMarker);
 
         const existing = await dbFunctions.getDataset(db, barcode);
@@ -4688,6 +4700,72 @@ async function loadStammdatenFieldLabels() {
     return labels;
 }
 
+// Zentrale Einstellungen fuer Ausdruck und PDF (seit 4.3.1), liegen in der
+// Datenbank und gelten fuer alle Nutzer.
+const DEFAULT_REPORT_SETTINGS = {
+    title: 'Arbeitsschrittprotokoll',
+    fileName: '{Titel}_{Kennung}',
+    footer: '',
+    pageNumbers: true,
+    creator: true
+};
+
+function normalizeReportSettings(settings) {
+    const s = settings && typeof settings === 'object' ? settings : {};
+    const line = (value, max) => String(value || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, max);
+    return {
+        title: line(s.title, 80) || DEFAULT_REPORT_SETTINGS.title,
+        fileName: line(s.fileName, 150) || DEFAULT_REPORT_SETTINGS.fileName,
+        footer: line(s.footer, 150),
+        pageNumbers: s.pageNumbers !== false,
+        creator: s.creator !== false
+    };
+}
+
+function loadReportSettings() {
+    return normalizeReportSettings(dbFunctions.getReportSettings(db));
+}
+
+// Fuer die Kachel in den Einstellungen: null, wenn die Datenbank gerade nicht
+// lesbar ist - dann bleibt der zuletzt geladene Stand stehen.
+function readReportSettingsForUi() {
+    try {
+        return db ? loadReportSettings() : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+// Dateiname ohne Endung aus den Bausteinen {Titel}, {Kennung}, {Datum} und
+// {Feld1} bis {Feld10}.
+function buildReportFileName(dataset, settings) {
+    const s = normalizeReportSettings(settings);
+    const d = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    const values = {
+        titel: s.title,
+        kennung: dataset.barcode,
+        datum: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+    };
+    for (let i = 1; i <= 10; i++) values['feld' + i] = dataset['feld' + i];
+    // Leere Angaben fallen samt Unterstrich weg
+    const name = s.fileName
+        .split('_')
+        .map(part => part.replace(/\{(Titel|Kennung|Datum|Feld(?:10|[1-9]))\}/gi, (m, key) => String(values[key.toLowerCase()] ?? '').trim()))
+        .filter(Boolean)
+        .join('_')
+        .replace(/[\\/:*?"<>|\r\n]+/g, '_')
+        .slice(0, 180)
+        .replace(/[. ]+$/, '');
+    return name || 'Export';
+}
+
+// Text als CSS-Zeichenkette (fuer die Seitenraender) - alles ausser
+// Buchstaben, Ziffern und Leerzeichen als Hex-Code, damit nichts ausbricht.
+function cssString(text) {
+    return '"' + Array.from(String(text), c => /[A-Za-z0-9 ]/.test(c) ? c : '\\' + c.codePointAt(0).toString(16) + ' ').join('') + '"';
+}
+
 // options (seit 3.50.0): includeHistory (Standard an) und hideEmptyFields
 // (Standard aus) - ohne Angabe sieht der Ausdruck aus wie bisher.
 function normalizeReportOptions(options) {
@@ -4699,6 +4777,7 @@ function normalizeReportOptions(options) {
         includeHistory: o.includeHistory !== false,
         hideEmptyFields: o.hideEmptyFields === true,
         showRoleMarks: o.showRoleMarks !== false,
+        signature: o.signature === true,
         roles: roles.length > 0 ? roles : null
     };
 }
@@ -4708,8 +4787,15 @@ function filterEntriesByRole(entries, roles) {
     return roles ? list.filter(e => roles.includes(e.role)) : list;
 }
 
-function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options) {
-    const { includeHistory, hideEmptyFields, showRoleMarks, roles } = normalizeReportOptions(options);
+function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, creatorName) {
+    // Ohne settings (nur in Tests) ohne Fusszeile, Kennung je Seite, Seitenzahl und Ersteller
+    const report = normalizeReportSettings(settings || { pageNumbers: false, creator: false });
+    const pageStyle = 'font-family: Arial, Helvetica, sans-serif; font-size: 9px; color: #6b7280;';
+    const pageBoxes = (report.footer ? ` @bottom-left { content: ${cssString(report.footer)}; ${pageStyle} }` : '')
+        // Kennung immer auf jeder Seite, damit lose Blaetter zuzuordnen sind
+        + (settings ? ` @bottom-center { content: ${cssString('Kennung: ' + String(dataset.barcode ?? ''))}; ${pageStyle} color: #1f2937; font-weight: bold; }` : '')
+        + (report.pageNumbers ? ` @bottom-right { content: "Seite " counter(page) " von " counter(pages); ${pageStyle} }` : '');
+    const { includeHistory, hideEmptyFields, showRoleMarks, signature, roles } = normalizeReportOptions(options);
     fieldLabels = fieldLabels || DEFAULT_STAMMDATEN_FIELD_LABELS;
     const heute = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: '2-digit', day: '2-digit' });
     const uhrzeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
@@ -4769,6 +4855,9 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         .filter(key => !hideEmptyFields || String(dataset[key] ?? '').trim() !== '')
         .map(key => `<tr><td class="label">${escapeHtml(fieldLabels[key])}</td><td>${escapeHtml(dataset[key])}</td></tr>`)
         .join('\n            ');
+    // Ersteller des Ausdrucks wie ein Stammdatenfeld, immer als letzte Zeile
+    const creatorRow = report.creator && creatorName
+        ? `\n            <tr><td class="label">Ersteller</td><td>${escapeHtml(creatorName)}</td></tr>` : '';
 
     const rowsOrEmpty = rows || `<tr><td colspan="${includeHistory ? 4 : 3}" class="empty">Keine Arbeitsschritte vorhanden.</td></tr>`;
 
@@ -4777,8 +4866,8 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
     <html lang="de">
     <head>
     <meta charset="UTF-8">
-    <title>${escapeHtml('Workflow_' + String(dataset.barcode || '').replace(/[\\/:*?"<>|\r\n]+/g, '_'))}</title>
-    <style>
+    <title>${escapeHtml(buildReportFileName(dataset, report))}</title>
+    <style>${pageBoxes ? `\n        @page {${pageBoxes} }` : ''}
         * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         body { font-family: Arial, Helvetica, sans-serif; color: #1f2937; margin: 32px; font-size: 12px; }
         h1 { font-size: 18px; margin: 0 0 4px 0; }
@@ -4803,7 +4892,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         .history-line:last-child { margin-bottom: 0; }
         table.arbeitsschritte td.empty { text-align: center; color: #9ca3af; font-style: italic; }
         table.arbeitsschritte tr:nth-child(even) { background: #f9fafb; }
-        .footer { margin-top: 24px; color: #9ca3af; font-size: 10px; }
+        .footer { margin-top: 4px; color: #9ca3af; font-size: 10px; }
         .report-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
         .report-logo { width: auto; height: 44px; flex-shrink: 0; }
         .report-header-text h1 { margin: 0; }
@@ -4814,14 +4903,14 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         <div class="report-header">
             ${logoHtml}
             <div class="report-header-text">
-                <h1>Datensatz-Export</h1>
+                <h1>${escapeHtml(report.title)}</h1>
                 <p class="subtitle">Erstellt am ${heute} um ${uhrzeit} Uhr</p>
             </div>
         </div>
 
         <table class="stammdaten">
-            <tr><td class="label">Barcode</td><td>${escapeHtml(dataset.barcode)}</td></tr>
-            ${stammdatenRows}
+            <tr><td class="label">Kennung</td><td>${escapeHtml(dataset.barcode)}</td></tr>
+            ${stammdatenRows}${creatorRow}
         </table>
 
         <h2>Arbeitsschritte</h2>
@@ -4834,7 +4923,11 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             </tbody>
         </table>
 
-        <p class="footer">Workflow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''} - automatisch generierter Export</p>
+        <p class="footer">Workflow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''} - automatisch generierter Export</p>${signature ? `
+        <div style="display: flex; gap: 40px; padding-top: 56px; break-inside: avoid;">
+            <div style="flex: 1; border-top: 1px solid #1f2937; padding-top: 4px;">Datum</div>
+            <div style="flex: 2; border-top: 1px solid #1f2937; padding-top: 4px;">Unterschrift</div>
+        </div>` : ''}
     </body>
     </html>`;
 }
@@ -4881,16 +4974,20 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
         console.error('[Report] Logo konnte nicht geladen werden:', err);
     }
 
-    return buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options);
+    const settings = loadReportSettings();
+    return {
+        html: buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, loggedInUsername),
+        fileName: buildReportFileName(dataset, settings)
+    };
 }
 
 ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor, options }) => {
     try {
-        const html = await prepareReportHtml(barcode, appVersion, appAuthor, options);
+        const { html, fileName } = await prepareReportHtml(barcode, appVersion, appAuthor, options);
 
         const saveResult = await dialog.showSaveDialog({
             title: 'PDF speichern',
-            defaultPath: `Workflow_${barcode}.pdf`,
+            defaultPath: `${fileName}.pdf`,
             filters: [{ name: 'PDF-Datei', extensions: ['pdf'] }]
         });
 
@@ -4931,7 +5028,7 @@ ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor, opt
 ipcMain.handle('export:print', async (event, { barcode, appVersion, appAuthor, options }) => {
     let printWindow = null;
     try {
-        const html = await prepareReportHtml(barcode, appVersion, appAuthor, options);
+        const { html } = await prepareReportHtml(barcode, appVersion, appAuthor, options);
 
         printWindow = new BrowserWindow({ show: false });
         await printWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(html));

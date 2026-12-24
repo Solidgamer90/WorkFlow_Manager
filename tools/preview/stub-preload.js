@@ -37,7 +37,7 @@ const statusOptions = STATUS_NAMES.map((name, i) => ({
 
 const entries = STATUS_NAMES.map((status, i) => ({
     id: 100 + i, barcode: 'TEST1', status,
-    title: ['Vorbereitung', 'Teil A', 'Call wegen Termin', 'Teil B', 'Kontrolle',
+    title: ['Vorbereitung', 'Teil A', 'Reklamation prüfen', 'Teil B', 'Kontrolle',
         'Beschriftung', 'Test', 'Verpacken', 'Protokoll', 'Freigabe', 'Hinweis'][i],
     text: i % 3 === 0 ? 'Detailtext mit etwas mehr Inhalt, damit man Umbrüche und Abstände beurteilen kann.' : 'Kurzer Detailtext',
     attachment_count: i % 3, target_minutes: 15 * (i + 1), sort_order: i, updated_at: now,
@@ -53,7 +53,7 @@ const dataset = {
 const allDatasets = Array.from({ length: 12 }, (_, i) => ({
     barcode: i === 0 ? 'TEST1' : `BC-${1000 + i}`, feld1: `A-${4700 + i}`, feld3: `Typ ${100 + i}`, feld4: i % 2 ? 'Beispiel GmbH' : 'Muster AG',
     feld7: `SN-2026-${String(i + 1).padStart(3, '0')}`, progress_done: i % 4 === 0 ? 8 : i % 8, progress_total: i === 3 ? 0 : 8,
-    has_open_call: i === 2 ? 1 : 0, total_minutes: 45 * i, target_minutes_total: 360, creation_order: i, last_modified_at: daysAgo(i)
+    has_marked_step: i === 2 ? 1 : 0, total_minutes: 45 * i, target_minutes_total: 360, creation_order: i, last_modified_at: daysAgo(i)
 }));
 const activity = Array.from({ length: 10 }, (_, i) => ({
     kind: i % 2 ? 'status' : 'stammdaten', barcode: allDatasets[i].barcode, entry_id: 100 + (i % 11), entry_title: entries[i % 11].title,
@@ -86,7 +86,8 @@ const overrides = {
     getConfig: () => ({
         dbPath: 'X:\\Workflow\\Workflow Manager.sqlite', dataDir: 'X:\\Workflow', headerInfoText: 'Vorschau – keine echten Daten',
         chatEnabled: true, backupEnabled: true, backupIntervalDays: 1, backupRetentionDays: 14, backupRedundantEnabled: true, backupRedundantPath: '\\\\server\\sicherung', timeTrackingEnabled: true, timeTrackingManualTimestamp: true,
-        multiCopyRequiresAdmin: false, masterStatusRequiresAdmin: false, masterStatusWindowEnabled: true, templatesDir: 'X:\\Workflow\\Vorlagen', barcodeMirrorField: 'feld7'
+        multiCopyRequiresAdmin: false, masterStatusRequiresAdmin: false, masterStatusWindowEnabled: true, templatesDir: 'X:\\Workflow\\Vorlagen', barcodeMirrorField: 'feld7',
+        reportSettings: { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true }
     }),
     getUsername: () => ({ success: true, username: 'vorschau' }),
     checkTermsAccepted: () => ({ success: true, accepted: true, data: { accepted: true } }),
@@ -99,6 +100,8 @@ const overrides = {
     getLastUpdateFailure: () => '',
     checkUpdateStatus: () => ({ success: true, data: { available: false } }),
     'db.ping': () => ({ success: true }),
+    // Ein Pflichtfeld als Beispiel (neu eingerichtet ist keines Pflicht)
+    'db.getStammdatenFieldSettings': () => ({ success: true, data: [{ field_key: 'feld1', required: 1 }] }),
     'db.getStatusOptions': () => ({ success: true, data: statusOptions }),
     'db.getDataset': (barcode) => (barcode === 'TEST1' || allDatasets.some(d => d.barcode === barcode))
         ? { success: true, data: { ...JSON.parse(JSON.stringify(dataset)), barcode } }

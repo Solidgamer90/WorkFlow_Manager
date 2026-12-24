@@ -255,7 +255,7 @@ app.whenReady().then(async () => {
             const rows = [...document.querySelectorAll('#myTimesTableBody tr')].map(tr => tr.textContent.replace(/\\s+/g, ' ').trim());
             const headers = [...document.querySelectorAll('#myTimesModal thead th')].filter(th => !th.classList.contains('hidden')).map(th => th.textContent.trim());
             return { rows, headers, total: document.getElementById('myTimesTotal').textContent };`);
-        assert.deepEqual(r.headers, ['Zeitstempel', 'Gebucht am', 'Barcode', 'Arbeitsschritt', 'Minuten', 'Entspricht']);
+        assert.deepEqual(r.headers, ['Zeitstempel', 'Gebucht am', 'Kennung', 'Arbeitsschritt', 'Minuten', 'Entspricht']);
         assert.equal(r.rows.length, 1, 'nur die Buchung mit diesem Zeitstempel');
         assert.ok(r.rows[0].includes('Schritt 1') || r.rows[0].includes('Teil A'));
         assert.match(r.total, /^25 Min/);
@@ -458,7 +458,7 @@ app.whenReady().then(async () => {
         const csv = fs.readFileSync(path.join(tmpDir, 'export.csv'), 'utf8');
         assert.ok(csv.startsWith('\uFEFF'), 'BOM fuer Excel');
         const csvLines = csv.slice(1).split('\r\n').map(l => l.split(';'));
-        assert.deepEqual(csvLines[0], ['Nutzer', 'Zeitstempel', 'Gebucht am', 'Zuletzt geändert', 'Barcode', 'Auftrag', 'Arbeitsschritt', 'Minuten', 'Stunden', 'Hinweis']);
+        assert.deepEqual(csvLines[0], ['Nutzer', 'Zeitstempel', 'Gebucht am', 'Zuletzt geändert', 'Kennung', 'Auftrag', 'Arbeitsschritt', 'Minuten', 'Stunden', 'Hinweis']);
         const closedBookings = db.prepare('SELECT * FROM time_bookings WHERE period_id = ? ORDER BY username, work_at, id').all(closedPid);
         assert.equal(csvLines.length, closedBookings.length + 2, 'Kopf + eine Zeile je Buchung + GESAMT');
         const backdated = closedBookings.find(x => x.minutes === 35);

@@ -244,7 +244,7 @@ function mirrorBarcode(dataset, mirrorField, oldBarcode, newBarcode) {
 function addBarcodeHistory(db, oldBarcode, newBarcode, initials) {
     db.prepare(`
         INSERT INTO stammdaten_history (barcode, field_name, old_value, new_value, changed_at, initials)
-        VALUES (?, 'Barcode', ?, ?, ?, ?)
+        VALUES (?, 'Kennung', ?, ?, ?, ?)
     `).run(newBarcode, oldBarcode, newBarcode, new Date().toISOString(), initials || '');
 }
 
@@ -351,10 +351,10 @@ function restore(db, id, { restoredBy = '', mirrorField = '', reconcile }) {
 function renameBarcode(db, oldBarcode, newBarcode, { changedBy = '', mirrorField = '' } = {}) {
     const dataset = db.prepare('SELECT * FROM datasets WHERE barcode = ?').get(oldBarcode);
     if (!dataset) throw userError('Der Datensatz wurde inzwischen gelöscht oder umbenannt. Bitte neu laden.');
-    if (!newBarcode) throw userError('Barcode darf nicht leer sein.');
-    if (newBarcode === oldBarcode) throw userError('Der neue Barcode ist mit dem bisherigen identisch.');
+    if (!newBarcode) throw userError('Kennung darf nicht leer sein.');
+    if (newBarcode === oldBarcode) throw userError('Die neue Kennung ist mit der bisherigen identisch.');
     if (db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(newBarcode)) {
-        throw userError(`Der Barcode ${newBarcode} ist bereits vergeben.`);
+        throw userError(`Die Kennung ${newBarcode} ist bereits vergeben.`);
     }
 
     // Zeitbuchungen geloeschter Datensaetze mit demselben Barcode bleiben beim

@@ -88,12 +88,17 @@ app.whenReady().then(async () => {
 
         // --- 1) Ausgangslage: neue Datenbank = "Feld 1" .. "Feld 10" ---
         let r = await read();
-        assert.deepEqual(r.main, ['Feld 1 *', 'Feld 2', 'Feld 3 *', 'Feld 4 *', 'Feld 5 *', 'Feld 6', 'Feld 7 *', 'Feld 8', 'Feld 9', 'Feld 10']);
+        assert.deepEqual(r.main, ['Feld 1', 'Feld 2', 'Feld 3', 'Feld 4', 'Feld 5', 'Feld 6', 'Feld 7', 'Feld 8', 'Feld 9', 'Feld 10']);
         assert.deepEqual(r.admin, r.main);
-        assert.deepEqual(r.allDatasetsHeads, ['Barcode', 'Feld 1', 'Feld 3', 'Feld 4', 'Feld 7']);
-        assert.ok(r.searchTip.startsWith('Durchsucht: Barcode, Feld 1, Feld 2,'), r.searchTip);
+        assert.deepEqual(r.allDatasetsHeads, ['Kennung', 'Feld 1', 'Feld 3', 'Feld 4', 'Feld 7']);
+        assert.ok(r.searchTip.startsWith('Durchsucht: Kennung, Feld 1, Feld 2,'), r.searchTip);
         assert.deepEqual(r.settingsList.map(x => x.input), r.main.map(x => x.replace(' *', '')));
+        assert.ok(settingsRows().every(row => row.required === 0), 'neue Datenbank: keine Pflichtfelder');
         pass('Ausgangslage: neue Datenbank zeigt ueberall "Feld 1" bis "Feld 10"');
+
+        // Weiter mit den frueheren Pflichtfeldern, wie in bestehenden Datenbanken
+        db.prepare("UPDATE stammdaten_field_settings SET required = 1 WHERE field_key IN ('feld1','feld3','feld4','feld5','feld7')").run();
+        await page('await loadStammdatenFieldSettings(); return true;');
 
         // --- 2) Admin Bereich: Namen eintragen und speichern ---
         await page(`
@@ -111,7 +116,7 @@ app.whenReady().then(async () => {
         r = await read();
         assert.deepEqual(r.main, ['Auftrag *', 'Feld 2', 'Feld 3 *', 'Partner *', 'Feld 5 *', 'Feld 6', 'Nr. *', 'Feld 8', 'Ref', 'Feld 10']);
         assert.deepEqual(r.admin, r.main, 'Admin-Formular wie Startseite');
-        assert.deepEqual(r.allDatasetsHeads, ['Barcode', 'Auftrag', 'Feld 3', 'Partner', 'Nr.']);
+        assert.deepEqual(r.allDatasetsHeads, ['Kennung', 'Auftrag', 'Feld 3', 'Partner', 'Nr.']);
         assert.ok(r.searchTip.includes('Auftrag') && r.searchTip.includes('Partner') && r.searchTip.includes('Nr.') && r.searchTip.includes('Ref'), r.searchTip);
         assert.ok(!r.searchTip.includes('Feld 1,') && !r.searchTip.includes('Feld 4'), r.searchTip);
         assert.ok(r.mirror.includes('Auftrag') && r.mirror.includes('Nr.') && !r.mirror.includes('Feld 1'), r.mirror.join('|'));
@@ -184,6 +189,10 @@ app.whenReady().then(async () => {
 
         grab(/function normalizeReportOptions\([\s\S]*?\n\}\n/);
         grab(/function filterEntriesByRole\([\s\S]*?\n\}\n/);
+        grab(/const DEFAULT_REPORT_SETTINGS = [\s\S]*?\n\};/);
+        grab(/function normalizeReportSettings\([\s\S]*?\n\}\n/);
+        grab(/function buildReportFileName\([\s\S]*?\n\}\n/);
+        grab(/function cssString\([\s\S]*?\n\}\n/);
         grab(/function buildReportHtml\([\s\S]*?\n\}\n/);
         const html = vm.runInContext(
             `buildReportHtml(${JSON.stringify({ barcode: 'L1', feld1: 'a1', feld2: 'a2', feld3: 'a3', feld4: 'a4', feld5: 'a5', feld6: 'a6', feld7: 'a7', feld8: 'a8', feld9: 'a9', feld10: 'a10', eintraege: [] })}, {}, null, '3.46.0', 'XY', ${JSON.stringify(labels)})`,
@@ -221,25 +230,23 @@ app.whenReady().then(async () => {
 
         // --- 7b) Pflichtfelder per Checkbox (seit 3.47.0) ---
         const requiredInDb = () => Object.fromEntries(settingsRows().map(x => [x.field_key, x.required]));
-        assert.deepEqual(requiredInDb(), { feld1: 1, feld10: 0, feld2: 0, feld3: 1, feld4: 1, feld5: 1, feld6: 0, feld7: 1, feld8: 0, feld9: 0 },
-            'neue Datenbank: bisherige Pflichtfelder als Standard');
         r = await page(`
             const boxes = [...document.querySelectorAll('.stammdaten-field-required-checkbox')];
             return boxes.map(b => ({ key: b.dataset.fieldKeyRequired, checked: b.checked, disabled: b.disabled }));`);
         assert.deepEqual(r.filter(b => b.checked).map(b => b.key).sort(), ['feld1', 'feld3', 'feld4', 'feld5', 'feld7']);
-        assert.deepEqual(r.filter(b => b.disabled).map(b => b.key), ['feld1'], 'nur Feld 1 ist gesperrt');
-        pass('Pflichtfelder: Checkboxen zeigen den Standard, Feld 1 ist immer Pflicht und gesperrt');
+        assert.deepEqual(r.filter(b => b.disabled), [], 'kein Feld ist gesperrt');
+        pass('Pflichtfelder: neue Datenbank ohne, alle Felder abwaehlbar');
 
         r = await page(`
             const box = (key) => document.querySelector('.stammdaten-field-required-checkbox[data-field-key-required="' + key + '"]');
             box('feld3').checked = false; box('feld2').checked = true; box('feld9').checked = true;
-            box('feld1').checked = false; // gesperrt - darf trotzdem nicht abgewaehlt werden
+            box('feld1').checked = false;
             await saveStammdatenFieldSettings();
             const keys = ['feld1','feld2','feld3','feld9'];
             return { main: keys.map(k => document.getElementById('label_' + k).textContent),
                      admin: keys.map(k => document.getElementById('label_admin_' + k).textContent) };`);
-        assert.deepEqual(requiredInDb(), { feld1: 1, feld10: 0, feld2: 1, feld3: 0, feld4: 1, feld5: 1, feld6: 0, feld7: 1, feld8: 0, feld9: 1 });
-        assert.deepEqual(r.main, ['Feld 1 *', 'Feld 2 *', 'Feld 3', 'Feld 9 *']);
+        assert.deepEqual(requiredInDb(), { feld1: 0, feld10: 0, feld2: 1, feld3: 0, feld4: 1, feld5: 1, feld6: 0, feld7: 1, feld8: 0, feld9: 1 });
+        assert.deepEqual(r.main, ['Feld 1', 'Feld 2 *', 'Feld 3', 'Feld 9 *']);
         assert.deepEqual(r.admin, r.main);
         pass('Pflichtfelder umstellen: Datenbank und Sternchen an Startseite und Admin-Formular');
 
@@ -285,15 +292,15 @@ app.whenReady().then(async () => {
         assert.deepEqual(r, { lockedWithoutFeld9: true, lockedAfterFeld9: false, pending: true, toasts: [] });
         pass('Admin Bereich: Import erst mit allen Pflichtfeldern frei (auch Feld 9 nach Eingabe), Feld 6 kommt aus der Vorlage');
 
-        // Backend: Feld 1 bleibt Pflicht; ein aelteres Programm ohne "required"
+        // Backend: auch Feld 1 ist abwaehlbar; ein aelteres Programm ohne "required"
         // im Speicherauftrag aendert die Pflichtfelder nicht.
         await dbFunctions.updateStammdatenFieldSettings(db, [{ field_key: 'feld1', requires_admin: 1, custom_label: '', required: 0 }]);
         await dbFunctions.updateStammdatenFieldSettings(db, [{ field_key: 'feld2', requires_admin: 0, custom_label: 'Alt' }]);
         const req = requiredInDb();
-        assert.equal(req.feld1, 1, 'Feld 1 laesst sich auch direkt nicht abwaehlen');
+        assert.equal(req.feld1, 0, 'Feld 1 ist abwaehlbar');
         assert.equal(req.feld2, 1, 'Speichern ohne required laesst den Wert stehen');
         db.prepare("UPDATE stammdaten_field_settings SET custom_label = NULL WHERE field_key = 'feld2'").run();
-        pass('Backend: Feld 1 immer Pflicht, Speichern ohne Pflicht-Angabe (aelteres Programm) aendert nichts');
+        pass('Backend: Feld 1 abwaehlbar, Speichern ohne Pflicht-Angabe (aelteres Programm) aendert nichts');
 
         // Andere Sitzung: Aenderung der Pflichtfelder kommt per Polling an.
         db.prepare("UPDATE stammdaten_field_settings SET required = 1 WHERE field_key = 'feld10'").run();

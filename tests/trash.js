@@ -124,7 +124,7 @@ app.whenReady().then(async () => {
             assert.equal(count('attachments WHERE entry_id = ?', a), 1);
             assert.equal(db.prepare('SELECT barcode_snapshot AS s FROM time_entries WHERE entry_id = ?').get(a).s, '402');
             const history = (await db_.getStammdatenHistory(db, '402'))[0];
-            assert.deepEqual([history.field_name, history.old_value, history.new_value], ['Barcode', '400', '402']);
+            assert.deepEqual([history.field_name, history.old_value, history.new_value], ['Kennung', '400', '402']);
             await restore(step);
             assert.deepEqual(await titles('402'), ['a', 'b']);
             await assert.rejects(async () => await db_.addEntry(db, { barcode: '400', title: 'z' }), /gelöscht oder umbenannt/);

@@ -21,15 +21,15 @@ const DEFAULT_FIELD_ADMIN_REQUIREMENT = {
     feld8: 0, feld9: 0, feld10: 0
 };
 
-// Pflichtfelder (seit 3.47.0 im Admin Bereich per Checkbox einstellbar).
-// Standard = die bis dahin fest verdrahteten Pflichtfelder. Feld 1 ist
-// immer Pflicht und laesst sich nicht abwaehlen.
+// Pflichtfelder (seit 3.47.0 im Admin Bereich per Checkbox einstellbar). Seit
+// 4.3.1 startet eine neue Datenbank ohne Pflichtfelder (nur die Kennung ist
+// noetig). Diese frueher fest verdrahteten Felder gelten nur noch beim
+// Nachruesten alter Datenbanken, damit sich dort nichts aendert.
 const DEFAULT_FIELD_REQUIRED = {
     feld1: 1, feld2: 0, feld3: 1, feld4: 1, feld5: 1,
     feld6: 0, feld7: 1,
     feld8: 0, feld9: 0, feld10: 0
 };
-const ALWAYS_REQUIRED_FIELD_KEY = 'feld1';
 
 // Spalten in der Uebersicht "Alle Datensaetze" (Admin Bereich, pro Feld
 // einstellbar, hoechstens MAX_OVERVIEW_COLUMNS). Standard = die bis dahin
@@ -754,9 +754,9 @@ function initDatabase(dbPath, dbKey) {
 
     // Registriert eine kleine SQL-Funktion fuer eine echte WORT-Suche
     // (Wortgrenzen, nicht nur Teilstring) - wird u.a. fuer die Erkennung
-    // "offener Call" in getAllDatasets() gebraucht. Ein reines
-    // "LIKE '%call%'" wuerde auch in "Recall" oder "Callback" anschlagen;
-    // \b sorgt dafuer, dass wirklich nur das eigenstaendige Wort "Call"
+    // "offene Reklamation" in getAllDatasets() gebraucht. Ein reines
+    // "LIKE '%reklamation%'" wuerde auch in "Reklamationen" oder "Reklamationsbericht" anschlagen;
+    // \b sorgt dafuer, dass wirklich nur das eigenstaendige Wort "Reklamation"
     // zaehlt. MUSS bei JEDER neuen Verbindung neu registriert werden -
     // better-sqlite3 speichert eigene Funktionen nicht in der Datei, sondern
     // nur pro offener Connection.
@@ -884,6 +884,13 @@ function initDatabase(dbPath, dbKey) {
             custom_label TEXT,
             required INTEGER NOT NULL DEFAULT 0,
             show_in_overview INTEGER NOT NULL DEFAULT 0
+        );
+
+        -- Zentrale Einstellungen als Schluessel/Wert, fuer alle Nutzer gleich
+        -- (seit 4.3.1: Ausdruck und PDF).
+        CREATE TABLE IF NOT EXISTS app_settings (
+            key TEXT PRIMARY KEY,
+            value TEXT
         );
 
         -- ZEITERFASSUNG (Beta, seit 3.25.0)
@@ -1059,7 +1066,7 @@ function initDatabase(dbPath, dbKey) {
 
     // Migration: is_manual kennzeichnet Arbeitsschritte, die ueber addEntry()
     // von Hand angelegt wurden (Neuanlage, "hier einfuegen", "Kopie einfuegen"
-    // - z.B. nachtraeglich ergaenzte Calls), im Unterschied zu Arbeitsschritten
+    // - z.B. Nacharbeiten), im Unterschied zu Arbeitsschritten
     // aus dem TXT-Import (importEntries()). Grundlage fuer den Zeiterfassungs-
     // Modus "nur neue Arbeitsschritte" im Admin Bereich. Bestehende Eintraege
     // bekommen 0 (= aus dem Import bzw. vor Einfuehrung dieser Unterscheidung).
@@ -1235,7 +1242,7 @@ function initDatabase(dbPath, dbKey) {
         'INSERT OR IGNORE INTO stammdaten_field_settings (field_key, requires_admin, required, show_in_overview) VALUES (?, ?, ?, ?)'
     );
     Object.entries(DEFAULT_FIELD_ADMIN_REQUIREMENT).forEach(([key, requiresAdmin]) => {
-        insertFieldSetting.run(key, requiresAdmin, DEFAULT_FIELD_REQUIRED[key] ? 1 : 0, DEFAULT_FIELD_SHOW_IN_OVERVIEW[key] ? 1 : 0);
+        insertFieldSetting.run(key, requiresAdmin, 0, DEFAULT_FIELD_SHOW_IN_OVERVIEW[key] ? 1 : 0);
     });
 
     // Beispiel-Datensatz nur beim allerersten Start anlegen (leere DB)
@@ -1356,9 +1363,9 @@ function getAllDatasets(db) {
                      WHERE e.barcode = d.barcode
                        AND COALESCE(so.ignore_in_progress, 0) = 0
                        AND COALESCE(so.counts_as_done, 0) = 1) AS progress_done,
-                   -- Rot-Umrandung "offener Call" in der Uebersicht "Alle
+                   -- Rot-Umrandung "offene Reklamation" in der Uebersicht "Alle
                    -- Datensaetze": ein Arbeitsschritt-Titel enthaelt das WORT
-                   -- "Call" (Wortgrenzen, siehe word_match() weiter oben - ein
+                   -- "Reklamation" (Wortgrenzen, siehe word_match() weiter oben - ein
                    -- Titel wie "Recall Kampagne" oder "Callback" loest NICHT
                    -- aus) UND sein Status gilt NICHT als erledigt. Bewusst ueber
                    -- das Flag counts_as_done statt eines festen Status-Namens
@@ -1370,9 +1377,9 @@ function getAllDatasets(db) {
                       SELECT 1 FROM entries e
                       LEFT JOIN status_options so ON so.name = e.status
                       WHERE e.barcode = d.barcode
-                        AND word_match(e.title, 'call') = 1
+                        AND word_match(e.title, 'reklamation') = 1
                         AND COALESCE(so.counts_as_done, 0) = 0
-                   ) AS has_open_call,
+                   ) AS has_marked_step,
                    -- Gesamtzeit aller Nutzer je Barcode (Zeiterfassung, Beta).
                    -- Bewusst UEBER ALLE Abrechnungszeitraeume summiert - die
                    -- Frage "wie viel Zeit hat dieser Auftrag insgesamt
@@ -2046,7 +2053,7 @@ function updateStammdatenFieldSettings(db, settings) {
     // settings: Array von { field_key, requires_admin (0/1), custom_label (string oder null),
     // required (0/1, optional), show_in_overview (0/1, optional) }. Fehlt required bzw.
     // show_in_overview (aelteres Programm), bleibt der gespeicherte Wert unveraendert.
-    // Feld 1 ist immer Pflicht. Hoechstens MAX_OVERVIEW_COLUMNS Felder duerfen als
+    // Hoechstens MAX_OVERVIEW_COLUMNS Felder duerfen als
     // Spalte in "Alle Datensaetze" erscheinen.
     return withRetry(() => {
         const stmt = db.prepare('UPDATE stammdaten_field_settings SET requires_admin = ?, custom_label = ? WHERE field_key = ?');
@@ -2060,8 +2067,7 @@ function updateStammdatenFieldSettings(db, settings) {
                 if (required === undefined) {
                     stmt.run(requires_admin ? 1 : 0, label, field_key);
                 } else {
-                    const isRequired = field_key === ALWAYS_REQUIRED_FIELD_KEY || !!required;
-                    stmtWithRequired.run(requires_admin ? 1 : 0, label, isRequired ? 1 : 0, field_key);
+                    stmtWithRequired.run(requires_admin ? 1 : 0, label, required ? 1 : 0, field_key);
                 }
                 if (show_in_overview !== undefined) {
                     stmtShow.run(show_in_overview ? 1 : 0, field_key);
@@ -2641,6 +2647,23 @@ function getUserSessions(usersDb) {
     return withRetry(() => {
         return usersDb.prepare('SELECT username, last_seen, app_version FROM user_sessions ORDER BY last_seen DESC').all();
     }, 'getUserSessions');
+}
+
+// Einstellungen fuer Ausdruck und PDF (seit 4.3.1) als JSON in app_settings.
+// null = noch nie gespeichert, dann gelten die Standardwerte aus main.js.
+function getReportSettings(db) {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'report_settings'").get();
+    if (!row) return null;
+    try { return JSON.parse(row.value); } catch (err) { return null; }
+}
+
+function setReportSettings(db, settings) {
+    return withRetry(() => {
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('report_settings', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(JSON.stringify(settings));
+    }, 'setReportSettings');
 }
 
 // Mindestversion nach einem Pflichtupdate (GitHub-Quelle). Wird NUR erhoeht,
@@ -3486,6 +3509,8 @@ module.exports = {
     importEntries,
     getStatusOptions,
     getStammdatenFieldSettings,
+    getReportSettings,
+    setReportSettings,
     updateStammdatenFieldSettings,
     addStatusOption,
     renameStatusOption,

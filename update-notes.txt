@@ -1,3 +1,18 @@
+Version 4.3.1
+
+Neu:
+- Ausdruck und PDF: Unterschriftsfeld am Ende, beim Drucken auswählbar.
+- Ausdruck und PDF: Die Kennung steht unten auf jeder Seite.
+- Nutzerkonten: Die Anzahl wird angezeigt, ab dem 16. Konto erscheint ein Hinweis zur Teamgröße.
+- Einstellungen: Titel, Dateiname, Fußzeile, Seitenzahlen und Ersteller für Ausdruck und PDF festlegbar, der Dateiname per Ziehen der Felder.
+
+Geändert:
+- Neu eingerichtet ist nur noch die Kennung Pflicht, weitere Pflichtfelder stellt man selbst ein.
+- Aus „Barcode“ wird überall „Kennung“, die Hinweise zum Scannen entfallen.
+- Ausdruck und PDF: Titel und vorgeschlagener Dateiname lauten jetzt „Arbeitsschrittprotokoll“.
+
+----------------------------------------
+
 Version 4.3.0
 
 Neu:
