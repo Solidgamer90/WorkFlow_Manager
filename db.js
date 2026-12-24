@@ -1748,16 +1748,16 @@ function getStatusHistory(db, entryId) {
 // Liefert die zuletzt protokollierte Aenderung UEBER ALLE Arbeitsschritte
 // eines Barcodes hinweg (Status/Titel/Text/Anhaenge) - fuer die "Zuletzt
 // geaendert"-Anzeige oberhalb der Arbeitsschritt-Liste auf der Startseite.
-function getLatestActivityForBarcode(db, barcode) {
+function getLatestActivityForBarcode(db, barcode, { hideMaster = false } = {}) {
     return withRetry(() => {
         return db.prepare(`
             SELECT sh.*, e.title AS entry_title
             FROM status_history sh
             JOIN entries e ON e.id = sh.entry_id
-            WHERE e.barcode = ?
+            WHERE e.barcode = ? AND NOT (? = 1 AND e.role IS 'master')
             ORDER BY sh.id DESC
             LIMIT 1
-        `).get(barcode) || null;
+        `).get(barcode, hideMaster ? 1 : 0) || null;
     }, `getLatestActivityForBarcode(${barcode})`);
 }
 
@@ -2287,7 +2287,7 @@ function attachMasterHistoryMinutes(db, rows) {
     });
 }
 
-function getGlobalActivity(db, limit = 300) {
+function getGlobalActivity(db, limit = 300, { hideMaster = false } = {}) {
     return withRetry(() => {
         const rows = db.prepare(`
             SELECT * FROM (
@@ -2314,6 +2314,7 @@ function getGlobalActivity(db, limit = 300) {
                 JOIN entries e ON e.id = sh.entry_id
                 JOIN datasets d ON d.barcode = e.barcode
                 WHERE sh.field_name IN ('Status', 'Anhang hinzugefügt', 'Anhang gelöscht', 'Titel', 'Text', 'Sollzeit')
+                    AND NOT (? = 1 AND e.role IS 'master')
 
                 UNION ALL
 
@@ -2341,7 +2342,7 @@ function getGlobalActivity(db, limit = 300) {
             )
             ORDER BY changed_at DESC
             LIMIT ?
-        `).all(limit);
+        `).all(hideMaster ? 1 : 0, limit);
         attachMasterHistoryMinutes(db, rows);
         return rows;
     }, 'getGlobalActivity');

@@ -8,6 +8,8 @@ Geändert:
 - Chat: Konten mit reinen Leserechten haben keinen Chat.
 - Leserechte: Auch frei änderbare Stammdatenfelder sind gesperrt, Texte lassen sich weiter markieren und kopieren.
 - Leserechte: Die Knöpfe „Zeiten“, „Speichern“ und das Anhängen von Dateien sind ausgeblendet.
+- Leserechte: Der Verlauf ist überall ausgeblendet, auch beim Drucken und im PDF.
+- Ausgeblendete Master-Arbeitsschritte erscheinen auch nicht im Verlauf.
 - Datensatz und Arbeitsschritt löschen ist ohne Admin Level oder Teamleitung ausgeblendet.
 - Datensatz löschen wird mit „OK“ bestätigt statt mit dem Admin-Kennwort.
 

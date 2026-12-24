@@ -3272,6 +3272,11 @@ async function stripSlaveMinutesUnlessAdmin(rows) {
     return Array.isArray(rows) ? rows.map(strip) : strip(rows);
 }
 
+// "Master-Schritte nur fuer Admins und Teamleitung anzeigen" gilt auch fuer den Verlauf.
+async function isMasterHiddenInHistory() {
+    return readHideMasterEntries() === true && !await hasElevatedSession().catch(() => false);
+}
+
 ipcMain.handle('db:getStatusHistory', (event, entryId) => {
     return safeDbCall(async () => stripSlaveMinutesUnlessAdmin(await dbFunctions.getStatusHistory(db, entryId)));
 });
@@ -3299,7 +3304,8 @@ ipcMain.handle('db:getStammdatenHistory', (event, barcode) => {
 });
 
 ipcMain.handle('db:getLatestActivityForBarcode', (event, barcode) => {
-    return safeDbCall(async () => stripSlaveMinutesUnlessAdmin(await dbFunctions.getLatestActivityForBarcode(db, barcode)));
+    return safeDbCall(async () => stripSlaveMinutesUnlessAdmin(
+        await dbFunctions.getLatestActivityForBarcode(db, barcode, { hideMaster: await isMasterHiddenInHistory() })));
 });
 
 ipcMain.handle('db:addStammdatenHistory', (event, payload) => {
@@ -3501,7 +3507,7 @@ ipcMain.handle('db:getGlobalActivity', () => {
         // Die Slave-Zeitsumme an automatischen Master-Meldungen enthaelt Zeiten
         // ALLER Nutzer - wie die uebrigen Gesamtzeiten nur mit aktivem Admin
         // Level. Ohne Admin Level wird sie hier entfernt, nicht erst im Renderer.
-        return stripSlaveMinutesUnlessAdmin(await dbFunctions.getGlobalActivity(db));
+        return stripSlaveMinutesUnlessAdmin(await dbFunctions.getGlobalActivity(db, undefined, { hideMaster: await isMasterHiddenInHistory() }));
     });
 });
 

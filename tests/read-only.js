@@ -41,11 +41,19 @@ app.whenReady().then(async () => {
             onAdminLevelDeactivated(); const saveAfter = saveIds.filter(isVisible);
             timeTrackingEnabled = true; applyTimeTrackingUI();
             const timesButton = !$('myTimesBtn').classList.contains('hidden');
+            const historyButton = !$('globalActivityBtn').classList.contains('hidden');
+            // Kein Verlauf, auch nicht in der Reiter-Ansicht; Anhaenge bleiben
+            setEntriesViewMode('list');
+            const history = ['latestActivityBar', 'sideHistorySection', 'stammdatenHistoryBtn', 'exportHistoryRow'];
+            const visibleHistory = () => history.filter(id => getComputedStyle($(id)).display !== 'none');
+            applyDetailSideLayout('tabs'); setDetailSideTab('history');
+            const historyShown = [...visibleHistory(), ...(isVisible('attachmentsDropZone') ? [] : ['Anhaenge fehlen']), ...(document.querySelector('#detailSidePanel .side-header').offsetParent ? ['Reiter'] : [])];
+            applyDetailSideLayout('stacked');
             setEntriesViewMode('kanban'); await sleep(300);
             const cards = [...document.querySelectorAll('[data-kanban-dropzone] > div')];
-            return { saveShown, saveAdmin, saveAfter, timesButton, light, dark, open, unselectable, listPills, kanban: [cards.length > 0, cards.every(c => !c.draggable)] };
+            return { saveShown, saveAdmin, saveAfter, timesButton, historyButton, historyShown, light, dark, open, unselectable, listPills, kanban: [cards.length > 0, cards.every(c => !c.draggable)] };
         })()`);
-        assert.deepEqual(state, { saveShown: [], saveAdmin: 4, saveAfter: [], timesButton: false, light: ['rgb(243, 244, 246)'], dark: ['rgb(15, 23, 42)'], open: [], unselectable: [], listPills: [true, true], kanban: [true, true] });
+        assert.deepEqual(state, { saveShown: [], saveAdmin: 4, saveAfter: [], timesButton: false, historyButton: false, historyShown: [], light: ['rgb(243, 244, 246)'], dark: ['rgb(15, 23, 42)'], open: [], unselectable: [], listPills: [true, true], kanban: [true, true] });
         console.log('PASS: Nur Leserechte - Felder, Status und Kanban gesperrt');
     } catch (err) { console.error(err); code = 1; }
     app.exit(code);

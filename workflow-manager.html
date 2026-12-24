@@ -66,6 +66,11 @@
         #detailSidePanel.tabs-mode .side-tabs { display: flex; }
         #detailSidePanel.tabs-mode #attachmentsDropZone { border-top: 0; padding-top: 0; }
 
+        /* Reine Leserechte: kein Verlauf, nirgends. Die Anhaenge bleiben sichtbar. */
+        body.read-only :is(#latestActivityBar, #sideHistorySection, #detailSidePanel .side-header, #stammdatenHistoryBtn, #exportHistoryRow) { display: none !important; }
+        body.read-only #detailSidePanel #attachmentsDropZone { display: flex !important; border-top: 0; padding-top: 0; }
+        body.read-only #detailSidePanel .side-files-name { display: inline !important; }
+
         /* Weitere Status-Farben (nicht in tailwind-local.css enthalten) */
         .bg-lime-100 { background-color: #ecfccb; } .text-lime-800 { color: #3f6212; } .border-lime-200 { border-color: #d9f99d; }
         body.dark .bg-lime-100 { background-color: #2d3f10; } body.dark .text-lime-800 { color: #bef264; } body.dark .border-lime-200 { border-color: #3f6212; }
@@ -563,7 +568,7 @@
             <button onclick="openAllDatasetsModal()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="database" class="w-4 h-4"></i> Alle Datensätze
             </button>
-            <button onclick="openGlobalActivityModal()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line">
+            <button id="globalActivityBtn" onclick="openGlobalActivityModal()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line">
                 <i data-lucide="history" class="w-4 h-4"></i> Verlauf
             </button>
             <button id="masterStatusBtn" onclick="openMasterStatusModal()" title="Master im Master-Ziel-Status und Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot; (alle Datensätze)" class="hidden px-4 py-2 rounded flex items-center gap-2 transition btn-line">
@@ -602,7 +607,7 @@
                         <button onclick="openExportOptions('print')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="printer" class="w-4 h-4"></i> Drucken
                         </button>
-                        <button onclick="openStammdatenHistoryModal()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
+                        <button id="stammdatenHistoryBtn" onclick="openStammdatenHistoryModal()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="history" class="w-4 h-4"></i> Verlauf
                         </button>
                         <button id="deleteDatasetBtn" onclick="promptDeleteDataset()" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line btn-danger">
@@ -1245,7 +1250,7 @@
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
-                       title="Ohne aktives Admin Level fehlen Master-Arbeitsschritte in Liste und Kanban, so bleiben nur Slaves und normale Schritte übrig. Ausdruck, PDF und Verlauf enthalten sie weiterhin. Gilt für alle Nutzer.">
+                       title="Ohne aktives Admin Level oder Teamleitung fehlen Master-Arbeitsschritte in Liste, Kanban und Verlauf, so bleiben nur Slaves und normale Schritte übrig. Ausdruck und PDF enthalten sie weiterhin. Gilt für alle Nutzer.">
                     <input type="checkbox" id="admin_hide_master_entries" onchange="toggleHideMasterEntries()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
                     <span class="text-sm text-gray-700">Master-Arbeitsschritte nur für Admins und Teamleitung anzeigen</span>
@@ -1628,7 +1633,7 @@
                     <i data-lucide="printer" class="w-6 h-6 text-indigo-600"></i>
                 </div>
                 <h3 id="exportOptionsTitle" class="text-lg font-bold text-center text-gray-800 mb-4">Drucken</h3>
-                <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                <label id="exportHistoryRow" class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportIncludeHistory" class="cursor-pointer" checked> Änderungsverlauf mit ausgeben
                 </label>
                 <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
@@ -3182,6 +3187,13 @@
             const badge = document.getElementById('readOnlyBadge');
             const readOnly = !canWrite();
             badge.classList.toggle('hidden', !readOnly);
+            // Mit reinen Leserechten gibt es den Verlauf nicht.
+            document.getElementById('globalActivityBtn').classList.toggle('hidden', readOnly);
+            document.body.classList.toggle('read-only', readOnly);
+            if (readOnly) {
+                closeGlobalActivityModal();
+                document.getElementById('stammdatenHistoryModal').classList.add('hidden');
+            }
             // Speichern und Anhängen gibt es mit reinen Leserechten nicht.
             ['saveStammdatenBtn', 'saveEntryBtn', 'attachFileBtn', 'attachDropHint'].forEach(id => {
                 document.getElementById(id).classList.toggle('hidden', readOnly);
@@ -6216,6 +6228,7 @@
             updateAdminLevelUI();
             // Admin Level schaltet auch die Schreibrechte frei (siehe canWrite).
             applyWriteAccessUI();
+            loadLatestActivity(); // Master-Schritte im "Zuletzt geändert" ein-/ausblenden
             // Zeit-Buttons an den Arbeitsschritten zeigen mit Admin Level die
             // Gesamtzeit aller Nutzer statt der eigenen (siehe renderList).
             if (timeTrackingEnabled) refreshAdminTotalTimesCache().then(renderList);
@@ -6230,6 +6243,7 @@
             closeAdminTimeEntryModal();
             updateAdminLevelUI();
             applyWriteAccessUI();
+            loadLatestActivity();
             if (multiCopyRequiresAdmin && selectedEntryIds.size > 0) {
                 clearEntrySelection();
             }
@@ -9184,7 +9198,7 @@
         async function confirmExportOptions() {
             const mode = exportOptionsMode;
             const options = {
-                includeHistory: document.getElementById('exportIncludeHistory').checked,
+                includeHistory: canWrite() && document.getElementById('exportIncludeHistory').checked,
                 hideEmptyFields: document.getElementById('exportHideEmptyFields').checked,
                 showRoleMarks: document.getElementById('exportShowRoleMarks').checked,
                 signature: document.getElementById('exportSignature').checked
@@ -9196,7 +9210,7 @@
             closeExportOptions();
             if (!mode || !currentBarcode) return;
             // Merken ist Komfort - ein Fehler hier darf den Export nicht verhindern.
-            Promise.resolve(window.electronAPI.setUiPref('exportIncludeHistory', options.includeHistory)).catch(() => {});
+            Promise.resolve(window.electronAPI.setUiPref('exportIncludeHistory', document.getElementById('exportIncludeHistory').checked)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportHideEmptyFields', options.hideEmptyFields)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportSignature', options.signature)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportShowRoleMarks', options.showRoleMarks)).catch(() => {});

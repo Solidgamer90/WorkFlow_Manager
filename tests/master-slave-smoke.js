@@ -129,6 +129,11 @@ app.whenReady().then(async () => {
         // LIVE berechnet: eine NACH der Meldung erfasste Zeit zaehlt mit.
         db.prepare("INSERT INTO time_entries (entry_id, username, period_id, minutes) VALUES (?, 'carol', 2, 15)").run(slave2.id);
         const liveRow = (await dbFunctions.getGlobalActivity(db)).find(row => row.entry_id === master.id && row.field_name === 'Status');
+        // Ausgeblendete Master-Schritte fehlen im Verlauf und in "Zuletzt geaendert"
+        const filtered = await dbFunctions.getGlobalActivity(db, undefined, { hideMaster: true });
+        assert(liveRow && !filtered.some(row => row.entry_id === master.id), 'Master-Verlauf nicht ausgeblendet.');
+        const latest = await dbFunctions.getLatestActivityForBarcode(db, liveRow.barcode, { hideMaster: true });
+        assert(!latest || latest.entry_id !== master.id, 'Master in "Zuletzt geaendert" sichtbar.');
         assert(liveRow.slave_minutes === 110, `Slave-Zeitsumme wird nicht live berechnet (erwartet 110, erhalten ${liveRow.slave_minutes}).`);
         assert(liveRow.entry_minutes === 999, 'Eigene Zeit des Masters fehlt im Verlauf.');
         assert(liveRow.target_minutes === null, 'Ohne Sollzeit muss target_minutes NULL sein.');
