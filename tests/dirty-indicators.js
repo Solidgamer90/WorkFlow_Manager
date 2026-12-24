@@ -148,6 +148,29 @@ app.whenReady().then(async () => {
         for (const [name, res] of Object.entries(r)) assert.deepEqual(res, { count: 1, near: true, left: 0 }, name);
         pass('Pille "geändert" direkt neben dem Titel des geaenderten Felds, nach Zuruecksetzen wieder weg');
 
+        // Master/Slave: Pille bei jeder Breite neben dem Wort, nichts verschiebt sich
+        for (const width of [1400, 1200, 1024, 900, 800]) {
+            await resize(width);
+            r = await page(`
+                const out = {};
+                const spots = () => JSON.stringify(['edit_status', 'edit_role_master', 'edit_role_slave', 'deleteEntryBtn', 'saveEntryBtn'].map(id => {
+                    const b = document.getElementById(id).getBoundingClientRect(); return [b.left, b.top, b.width, b.height]; }));
+                for (const id of ['edit_role_master', 'edit_role_slave']) {
+                    const el = document.getElementById(id), old = el.checked, before = spots();
+                    el.checked = !old; refreshDirtyIndicators();
+                    const range = document.createRange(); range.selectNodeContents(el.closest('label'));
+                    const t = [...range.getClientRects()].filter(x => x.width > 0).pop(), b = el.dirtyPill.getBoundingClientRect();
+                    const covers = ['edit_status', 'deleteEntryBtn', 'saveEntryBtn'].some(x => { const o = document.getElementById(x).getBoundingClientRect();
+                        return o.left < b.right && o.right > b.left && o.top < b.bottom && o.bottom > b.top; });
+                    out[id] = { beside: b.left >= t.right && b.left - t.right < 8 && Math.abs((b.top + b.bottom) / 2 - (t.top + t.bottom) / 2) < 1, covers, moved: spots() !== before };
+                    el.checked = old; refreshDirtyIndicators();
+                }
+                return out;`);
+            for (const [id, res] of Object.entries(r)) assert.deepEqual(res, { beside: true, covers: false, moved: false }, `${id} bei ${width} px`);
+        }
+        await resize(1400);
+        pass('Pille bei Master/Slave steht bei jeder Breite neben dem Wort (1400 bis 800 px)');
+
         // --- Buchungsfenster (eigene Zeiten und Admin-Sicht) ---
         r = await page(`
             const rows = Array.from({ length: 30 }, (_, i) => ({ id: i + 1, username: 'ben', minutes: 30, source: 'manual', period_open: 1,

@@ -2666,6 +2666,21 @@ function setReportSettings(db, settings) {
     }, 'setReportSettings');
 }
 
+// "Master-Arbeitsschritte nur fuer Admins anzeigen" (seit 4.3.1), Standard aus.
+function getHideMasterEntries(db) {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'hide_master_entries'").get();
+    return !!row && row.value === '1';
+}
+
+function setHideMasterEntries(db, hide) {
+    return withRetry(() => {
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('hide_master_entries', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(hide ? '1' : '0');
+    }, 'setHideMasterEntries');
+}
+
 // Mindestversion nach einem Pflichtupdate (GitHub-Quelle). Wird NUR erhoeht,
 // nie gesenkt - sonst koennte ein alter Rechner die Sperre aufheben.
 const MIN_VERSION_PATTERN = /^(\d+)\.(\d+)\.(\d+)$/;
@@ -3511,6 +3526,8 @@ module.exports = {
     getStammdatenFieldSettings,
     getReportSettings,
     setReportSettings,
+    getHideMasterEntries,
+    setHideMasterEntries,
     updateStammdatenFieldSettings,
     addStatusOption,
     renameStatusOption,

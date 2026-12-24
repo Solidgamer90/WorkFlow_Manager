@@ -1981,6 +1981,7 @@ ipcMain.handle('config:get', () => {
         // uebernommen wird (seit 3.38.0). '' = aus.
         barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
         reportSettings: readReportSettingsForUi(),
+        hideMasterEntries: readHideMasterEntries(),
         // Update-Quelle: 'folder' (Netzlaufwerk) oder 'github' - aus der Datenbank, nicht aus config.json
         updateSource: getUpdateSource()
     };
@@ -2594,6 +2595,32 @@ ipcMain.handle('config:setMultiCopyRequiresAdmin', (event, requiresAdmin) => {
 // laeuft direkt in db.js und ist von dieser manuellen IPC-Grenze nicht betroffen.
 ipcMain.handle('config:setMasterStatusRequiresAdmin', (event, requiresAdmin) => {
     return updateConfigAsAdmin(cfg => { cfg.masterStatusRequiresAdmin = !!requiresAdmin; });
+});
+
+// Master-Arbeitsschritte nur mit Admin Level anzeigen (seit 4.3.1). Reine
+// Anzeige-Einstellung, liegt in der Datenbank und gilt fuer alle Nutzer.
+ipcMain.handle('config:setHideMasterEntries', async (event, hide) => {
+    try {
+        await requireAdminSession();
+        await dbFunctions.setHideMasterEntries(db, !!hide);
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err && err.message ? err.message : String(err) };
+    }
+});
+
+// null = Datenbank gerade nicht lesbar, die Oberflaeche behaelt ihren Stand.
+function readHideMasterEntries() {
+    try {
+        return db ? dbFunctions.getHideMasterEntries(db) : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+ipcMain.handle('config:getHideMasterEntries', () => {
+    const hideMasterEntries = readHideMasterEntries();
+    return { success: hideMasterEntries !== null, hideMasterEntries };
 });
 
 // Fenster "Master Status" fuer alle Nutzer ein-/ausschalten (seit 3.45.0).

@@ -46,6 +46,7 @@
         /* Status/Master/Slave: fester Platz fuer die Pille neben der Bezeichnung, wenn die Zeile
            breit genug ist. Sonst sitzt sie am oberen Rand (siehe setDirtyPill). */
         .entry-meta-box { container-type: inline-size; }
+        .role-room { margin-right: 4.25rem; } /* Master/Slave: Platz immer frei, die Pille steht stets daneben */
         @container (min-width: 33rem) { .entry-meta-box .pill-room { margin-right: 3.5rem; } }
         .settings-dirty button[onclick^="save"], .dirty-save-btn { background-color: #f97316 !important; border-color: #ea580c !important; color: #ffffff !important; }
         .settings-dirty button[onclick^="save"]:hover, .dirty-save-btn:hover { background-color: #ea580c !important; }
@@ -789,14 +790,16 @@
                                 <label class="pill-room text-sm font-medium text-gray-700">Status:</label>
                                 <select id="edit_status" class="border border-gray-300 rounded p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
                                 </select>
-                                <label class="pill-room flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
-                                    <input type="checkbox" id="edit_role_master" onchange="if(this.checked) document.getElementById('edit_role_slave').checked=false; renderStatusSelect();">
-                                    Master
-                                </label>
-                                <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
-                                    <input type="checkbox" id="edit_role_slave" onchange="if(this.checked) document.getElementById('edit_role_master').checked=false; renderStatusSelect();">
-                                    Slave
-                                </label>
+                                <div class="role-room flex flex-col gap-1">
+                                    <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
+                                        <input type="checkbox" id="edit_role_master" onchange="if(this.checked) document.getElementById('edit_role_slave').checked=false; renderStatusSelect();">
+                                        Master
+                                    </label>
+                                    <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
+                                        <input type="checkbox" id="edit_role_slave" onchange="if(this.checked) document.getElementById('edit_role_master').checked=false; renderStatusSelect();">
+                                        Slave
+                                    </label>
+                                </div>
                             </div>
                             <div class="flex gap-2">
                                 <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line btn-danger">
@@ -1301,6 +1304,13 @@
                     <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
                     <span class="text-sm text-gray-700">Status von Master-Arbeitsschritten manuell nur mit aktivem Admin Level änderbar</span>
+                </label>
+
+                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
+                       title="Ohne aktives Admin Level fehlen Master-Arbeitsschritte in Liste und Kanban, so bleiben nur Slaves und normale Schritte übrig. Ausdruck, PDF und Verlauf enthalten sie weiterhin. Gilt für alle Nutzer.">
+                    <input type="checkbox" id="admin_hide_master_entries" onchange="toggleHideMasterEntries()"
+                           class="w-4 h-4 accent-purple-600 cursor-pointer">
+                    <span class="text-sm text-gray-700">Master-Arbeitsschritte nur für Admins anzeigen</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
@@ -5434,6 +5444,7 @@
             document.getElementById('admin_multicopy_requires_admin').checked = multiCopyRequiresAdmin;
             masterStatusRequiresAdmin = result.masterStatusRequiresAdmin === true;
             document.getElementById('admin_master_status_requires_admin').checked = masterStatusRequiresAdmin;
+            applyHideMasterEntries(result.hideMasterEntries);
             masterStatusWindowEnabled = result.masterStatusWindowEnabled !== false;
             document.getElementById('admin_master_status_window_enabled').checked = masterStatusWindowEnabled;
             syncMasterStatusButton();
@@ -5465,6 +5476,20 @@
             }
             multiCopyRequiresAdmin = checkbox.checked;
             showToast(checkbox.checked ? 'Mehrfachauswahl/Kopieren erfordert jetzt Admin Level.' : 'Mehrfachauswahl/Kopieren für alle Nutzer freigegeben.');
+        }
+
+        async function toggleHideMasterEntries() {
+            const checkbox = document.getElementById('admin_hide_master_entries');
+            const result = await window.electronAPI.setHideMasterEntries(checkbox.checked);
+            if (!result.success) {
+                showToast('Konnte Einstellung nicht speichern.');
+                checkbox.checked = !checkbox.checked;
+                return;
+            }
+            applyHideMasterEntries(checkbox.checked);
+            showToast(checkbox.checked
+                ? 'Master-Arbeitsschritte sind nur noch mit Admin Level sichtbar.'
+                : 'Master-Arbeitsschritte sind wieder für alle sichtbar.');
         }
 
         async function toggleMasterStatusRequiresAdmin() {
@@ -5973,6 +5998,48 @@
         let copiedEntriesBuffer = []; // [{ title, text }, ...] - Schnappschuss zum Zeitpunkt des Kopierens
         let multiCopyRequiresAdmin = true; // aus config.json geladen, siehe syncConfigUI()
         let masterStatusRequiresAdmin = false; // aus config.json; betrifft nur manuelle Master-Statusaenderungen
+
+        let hideMasterEntries = false; // zentral in der Datenbank: Master-Schritte nur mit Admin Level anzeigen
+
+        function isEntryHidden(entry) {
+            return hideMasterEntries && !isAdminLevelActive && !!entry && entry.role === 'master';
+        }
+
+        // Nur fuer die ANZEIGE. currentDataset.eintraege bleibt vollstaendig, sonst
+        // stimmten Reihenfolge, Nummerierung und Slave-Zuordnung nicht mehr. Ein noch
+        // offener Schritt mit ungespeicherten Aenderungen bleibt sichtbar.
+        function getVisibleEntries() {
+            const openId = parseInt(document.getElementById('currentEntryId').value);
+            return currentDataset.eintraege.filter(e => !isEntryHidden(e) || e.id === openId);
+        }
+
+        // Schliesst einen jetzt ausgeblendeten Schritt im Editor (ausser mit
+        // ungespeicherten Aenderungen) und nimmt ihn aus der Mehrfachauswahl.
+        function releaseHiddenEntries() {
+            const hidden = currentDataset.eintraege.filter(isEntryHidden);
+            if (!hidden.length) return;
+            const openId = parseInt(document.getElementById('currentEntryId').value);
+            if (hidden.some(e => e.id === openId) && !(canWrite() && hasUnsavedEntryChanges())) {
+                document.getElementById('currentEntryId').value = '';
+                document.getElementById('noSelectionOverlay').classList.remove('hidden');
+            }
+            const before = selectedEntryIds.size;
+            hidden.forEach(e => selectedEntryIds.delete(e.id));
+            if (selectedEntryIds.size !== before) updateMultiSelectToolbar();
+        }
+
+        function applyHideMasterEntries(value) {
+            if (typeof value !== 'boolean') return; // gerade nicht lesbar - Stand behalten
+            document.getElementById('admin_hide_master_entries').checked = value;
+            if (value === hideMasterEntries) return;
+            hideMasterEntries = value;
+            if (currentDataset) renderList();
+        }
+
+        async function refreshHideMasterEntries() {
+            const result = await window.electronAPI.getHideMasterEntries();
+            if (result && result.success) applyHideMasterEntries(result.hideMasterEntries);
+        }
 
         function isMasterStatusLocked(entry) {
             return !!entry && entry.role === 'master' && masterStatusRequiresAdmin && !isAdminLevelActive;
@@ -8649,6 +8716,7 @@
                 await refreshMultiCopyPermission();
                 await refreshMasterStatusPermission();
                 await refreshMasterStatusWindowEnabled();
+                await refreshHideMasterEntries();
                 await refreshStammdatenFieldSettingsLive();
                 await refreshStatusOptionsLive();
             } catch (err) {
@@ -9140,7 +9208,7 @@
             if (!currentDataset) { badge.textContent = '0'; return; }
 
             let total = 0, done = 0;
-            currentDataset.eintraege.forEach(e => {
+            getVisibleEntries().forEach(e => {
                 const meta = statusOptions.find(s => s.name === e.status);
                 if (meta && meta.ignore_in_progress) return; // zaehlt gar nicht mit
                 total++;
@@ -9151,6 +9219,7 @@
         }
 
         function renderList() {
+            if (currentDataset) releaseHiddenEntries();
             renderKanban();
             const list = document.getElementById('entriesList');
             if (!currentDataset) {
@@ -9167,9 +9236,9 @@
             // (sort_order in der DB, massgeblich fuer Drag & Drop) bleibt davon
             // unberuehrt. Bei "Nach Status" wird zusaetzlich alphabetisch nach
             // Status gruppiert, innerhalb eines Status bleibt die normale Reihenfolge.
-            let displayEntries = currentDataset.eintraege;
+            let displayEntries = getVisibleEntries();
             if (entriesSortMode === 'status') {
-                displayEntries = [...currentDataset.eintraege].sort((a, b) => {
+                displayEntries = [...displayEntries].sort((a, b) => {
                     const statusCompare = (a.status || '').localeCompare(b.status || '');
                     return statusCompare !== 0 ? statusCompare : 0;
                 });
@@ -9218,13 +9287,17 @@
                 role: e.role || null
             }))) + '|' + entriesSortMode + '|' + Array.from(selectedEntryIds).sort((a, b) => a - b).join(',')
               + '|' + statusAppearanceSignature + '|open:' + (isNaN(openEntryId) ? '' : openEntryId) + '|admin:' + isAdminLevelActive
-              + '|nr:' + showStepNumbers + ':' + currentDataset.eintraege.map(e => e.id).join(',');
+              + '|nr:' + showStepNumbers + ':' + currentDataset.eintraege.map(e => e.id).join(',')
+              + '|hidden:' + (currentDataset.eintraege.length - displayEntries.length);
             if (signature === lastEntriesListSignature) {
                 return;
             }
             lastEntriesListSignature = signature;
 
             list.innerHTML = '';
+            if (!displayEntries.length && currentDataset.eintraege.length) {
+                list.innerHTML = '<li class="text-sm text-gray-400 italic p-3">Hier gibt es nur Master-Arbeitsschritte. Sie sind nur mit Admin Level sichtbar.</li>';
+            }
 
             displayEntries.forEach((entry) => {
                 const li = document.createElement('li');
@@ -9593,7 +9666,8 @@
             // Status-Optionen in ihrer im Admin Bereich festgelegten Reihenfolge.
             // Seit 3.39.0 zusaetzlich nach der persoenlichen Reihenfolge dieses PCs
             // sortiert (siehe orderKanbanColumns / "Spalten sortieren").
-            const hasNeuanlage = currentDataset.eintraege.some(e => e.status === 'NEUANLAGE');
+            const visibleEntries = getVisibleEntries();
+            const hasNeuanlage = visibleEntries.some(e => e.status === 'NEUANLAGE');
             const columns = orderKanbanColumns([
                 ...(hasNeuanlage ? [{ name: 'NEUANLAGE' }] : []),
                 ...statusOptions.map(s => ({ name: s.name, id: s.id }))
@@ -9602,7 +9676,7 @@
             const openEntryId = parseInt(document.getElementById('currentEntryId').value);
             const signature = JSON.stringify({
                 columns: columns.map(c => c.name),
-                entries: currentDataset.eintraege.map(e => ({
+                entries: visibleEntries.map(e => ({
                     id: e.id, title: e.title, status: e.status, text: e.text, ac: e.attachment_count, role: e.role || null
                 })),
                 write: canWrite(),
@@ -9617,7 +9691,7 @@
             board.innerHTML = '';
             columns.forEach(col => {
                 const meta = getStatusMeta(col.name);
-                const entriesInColumn = currentDataset.eintraege.filter(e => e.status === col.name);
+                const entriesInColumn = visibleEntries.filter(e => e.status === col.name);
 
                 const columnEl = document.createElement('div');
                 // min-w-0 ist hier entscheidend: ohne das duerfen Flex-Items ueber ihre
@@ -9642,7 +9716,11 @@
                     card.className = `p-2.5 bg-white border rounded shadow-sm cursor-pointer hover:shadow-md transition-all overflow-hidden ${isOpen ? 'border-2' : ''}`;
                     if (isOpen) card.style.borderColor = '#3b82f6';
                     card.innerHTML = `
-                        <div class="font-medium text-gray-800 text-sm truncate">${stepNumberHtml(entry.id)}${escapeForDisplay(entry.title) || 'Ohne Titel'}</div>
+                        <div class="flex items-center gap-2">
+                            <div class="font-medium text-gray-800 text-sm truncate flex-1 min-w-0">${stepNumberHtml(entry.id)}${escapeForDisplay(entry.title) || 'Ohne Titel'}</div>
+                            ${entry.role === 'master' ? '<span class="role-dot role-dot-master flex-shrink-0" title="Master-Arbeitsschritt">M</span>' : ''}
+                            ${entry.role === 'slave' ? '<span class="role-dot role-dot-slave flex-shrink-0" title="Slave-Arbeitsschritt">S</span>' : ''}
+                        </div>
                         <div class="text-xs text-gray-500 line-clamp-2 mt-1 break-words">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
                         ${entry.attachment_count > 0 ? `
                         <div class="flex items-center gap-1 text-[10px] text-gray-400 mt-1.5">
@@ -9866,7 +9944,7 @@
         // normale Rechtsklick-Menue auf den einzelnen Arbeitsschritten.
         function handleEmptyEntriesListContextMenu(event) {
             if (!currentDataset || !currentBarcode) return;
-            if (currentDataset.eintraege.length > 0) return;
+            if (getVisibleEntries().length > 0) return;
             showEntryContextMenu(event, null);
         }
 
@@ -10122,6 +10200,11 @@
         }
 
         async function selectEntry(id, { scrollIntoList = false } = {}) {
+            // z.B. Klick auf einen Master-Schritt im Aenderungsverlauf
+            if (isEntryHidden(currentDataset.eintraege.find(e => e.id === id))) {
+                showToast('Master-Arbeitsschritte sind nur mit Admin Level sichtbar.');
+                return;
+            }
             const selectionRequestId = ++entrySelectionRequestId;
             const datasetAtStart = currentDataset;
             const loadRequestAtStart = datasetLoadRequestId;
@@ -10166,6 +10249,11 @@
             const entry = result.data;
             entry._isNew = currentDataset.eintraege[entryIndex]._isNew; // Sonderstatus-Markierung beibehalten
             currentDataset.eintraege[entryIndex] = entry;
+            if (isEntryHidden(entry)) { // inzwischen zum Master geworden
+                showToast('Master-Arbeitsschritte sind nur mit Admin Level sichtbar.');
+                renderList();
+                return;
+            }
 
             // WICHTIG: currentEntryId MUSS vor renderList() gesetzt werden, damit
             // die optische Hervorhebung des geoeffneten Arbeitsschritts (siehe

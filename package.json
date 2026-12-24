@@ -17,6 +17,7 @@
     "test:master-status": "node tests/run-electron-test.js master-status-modal.js",
     "test:all-datasets-search": "node tests/run-electron-test.js all-datasets-search.js",
     "test:field-labels": "node tests/run-electron-test.js field-labels.js",
+    "test:hide-master": "node tests/run-electron-test.js hide-master-entries.js",
     "test:report-settings": "node tests/run-electron-test.js report-settings.js",
     "test:min-version": "node tests/run-electron-test.js min-app-version.js",
     "test:update": "node tests/update-manifest.js && node tests/update-unzip.js && node tests/update-swap.js && node tests/update-github.js",

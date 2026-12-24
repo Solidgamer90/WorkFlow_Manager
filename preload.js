@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getMultiCopyRequiresAdmin: () => ipcRenderer.invoke('config:getMultiCopyRequiresAdmin'),
     setMasterStatusRequiresAdmin: (requiresAdmin) => ipcRenderer.invoke('config:setMasterStatusRequiresAdmin', requiresAdmin),
     getMasterStatusRequiresAdmin: () => ipcRenderer.invoke('config:getMasterStatusRequiresAdmin'),
+    setHideMasterEntries: (hide) => ipcRenderer.invoke('config:setHideMasterEntries', hide),
+    getHideMasterEntries: () => ipcRenderer.invoke('config:getHideMasterEntries'),
     setMasterStatusWindowEnabled: (enabled) => ipcRenderer.invoke('config:setMasterStatusWindowEnabled', enabled),
     getMasterStatusWindowEnabled: () => ipcRenderer.invoke('config:getMasterStatusWindowEnabled'),
     setBackupEnabled: (enabled) => ipcRenderer.invoke('config:setBackupEnabled', enabled),
