@@ -36,7 +36,14 @@ set "GHFLAG="
 choice /c JN /n /m "Auf GitHub veroeffentlichen? [J/N] "
 if not errorlevel 1 goto ghok
 if errorlevel 2 goto ghok
-set "GHFLAG=--github"
+echo.
+echo Zuerst gesperrt hochladen? Die Nutzer sehen das Update dann erst, wenn du es
+echo freigibst. Den Befehl zum Freigeben zeigt das Skript am Ende an.
+rem Nur ein klares N veroeffentlicht sofort, bei einem Abbruch bleibt es gesperrt.
+set "GHFLAG=--github --gesperrt"
+choice /c JN /n /m "Gesperrt hochladen? [J/N] "
+if errorlevel 3 goto ghok
+if errorlevel 2 set "GHFLAG=--github"
 :ghok
 
 set "FLAGS="

@@ -6,7 +6,7 @@
  * Voraussetzung: vorher einmal "npm run build" ausfuehren.
  *
  * Verwendung:
- *   node publish-update.js [Zielordner] [--runtime] [--legacy] [--mandatory[=Tage]]
+ *   node publish-update.js [Zielordner] [--runtime] [--legacy] [--mandatory[=Tage]] [--github [--gesperrt]]
  *
  *   Zielordner  optional, Standard: "update-package" im Projektordner
  *   --runtime   GROSSES Update: zusaetzlich den kompletten Programmordner
@@ -18,6 +18,9 @@
  *               (benoetigt die GitHub-CLI "gh", angemeldet, und den privaten
  *               Schluessel aus "node tools/update-keygen.js"). Ohne diese Option
  *               wird nichts hochgeladen.
+ *   --gesperrt  Nur mit --github: Das Release bleibt eine Vorabversion (Pre-release),
+ *               die App zeigt es nicht als Update an. Den Befehl zum Freigeben
+ *               gibt das Skript am Ende aus.
  *   --legacy    Startet/aktiviert die Dateien fuer AELTERE Clients (bis 3.31.x):
  *               version.txt + app.asar + changelog.txt. Nur einmalig fuer die
  *               Uebergangsversion (3.32.x) angeben; solange sich die Programmbasis
@@ -39,7 +42,7 @@ const shared = require('./update-shared');
 
 // ---------- Argumente ----------
 const args = process.argv.slice(2);
-const KNOWN_FLAGS = ['--runtime', '--legacy', '--mandatory', '--github'];
+const KNOWN_FLAGS = ['--runtime', '--legacy', '--mandatory', '--github', '--gesperrt'];
 const flagName = a => a.split('=')[0];
 const unknownFlags = args.filter(a => a.startsWith('--') && !KNOWN_FLAGS.includes(flagName(a)));
 if (unknownFlags.length > 0) {
@@ -48,6 +51,8 @@ if (unknownFlags.length > 0) {
 const wantRuntime = args.includes('--runtime');
 const wantLegacyFlag = args.includes('--legacy');
 const wantGithub = args.includes('--github');
+const wantLocked = args.includes('--gesperrt');
+if (wantLocked && !wantGithub) fail('--gesperrt geht nur zusammen mit --github.');
 // --mandatory         Pflichtupdate: sofort fuer alle (keine Frist)
 // --mandatory=<Tage>  Pflichtupdate mit Frist (1-30 Tage) fuer bereits laufende Instanzen;
 //                     neu gestartete Instanzen muessen immer sofort aktualisieren.
@@ -300,6 +305,7 @@ writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2));
 
 // ---------- GitHub: signieren und als Release veroeffentlichen ----------
 let githubReleaseUrl = '';
+let githubUnlockCommand = '';
 if (wantGithub) {
     const { defaultPrivateKeyPath } = require('./tools/update-signing-paths');
     const keyPath = defaultPrivateKeyPath();
@@ -343,8 +349,10 @@ if (wantGithub) {
         // Entwurf anlegen, alle Dateien hochladen, ERST DANN veroeffentlichen: Clients sehen
         // ein Release nur, wenn es vollstaendig ist (releases/latest ignoriert Entwuerfe).
         gh(['release', 'create', tag, ...assets.map(name => path.join(updateDir, name)),
-            '--repo', repo, '--title', `Workflow Manager ${version}`, '--notes-file', notesFile, '--draft'], { stdio: ['ignore', 'inherit', 'inherit'] });
-        gh(['release', 'edit', tag, '--repo', repo, '--draft=false', '--latest']);
+            '--repo', repo, '--title', `Workflow Manager ${version}`, '--notes-file', notesFile, '--draft', ...(wantLocked ? ['--prerelease'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] });
+        // Gesperrt: releases/latest ignoriert auch Vorabversionen, die Clients sehen nichts.
+        gh(['release', 'edit', tag, '--repo', repo, '--draft=false', wantLocked ? '--prerelease' : '--latest']);
+        if (wantLocked) githubUnlockCommand = `gh release edit ${tag} --repo ${repo} --prerelease=false --latest`;
         githubReleaseUrl = `https://github.com/${repo}/releases/tag/${tag}`;
     } finally {
         try { fs.unlinkSync(notesFile); } catch (err) { /* best effort */ }
@@ -369,7 +377,8 @@ console.log('Programmbasis: ' + runtimeKey);
 console.log(notes ? 'Änderungstext aus "update-notes.txt" ist enthalten.' : 'Kein Änderungstext (keine "update-notes.txt" gefunden).');
 console.log('');
 if (githubReleaseUrl) {
-    console.log('GitHub-Release veröffentlicht: ' + githubReleaseUrl);
+    console.log(`GitHub-Release ${wantLocked ? 'GESPERRT hochgeladen (kein Update für die Nutzer)' : 'veröffentlicht'}: ` + githubReleaseUrl);
+    if (githubUnlockCommand) console.log('Freigeben mit: ' + githubUnlockCommand);
     console.log('');
 }
 console.log('FÜR DIE QUELLE „NETZLAUFWERK“: BITTE SO IN DEN UPDATE-ORDNER AUF DEM LAUFWERK KOPIEREN (Reihenfolge einhalten):');
