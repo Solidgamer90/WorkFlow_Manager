@@ -16,6 +16,7 @@
     "test:status-visibility": "node tests/run-electron-test.js status-visibility.js",
     "test:master-status": "node tests/run-electron-test.js master-status-modal.js",
     "test:all-datasets-search": "node tests/run-electron-test.js all-datasets-search.js",
+    "test:archive": "node tests/run-electron-test.js archive.js",
     "test:field-labels": "node tests/run-electron-test.js field-labels.js",
     "test:hide-master": "node tests/run-electron-test.js hide-master-entries.js",
     "test:lead-role": "node tests/run-electron-test.js lead-role.js",

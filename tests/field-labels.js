@@ -71,7 +71,7 @@ app.whenReady().then(async () => {
             const t = (id) => document.getElementById(id).textContent;
             const keys = ['feld1','feld2','feld3','feld4','feld5','feld6','feld7','feld8','feld9','feld10'];
             await openAllDatasetsModal();
-            const heads = [...document.querySelectorAll('#allDatasetsModal thead th')].map(th => th.textContent.trim());
+            const heads = [...document.querySelectorAll('#allDatasetsModal thead th:not(#allDatasetsSelectHeader)')].map(th => th.textContent.trim());
             const settingsRows = [...document.querySelectorAll('#stammdatenFieldSettingsList > div')].map(row => ({
                 standard: row.querySelector('span.text-xs.text-gray-400').childNodes[0].textContent.trim(),
                 input: row.querySelector('input[type=text]').value

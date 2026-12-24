@@ -2280,7 +2280,7 @@ ipcMain.handle('time:getOwnBookingsForPeriod', async (event, periodId) => {
 // der Auswahl im Fenster - deshalb ausschliesslich mit aktivem Admin Level.
 function requireTimeUsername(username) {
     if (typeof username !== 'string' || !username.trim() || username.length > 200) {
-        throw new Error('Ungültiger Nutzername.');
+        throw createUserError('Ungültiger Nutzername.');
     }
     return username.trim();
 }
@@ -2344,9 +2344,9 @@ ipcMain.handle('time:updateOwnEntry', async (event, { id, minutes }) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         const row = db.prepare('SELECT username FROM time_entries WHERE id = ?').get(id);
-        if (!row) throw new Error('Buchung nicht gefunden.');
+        if (!row) throw createUserError('Buchung nicht gefunden.');
         if (row.username !== String(getCurrentUsername() || '').toLowerCase()) {
-            throw new Error('Diese Buchung gehört einem anderen Nutzer.');
+            throw createUserError('Diese Buchung gehört einem anderen Nutzer.');
         }
         return await dbFunctions.updateTimeEntryById(db, id, minutes);
     });
@@ -2442,7 +2442,7 @@ ipcMain.handle('time:exportCsv', async (event, { periodId, mode }) => {
         await requireElevatedSession();
         const periods = await dbFunctions.getTimePeriods(db);
         const period = periods.find(p => p.id === periodId) || periods.find(p => p.closed_at === null);
-        if (!period) throw new Error('Kein Abrechnungszeitraum gefunden.');
+        if (!period) throw createUserError('Kein Abrechnungszeitraum gefunden.');
 
         const csvCell = (v) => {
             const s = String(v === null || v === undefined ? '' : v);
@@ -2947,7 +2947,7 @@ ipcMain.handle('chat:send', async (event, { kuerzel, message, partner } = {}) =>
         const freshConfig = loadConfigReadOnly();
         if (freshConfig) currentConfig = freshConfig;
         if (currentConfig && currentConfig.chatEnabled === false) {
-            throw new Error('Der Chat wurde vom Administrator deaktiviert.');
+            throw createUserError('Der Chat wurde vom Administrator deaktiviert.');
         }
         // Seit 3.29.0 ist die Chat-Identitaet immer der eingeloggte Kontoname
         // (siehe resolveIdentity() im Frontend) - die fruehere Wahl zwischen
@@ -2957,17 +2957,17 @@ ipcMain.handle('chat:send', async (event, { kuerzel, message, partner } = {}) =>
         // bleibt trotzdem sinnvoll (Layout-Schutz gegen absurd lange Werte).
         const trimmedKuerzel = String(kuerzel || '').trim().slice(0, 64);
         const trimmedMessage = String(message || '').trim().slice(0, 1000);
-        if (!trimmedMessage) throw new Error('Nachricht darf nicht leer sein.');
+        if (!trimmedMessage) throw createUserError('Nachricht darf nicht leer sein.');
         if (partner) {
             const me = getCurrentUsername();
             const account = await requireAccount(partner);
-            if (!me || account.username === me) throw new Error('Direktnachrichten gehen nur an andere Konten.');
+            if (!me || account.username === me) throw createUserError('Direktnachrichten gehen nur an andere Konten.');
             if (!userRights.getAccountRights(db, account).canWrite) {
                 throw createUserError(`"${account.username}" hat nur Leserechte und keinen Chat.`);
             }
             return dbFunctions.addDirectMessage(chatDb, { sender: me, recipient: account.username, message: trimmedMessage });
         }
-        if (!trimmedKuerzel) throw new Error('Kontoname ist erforderlich, um eine Nachricht zu senden.');
+        if (!trimmedKuerzel) throw createUserError('Kontoname ist erforderlich, um eine Nachricht zu senden.');
         return dbFunctions.addChatMessage(chatDb, { kuerzel: trimmedKuerzel, message: trimmedMessage });
     });
 });
@@ -3100,8 +3100,16 @@ ipcMain.handle('db:followRename', (event, { barcode, marker } = {}) => {
     return safeDbCall(() => dbFunctions.followRename(db, String(barcode || ''), marker));
 });
 
-ipcMain.handle('db:getAllBarcodes', () => {
-    return safeDbCall(() => dbFunctions.getAllBarcodes(db));
+ipcMain.handle('db:getAllBarcodes', (event, options) => {
+    return safeDbCall(() => dbFunctions.getAllBarcodes(db, { activeOnly: !!(options && options.activeOnly) }));
+});
+
+ipcMain.handle('db:setDatasetsArchived', (event, { barcodes, archived } = {}) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireElevatedSession();
+        return dbFunctions.setDatasetsArchived(db, barcodes, archived === true, loggedInUsername);
+    });
 });
 
 ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
@@ -4445,7 +4453,7 @@ ipcMain.handle('backup:runNow', async () => {
         await requireAdminSession();
         const result = await performBackupIfNeeded(true);
         if (!result.ran) {
-            throw new Error(result.reason || 'Backup konnte nicht durchgeführt werden.');
+            throw createUserError(result.reason || 'Backup konnte nicht durchgeführt werden.');
         }
         return { redundant: result.redundant };
     });
@@ -4521,7 +4529,7 @@ function getSafeAttachmentType(fileName, mimeType, { allowMissingMime = true } =
     const ext = path.extname(String(fileName || '')).toLowerCase();
     const typeInfo = ATTACHMENT_TYPE_BY_EXTENSION.get(ext);
     if (!typeInfo) {
-        throw new Error('Nur PDF-, Bild-, Word- und Excel-Dateien sind als Anhang erlaubt.');
+        throw createUserError('Nur PDF-, Bild-, Word- und Excel-Dateien sind als Anhang erlaubt.');
     }
 
     // File.type kann unter Windows fuer bekannte Endungen leer sein. Die
@@ -4531,9 +4539,9 @@ function getSafeAttachmentType(fileName, mimeType, { allowMissingMime = true } =
     const suppliedMime = String(mimeType || '').trim().toLowerCase();
     const acceptedMimes = new Set(typeInfo.aliases.map(v => v.toLowerCase()));
     if (!suppliedMime) {
-        if (!allowMissingMime) throw new Error('Der Dateityp des Anhangs fehlt.');
+        if (!allowMissingMime) throw createUserError('Der Dateityp des Anhangs fehlt.');
     } else if (!acceptedMimes.has(suppliedMime)) {
-        throw new Error('Dateiendung und Dateityp des Anhangs passen nicht zusammen.');
+        throw createUserError('Dateiendung und Dateityp des Anhangs passen nicht zusammen.');
     }
 
     return { ext, mimeType: typeInfo.mimeType };
@@ -4542,7 +4550,7 @@ function getSafeAttachmentType(fileName, mimeType, { allowMissingMime = true } =
 function getAttachmentStoredPath(storedName) {
     const name = String(storedName || '');
     if (!name || path.basename(name) !== name || name.includes('..') || name.includes('/') || name.includes('\\')) {
-        throw new Error('Ungueltiger gespeicherter Anhang-Dateiname.');
+        throw createUserError('Ungueltiger gespeicherter Anhang-Dateiname.');
     }
     return path.join(ATTACHMENTS_DIR, name);
 }
@@ -4555,11 +4563,11 @@ function getAttachmentStoredPath(storedName) {
 // daraus der kanonische MIME-Typ abgeleitet; widerspruechliche MIME-Werte werden
 // weiterhin abgelehnt.
 function getValidatedAttachment(row) {
-    if (!row) throw new Error('Anhang wurde nicht gefunden.');
+    if (!row) throw createUserError('Anhang wurde nicht gefunden.');
     const typeInfo = getSafeAttachmentType(row.original_name, row.mime_type, { allowMissingMime: true });
     const storedExt = path.extname(String(row.stored_name || '')).toLowerCase();
     if (storedExt !== typeInfo.ext) {
-        throw new Error('Gespeicherter Anhang ist inkonsistent (Dateityp/Dateiendung).');
+        throw createUserError('Gespeicherter Anhang ist inkonsistent (Dateityp/Dateiendung).');
     }
     return {
         filePath: getAttachmentStoredPath(row.stored_name),
@@ -4581,21 +4589,21 @@ ipcMain.handle('attachments:add', async (event, { entryId, name, mimeType, dataB
         const ext = attachmentType.ext;
 
         if (typeof dataBase64 !== 'string' || dataBase64.length === 0) {
-            throw new Error('Der Anhang enthält keine Dateidaten.');
+            throw createUserError('Der Anhang enthält keine Dateidaten.');
         }
         // Vor Buffer.from bereits die kodierte Groesse begrenzen, damit ein
         // manipuliertes Renderer-Skript nicht erst eine extrem grosse Base64-
         // Zeichenkette im Main-Prozess dekodieren lassen kann.
         const maxBase64Chars = Math.ceil(MAX_ATTACHMENT_SIZE_BYTES / 3) * 4 + 16;
         if (dataBase64.length > maxBase64Chars) {
-            throw new Error('Die Datei ist zu groß (max. 15 MB pro Anhang).');
+            throw createUserError('Die Datei ist zu groß (max. 15 MB pro Anhang).');
         }
         const buffer = Buffer.from(dataBase64, 'base64');
         if (buffer.length === 0) {
-            throw new Error('Der Anhang ist leer oder konnte nicht gelesen werden.');
+            throw createUserError('Der Anhang ist leer oder konnte nicht gelesen werden.');
         }
         if (buffer.length > MAX_ATTACHMENT_SIZE_BYTES) {
-            throw new Error('Die Datei ist zu groß (max. 15 MB pro Anhang).');
+            throw createUserError('Die Datei ist zu groß (max. 15 MB pro Anhang).');
         }
 
         const storedName = `${crypto.randomUUID()}${ext}`;
@@ -4695,10 +4703,10 @@ ipcMain.handle('attachments:open', async (event, id) => {
         const row = await dbFunctions.getAttachmentById(db, id);
         const { filePath } = getValidatedAttachment(row);
         if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-            throw new Error('Die Anhang-Datei wurde nicht gefunden.');
+            throw createUserError('Die Anhang-Datei wurde nicht gefunden.');
         }
         const errorMsg = await shell.openPath(filePath);
-        if (errorMsg) throw new Error('Datei konnte nicht geöffnet werden: ' + errorMsg);
+        if (errorMsg) throw createUserError('Datei konnte nicht geöffnet werden: ' + errorMsg);
         return true;
     });
 });
@@ -4721,17 +4729,17 @@ function canPreviewAttachment(row) {
 ipcMain.handle('attachments:getData', async (event, id) => {
     return safeDbCall(async () => {
         const row = await dbFunctions.getAttachmentById(db, id);
-        if (!row) throw new Error('Anhang wurde nicht gefunden.');
+        if (!row) throw createUserError('Anhang wurde nicht gefunden.');
         const { filePath, mimeType } = getValidatedAttachment(row);
         if (!isPreviewableMime(mimeType)) {
             return { previewable: false };
         }
         if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) {
-            throw new Error('Die Anhang-Datei wurde nicht gefunden.');
+            throw createUserError('Die Anhang-Datei wurde nicht gefunden.');
         }
         const stat = fs.statSync(filePath);
         if (stat.size > MAX_ATTACHMENT_SIZE_BYTES) {
-            throw new Error('Die Vorschau ist zu groß (max. 15 MB).');
+            throw createUserError('Die Vorschau ist zu groß (max. 15 MB).');
         }
         const buffer = fs.readFileSync(filePath);
         return {

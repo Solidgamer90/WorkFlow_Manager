@@ -239,8 +239,11 @@ app.whenReady().then(async () => {
         } finally {
             console.warn = originalWarn;
         }
-        assert.ok(logged.some(line => line.includes('VACUUM INTO')), 'Fallback-Warnung erwartet');
-        assert.ok(!logged.join().includes(key), 'Schluessel in der Konsole');
+        assert.deepEqual(logged, [], 'Backup ohne Warnungen');
+        assert.notEqual(fs.readFileSync(path.join(dir, 'backup.sqlite')).subarray(0, 15).toString(), 'SQLite format 3', 'Backup ist verschluesselt');
+        // Regelmeldungen sind Nutzerhinweise (safeDbCall: kein "Datenbankfehler:")
+        await assert.rejects(dbFunctions.createAccount(accountsDb, { username: 'neu', password: PW, dbKeyBuffer: rawKey }),
+            err => err.isUserError === true && /existiert bereits/.test(err.message));
         dbFunctions.initDatabase(path.join(dir, 'backup.sqlite'), key).close();
         console.log('PASS: backup works and does not log the database key');
 

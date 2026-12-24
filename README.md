@@ -15,6 +15,7 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Papierkorb für Datensätze und Arbeitsschritte: 30 Tage lang wiederherstellbar (mit Adminlevel)
 - Kennung eines Datensatzes nachträglich ändern (mit Adminlevel)
 - Übersicht aller Datensätze mit Fortschritt und Suche über alle Felder
+- Archiv: Datensätze gesammelt archivieren und zurückholen (mit Adminlevel oder Teamleitung)
 - Arbeitspläne per TXT/CSV oder aus einem Vorlagen-Ordner importieren
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
 - Chat (abschaltbar): Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten

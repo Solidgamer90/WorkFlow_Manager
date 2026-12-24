@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
         // --- 2) Spaltenauswahl ---
         r = await page(`
             document.getElementById('allDatasetsSearchInput').value = ''; filterAllDatasetsList();
-            const heads = () => [...document.querySelectorAll('#allDatasetsModal thead th')].map(t => t.textContent.trim()).slice(0, 8);
+            const heads = () => [...document.querySelectorAll('#allDatasetsModal thead th:not(#allDatasetsSelectHeader)')].map(t => t.textContent.trim()).slice(0, 8);
             const before = heads();
             stammdatenFieldSettings.feld2 = { ...(stammdatenFieldSettings.feld2 || {}), showInOverview: true };
             stammdatenFieldSettings.feld7 = { ...(stammdatenFieldSettings.feld7 || {}), showInOverview: false };

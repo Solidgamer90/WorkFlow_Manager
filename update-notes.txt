@@ -2,6 +2,7 @@ Version 4.4.0
 
 Neu:
 - Teamleitung: Neue Kontorolle mit den Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort.
+- Alle Datensätze: Datensätze lassen sich markieren und archivieren, im Archiv auch wieder zurückholen (Admin Level oder Teamleitung).
 
 Geändert:
 - Zeiterfassung: Optionen, Abrechnungszeiträume und Exporte liegen jetzt im Fenster „Zeiten“ hinter dem Zahnrad.
@@ -12,6 +13,10 @@ Geändert:
 - Ausgeblendete Master-Arbeitsschritte erscheinen auch nicht im Verlauf.
 - Datensatz und Arbeitsschritt löschen ist ohne Admin Level oder Teamleitung ausgeblendet.
 - Datensatz löschen wird mit „OK“ bestätigt statt mit dem Admin-Kennwort.
+
+Behoben:
+- Hinweise wie „Konto existiert bereits“ erscheinen nicht mehr als „Datenbankfehler“.
+- Anmeldung: Die Tab-Taste springt vom Nutzernamen wieder direkt zum Passwort.
 
 ----------------------------------------
 

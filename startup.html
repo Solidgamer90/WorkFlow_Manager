@@ -229,6 +229,7 @@
             row.style.cssText = 'display:flex;gap:6px;align-items:center';
             const restoreBtn = document.createElement('button');
             restoreBtn.type = 'button';
+            restoreBtn.tabIndex = -1; // Tab geht vom Nutzernamen direkt zum Passwort
             restoreBtn.textContent = '\u21BA';
             restoreBtn.title = `Gespeicherten Nutzer „${restoreSpec.restore.username}“ wieder eintragen`;
             restoreBtn.style.cssText = 'display:none;padding:7px 11px;flex:0 0 auto';

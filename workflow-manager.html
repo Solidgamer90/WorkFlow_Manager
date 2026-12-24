@@ -597,6 +597,7 @@
                         <i data-lucide="file-text" class="w-4 h-4 text-blue-500 flex-shrink-0"></i> Stammdaten
                         <!-- Kurzinfo, die nur im eingeklappten Zustand erscheint, damit
                              auch dann erkennbar bleibt, welcher Datensatz offen ist. -->
+                        <span id="datasetArchivedBadge" class="hidden text-xs font-medium px-2 py-0.5 rounded border bg-gray-100 text-gray-600 border-gray-200" title="Dieser Datensatz liegt im Archiv (siehe „Alle Datensätze“)">Archiviert</span>
                         <span id="stammdatenCollapsedSummary" class="hidden text-xs font-normal text-gray-500 font-mono"></span>
                         <span class="dirty-hint-slot"><span id="stammdatenDirtyHint" class="settings-dirty-hint" title="Ungespeicherte Änderungen">Ungespeicherte Änderungen</span></span>
                     </h3>
@@ -2037,12 +2038,21 @@
                             <option value="modified">Letzte Bearbeitung</option>
                         </select>
                     </label>
-                    <label class="flex items-center gap-2 text-sm text-gray-600 flex-shrink-0 cursor-pointer select-none"
+                    <label id="allDatasetsHideCompletedRow" class="flex items-center gap-2 text-sm text-gray-600 flex-shrink-0 cursor-pointer select-none"
                            title="Blendet Datensätze aus, bei denen alle gezählten Arbeitsschritte erledigt sind (Spalte &quot;Erledigt&quot; grün). Wird lokal auf diesem PC gemerkt.">
                         <input type="checkbox" id="allDatasetsHideCompleted" onchange="toggleAllDatasetsHideCompleted()"
                                class="w-4 h-4 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
                         <span>Erledigte ausblenden</span>
                     </label>
+                </div>
+                <div class="flex justify-between items-center mt-3" style="min-height: 2rem;">
+                    <div class="flex gap-2">
+                        <button id="allDatasetsTabActive" onclick="setAllDatasetsArchiveView(false)" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Aktive</button>
+                        <button id="allDatasetsTabArchive" onclick="setAllDatasetsArchiveView(true)" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Archiv</button>
+                    </div>
+                    <button id="allDatasetsArchiveBtn" onclick="archiveSelectedDatasets()" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-main">
+                        <i data-lucide="archive" class="w-4 h-4"></i> <span id="allDatasetsArchiveBtnLabel">Archivieren</span>
+                    </button>
                 </div>
                 <p class="text-xs text-gray-500 mt-2 flex items-center gap-1.5">
                     <span class="inline-block w-1 h-4 flex-shrink-0" style="background-color: #ef4444;"></span>
@@ -2053,6 +2063,9 @@
                 <table class="w-full text-left text-sm border-collapse">
                     <thead>
                         <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold sticky top-0">
+                            <th id="allDatasetsSelectHeader" class="hidden p-2" style="width: 2rem;">
+                                <input type="checkbox" id="allDatasetsSelectAll" onchange="toggleAllDatasetsSelection(this.checked)" title="Alle angezeigten markieren" aria-label="Alle angezeigten markieren" class="w-4 h-4 cursor-pointer">
+                            </th>
                             <th class="p-2">Kennung</th>
                             <th id="allDatasetsProgressHeader" class="p-2" title="Erledigte von insgesamt gezählten Arbeitsschritten">Erledigt</th>
                             <th id="allDatasetsTimeHeader" class="hidden p-2" title="Summe der erfassten Zeiten aller Nutzer für diese Kennung, über alle Abrechnungszeiträume">Gesamtzeit (Ist)</th>
@@ -2065,6 +2078,21 @@
                     </tbody>
                 </table>
                 <p id="allDatasetsEmptyMsg" class="text-center text-gray-400 text-sm py-6 hidden">Keine Datensätze vorhanden.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rückfragen beim Archivieren (liegt über "Alle Datensätze") -->
+    <div id="archiveConfirmModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden transform transition-all scale-100">
+            <div class="p-6">
+                <h3 id="archiveConfirmTitle" class="text-lg font-bold text-center text-gray-800 mb-2"></h3>
+                <p id="archiveConfirmText" class="text-sm text-gray-600 mb-2"></p>
+                <ul id="archiveConfirmList" class="text-sm text-gray-700 font-mono mb-4 overflow-y-auto border border-gray-200 rounded p-2" style="max-height: 12rem;"></ul>
+                <div class="flex gap-2">
+                    <button onclick="answerArchiveConfirm(false)" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
+                    <button id="archiveConfirmOk" onclick="answerArchiveConfirm(true)" class="flex-1 py-2 rounded transition font-medium btn-main"></button>
+                </div>
             </div>
         </div>
     </div>
@@ -7190,7 +7218,7 @@
                 return;
             }
 
-            const result = await window.electronAPI.db.getAllBarcodes();
+            const result = await window.electronAPI.db.getAllBarcodes({ activeOnly: true });
             if (!result.success) {
                 setBarcodeNavigationButtonState(false, false);
                 return;
@@ -7216,7 +7244,7 @@
             // Waehrend der kurzen Datenbankabfrage Doppelklicks verhindern.
             setBarcodeNavigationButtonState(false, false);
             try {
-                const result = await window.electronAPI.db.getAllBarcodes();
+                const result = await window.electronAPI.db.getAllBarcodes({ activeOnly: true });
                 if (!result.success) {
                     showToast(result.error);
                     return;
@@ -7251,6 +7279,8 @@
             searchInput.value = '';
             // Tooltip mit den aktuellen (ggf. umbenannten) Feldnamen.
             searchInput.title = 'Durchsucht: Kennung, ' + STAMMDATEN_FIELD_MAP.map(f => getFieldLabel(f.key)).join(', ');
+            allDatasetsArchiveView = false;
+            selectedDatasetBarcodes.clear();
             filterAllDatasetsList(); // beruecksichtigt "Erledigte ausblenden"
             document.getElementById('allDatasetsModal').classList.remove('hidden');
             setTimeout(() => document.getElementById('allDatasetsSearchInput').focus(), 100);
@@ -7261,6 +7291,155 @@
         // werden muss. Die Auswahl im Dropdown bleibt beim Schliessen/Oeffnen des
         // Modals fuer die laufende App-Sitzung erhalten.
         let allDatasetsCache = [];
+
+        // ---------- Archiv (seit 4.4.0) ----------
+        // Archivierte Datensaetze sind nur ausgeblendet und bleiben ueber die
+        // Kennung normal erreichbar. Markieren duerfen Admin Level und Teamleitung.
+        let allDatasetsArchiveView = false;
+        let allDatasetsShown = []; // aktuell angezeigte Zeilen ("Alle markieren")
+        const selectedDatasetBarcodes = new Set(); // bleibt beim Suchen erhalten
+
+        function canArchiveDatasets() {
+            return isAdminLevelActive && canWrite();
+        }
+
+        function setAllDatasetsArchiveView(archive) {
+            allDatasetsArchiveView = archive;
+            selectedDatasetBarcodes.clear();
+            filterAllDatasetsList();
+        }
+
+        function updateAllDatasetsArchiveUi() {
+            const archivedCount = allDatasetsCache.filter(ds => ds.archived).length;
+            [['allDatasetsTabActive', !allDatasetsArchiveView, `Aktive (${allDatasetsCache.length - archivedCount})`],
+             ['allDatasetsTabArchive', allDatasetsArchiveView, `Archiv (${archivedCount})`]].forEach(([id, active, label]) => {
+                const btn = document.getElementById(id);
+                btn.textContent = label;
+                ['bg-indigo-600', 'text-white', 'border-indigo-600'].forEach(c => btn.classList.toggle(c, active));
+                ['bg-white', 'text-gray-600', 'border-gray-300'].forEach(c => btn.classList.toggle(c, !active));
+            });
+            // Im Archiv ist fast alles erledigt - der Filter wuerde es leeren.
+            document.getElementById('allDatasetsHideCompletedRow').classList.toggle('hidden', allDatasetsArchiveView);
+
+            const allowed = canArchiveDatasets();
+            const count = selectedDatasetBarcodes.size;
+            document.getElementById('allDatasetsSelectHeader').classList.toggle('hidden', !allowed);
+            document.getElementById('allDatasetsArchiveBtn').classList.toggle('hidden', !allowed || count === 0);
+            document.getElementById('allDatasetsArchiveBtnLabel').textContent =
+                `${allDatasetsArchiveView ? 'Dearchivieren' : 'Archivieren'} (${count})`;
+            const shownSelected = allDatasetsShown.filter(ds => selectedDatasetBarcodes.has(ds.barcode)).length;
+            const selectAll = document.getElementById('allDatasetsSelectAll');
+            selectAll.checked = shownSelected > 0 && shownSelected === allDatasetsShown.length;
+            selectAll.indeterminate = shownSelected > 0 && shownSelected < allDatasetsShown.length;
+        }
+
+        function toggleDatasetSelection(barcode, checked) {
+            if (checked) selectedDatasetBarcodes.add(barcode);
+            else selectedDatasetBarcodes.delete(barcode);
+            updateAllDatasetsArchiveUi();
+        }
+
+        function toggleAllDatasetsSelection(checked) {
+            allDatasetsShown.forEach(ds => {
+                if (checked) selectedDatasetBarcodes.add(ds.barcode);
+                else selectedDatasetBarcodes.delete(ds.barcode);
+            });
+            filterAllDatasetsList();
+        }
+
+        let archiveConfirmResolve = null;
+        function askArchiveConfirm({ title, text, items, okLabel }) {
+            document.getElementById('archiveConfirmTitle').textContent = title;
+            document.getElementById('archiveConfirmText').textContent = text;
+            document.getElementById('archiveConfirmOk').textContent = okLabel;
+            document.getElementById('archiveConfirmList').replaceChildren(...items.map(item => {
+                const li = document.createElement('li');
+                li.textContent = item;
+                return li;
+            }));
+            document.getElementById('archiveConfirmModal').classList.remove('hidden');
+            return new Promise(resolve => { archiveConfirmResolve = resolve; });
+        }
+
+        function answerArchiveConfirm(ok) {
+            document.getElementById('archiveConfirmModal').classList.add('hidden');
+            const resolve = archiveConfirmResolve;
+            archiveConfirmResolve = null;
+            if (resolve) resolve(ok);
+        }
+
+        // Laedt die Liste neu und verwirft Markierungen, die nicht mehr zur Ansicht passen.
+        async function reloadAllDatasets() {
+            const result = await window.electronAPI.db.getAllDatasets();
+            if (!result.success) {
+                showToast(result.error);
+                return false;
+            }
+            allDatasetsCache = result.data;
+            const inView = new Set(allDatasetsCache.filter(ds => !!ds.archived === allDatasetsArchiveView).map(ds => ds.barcode));
+            [...selectedDatasetBarcodes].forEach(barcode => { if (!inView.has(barcode)) selectedDatasetBarcodes.delete(barcode); });
+            filterAllDatasetsList();
+            return true;
+        }
+
+        let archiveInProgress = false;
+        async function archiveSelectedDatasets() {
+            if (archiveInProgress || !canArchiveDatasets() || selectedDatasetBarcodes.size === 0) return;
+            archiveInProgress = true;
+            try {
+                const archive = !allDatasetsArchiveView;
+                // Frischer Stand: Kollegen koennen inzwischen weitergearbeitet haben.
+                if (!await reloadAllDatasets()) return;
+                const selected = sortAllDatasetsList(allDatasetsCache.filter(ds => selectedDatasetBarcodes.has(ds.barcode)));
+                if (selected.length === 0) {
+                    showToast('Die markierten Datensätze wurden inzwischen geändert.');
+                    return;
+                }
+                const barcodes = selected.map(ds => ds.barcode);
+                if (archive) {
+                    // Ohne zaehlbare Arbeitsschritte ist auch nichts offen.
+                    const open = selected.filter(ds => Number(ds.progress_total) > 0 && !isDatasetCompleted(ds));
+                    if (open.length && !await askArchiveConfirm({
+                        title: 'Nicht alles erledigt',
+                        text: open.length === 1 ? 'Bei diesem Datensatz sind noch Arbeitsschritte offen:' : `Bei ${open.length} Datensätzen sind noch Arbeitsschritte offen:`,
+                        items: open.map(ds => `${ds.barcode}: ${ds.progress_done} von ${ds.progress_total} erledigt`),
+                        okLabel: 'Trotzdem archivieren'
+                    })) return;
+                    if (!await askArchiveConfirm({
+                        title: barcodes.length === 1 ? 'Datensatz archivieren?' : `${barcodes.length} Datensätze archivieren?`,
+                        text: barcodes.length === 1
+                            ? 'Du findest ihn danach unter „Archiv“ und kannst ihn dort jederzeit zurückholen.'
+                            : 'Du findest sie danach unter „Archiv“ und kannst sie dort jederzeit zurückholen.',
+                        items: barcodes,
+                        okLabel: 'Archivieren'
+                    })) return;
+                }
+
+                const result = await window.electronAPI.db.setDatasetsArchived(barcodes, archive);
+                if (!result.success) {
+                    showToast(result.error, 6000);
+                    return;
+                }
+                if (currentDataset && result.data.includes(currentBarcode)) {
+                    currentDataset.archived = archive ? 1 : 0;
+                    updateArchivedBadge();
+                }
+                updateBarcodeNavigationButtons();
+                selectedDatasetBarcodes.clear();
+                await reloadAllDatasets();
+                const n = result.data.length;
+                const action = archive ? 'archiviert' : 'dearchiviert';
+                showToast(n === 0
+                    ? `Nichts geändert: inzwischen schon ${action} oder gelöscht.`
+                    : `${n === 1 ? '1 Datensatz' : `${n} Datensätze`} ${action}.`);
+            } finally {
+                archiveInProgress = false;
+            }
+        }
+
+        function updateArchivedBadge() {
+            document.getElementById('datasetArchivedBadge').classList.toggle('hidden', !(currentDataset && currentDataset.archived));
+        }
 
         // Sortiert eine KOPIE der Liste, damit allDatasetsCache selbst unveraendert
         // bleibt. Dadurch koennen Suche und Sortierwechsel beliebig kombiniert
@@ -7349,17 +7528,24 @@
             document.getElementById('allDatasetsSollzeitHeader').classList.toggle('hidden', !showTimeColumn);
             document.getElementById('allDatasetsDiffHeader').classList.toggle('hidden', !showTimeColumn);
 
-            countBadge.textContent = list.length === allDatasetsCache.length
-                ? `(${allDatasetsCache.length})`
-                : `(${list.length} von ${allDatasetsCache.length})`;
+            allDatasetsShown = list;
+            const showSelect = canArchiveDatasets();
+            updateAllDatasetsArchiveUi();
+            const viewTotal = allDatasetsCache.filter(ds => !!ds.archived === allDatasetsArchiveView).length;
+            countBadge.textContent = list.length === viewTotal
+                ? `(${viewTotal})`
+                : `(${list.length} von ${viewTotal})`;
 
             if (list.length === 0) {
                 emptyMsg.classList.remove('hidden');
                 const hasQuery = document.getElementById('allDatasetsSearchInput').value.trim() !== '';
-                emptyMsg.textContent = allDatasetsCache.length === 0
-                    ? "Keine Datensätze vorhanden."
+                const otherHits = hasQuery ? searchAllDatasets(!allDatasetsArchiveView).length : 0;
+                emptyMsg.textContent = viewTotal === 0 && !hasQuery
+                    ? (allDatasetsArchiveView ? "Das Archiv ist leer." : "Keine Datensätze vorhanden.")
                     : (hasQuery
-                        ? "Keine Treffer für diese Suche."
+                        ? (otherHits
+                            ? `Keine Treffer hier, aber ${otherHits} ${allDatasetsArchiveView ? 'unter „Aktive“' : 'im Archiv'}.`
+                            : "Keine Treffer für diese Suche.")
                         : "Keine offenen Datensätze - alle erledigten sind ausgeblendet.");
             } else {
                 emptyMsg.classList.add('hidden');
@@ -7402,12 +7588,25 @@
                     const fieldCellsHtml = overviewKeys.map(key =>
                         `<td class="p-2 text-gray-700">${ds[key] ? escapeForDisplay(ds[key]) : '<span class="text-gray-300 italic">-</span>'}</td>`
                     ).join('');
+                    const selectCellHtml = showSelect
+                        ? `<td class="p-2" style="${barcodeCellStyle}"><input type="checkbox" class="dataset-select w-4 h-4 cursor-pointer" aria-label="Datensatz markieren" ${selectedDatasetBarcodes.has(ds.barcode) ? 'checked' : ''}></td>`
+                        : '';
                     tr.innerHTML = `
-                        <td class="p-2 font-mono font-medium text-indigo-600" style="${barcodeCellStyle}">${escapeForDisplay(ds.barcode)}</td>
+                        ${selectCellHtml}
+                        <td class="p-2 font-mono font-medium text-indigo-600" style="${showSelect ? '' : barcodeCellStyle}">${escapeForDisplay(ds.barcode)}</td>
                         ${fieldCellsHtml}
                         <td class="p-2">${buildProgressBadgeHtml(ds.progress_done, ds.progress_total)}</td>
                         ${timeColumnsHtml}
                     `;
+                    if (showSelect) {
+                        // Die ganze Zelle markiert, damit ein knapper Fehlklick nicht den Datensatz oeffnet.
+                        const box = tr.querySelector('.dataset-select');
+                        box.parentElement.onclick = (event) => {
+                            event.stopPropagation();
+                            if (event.target !== box) box.checked = !box.checked;
+                            toggleDatasetSelection(ds.barcode, box.checked);
+                        };
+                    }
                     tbody.appendChild(tr);
                 });
             }
@@ -7416,9 +7615,13 @@
         // Filtert die bereits geladene Liste rein clientseitig (kein erneuter
         // Datenbankzugriff nötig) nach Barcode und Stammdaten.
         function filterAllDatasetsList() {
+            renderAllDatasetsTable(searchAllDatasets(allDatasetsArchiveView));
+        }
+
+        function searchAllDatasets(archive) {
             const query = document.getElementById('allDatasetsSearchInput').value.trim().toLowerCase();
-            let filtered = allDatasetsCache;
-            if (allDatasetsHideCompleted) {
+            let filtered = allDatasetsCache.filter(ds => !!ds.archived === archive);
+            if (allDatasetsHideCompleted && !archive) {
                 filtered = filtered.filter(ds => !isDatasetCompleted(ds));
             }
             if (query) {
@@ -7430,7 +7633,7 @@
                     searchKeys.some(key => String(ds[key] ?? '').toLowerCase().includes(query))
                 );
             }
-            renderAllDatasetsTable(filtered);
+            return filtered;
         }
 
         // "Erledigt" = dieselbe Regel wie die gruene Anzeige in der Spalte
@@ -8203,6 +8406,7 @@
                 loadLatestActivity();
                 updateBarcodeNavigationButtons();
                 updateRenameBarcodeButton();
+                updateArchivedBadge();
                 // Falls die Stammdaten gerade eingeklappt sind, die Kurzinfo in der
                 // Kopfzeile auf den neu geladenen Datensatz aktualisieren.
                 updateStammdatenCollapsedSummary();
@@ -8836,6 +9040,13 @@
             }
 
             const fresh = result.data;
+
+            // Von jemand anderem archiviert oder zurueckgeholt
+            if (!!fresh.archived !== !!currentDataset.archived) {
+                currentDataset.archived = fresh.archived;
+                updateArchivedBadge();
+                updateBarcodeNavigationButtons();
+            }
 
             // Mehrfachauswahl/Kopieren-Berechtigung und die Stammdaten-Feld-
             // Einstellungen bei jedem Poll frisch nachladen, damit Aenderungen im

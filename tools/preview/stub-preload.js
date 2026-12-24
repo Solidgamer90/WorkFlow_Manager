@@ -104,11 +104,16 @@ const overrides = {
     'db.getStammdatenFieldSettings': () => ({ success: true, data: [{ field_key: 'feld1', required: 1 }] }),
     'db.getStatusOptions': () => ({ success: true, data: statusOptions }),
     'db.getDataset': (barcode) => (barcode === 'TEST1' || allDatasets.some(d => d.barcode === barcode))
-        ? { success: true, data: { ...JSON.parse(JSON.stringify(dataset)), barcode } }
+        ? { success: true, data: { ...JSON.parse(JSON.stringify(dataset)), barcode, archived: allDatasets.some(d => d.barcode === barcode && d.archived) ? 1 : 0 } }
         : { success: true, data: null },
     'db.getEntryById': (id) => ({ success: true, data: entries.find(e => e.id === id) || entries[0] }),
-    'db.getAllDatasets': () => ({ success: true, data: allDatasets }),
-    'db.getAllBarcodes': () => ({ success: true, data: allDatasets.map(d => d.barcode) }),
+    'db.getAllDatasets': () => ({ success: true, data: allDatasets.map(d => ({ ...d })) }),
+    'db.setDatasetsArchived': (barcodes, archived) => {
+        const changed = allDatasets.filter(d => barcodes.includes(d.barcode) && !!d.archived !== archived);
+        changed.forEach(d => { d.archived = archived ? 1 : 0; });
+        return { success: true, data: changed.map(d => d.barcode) };
+    },
+    'db.getAllBarcodes': (options) => ({ success: true, data: allDatasets.filter(d => !(options && options.activeOnly && d.archived)).map(d => d.barcode) }),
     'db.getGlobalActivity': () => ({ success: true, data: activity }),
     'db.getStatusHistory': () => ({ success: true, data: activity.filter(a => a.kind === 'status') }),
     'db.getStammdatenHistory': () => ({ success: true, data: activity.filter(a => a.kind === 'stammdaten') }),

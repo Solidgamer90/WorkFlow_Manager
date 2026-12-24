@@ -4,7 +4,6 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
-const { pathToFileURL } = require('url');
 const userRights = require('./userRights.js');
 const trash = require('./trash.js');
 
@@ -335,20 +334,6 @@ async function createEncryptedMigrationBackup(sourcePath, destinationPath, dbKey
     }
 }
 
-function buildEncryptedVacuumUri(filePath, dbKey) {
-    const key = normalizeDbKey(dbKey);
-    const uri = pathToFileURL(filePath);
-
-    // SQLite3 Multiple Ciphers wertet die Parameter eines file:-URI auch fuer
-    // VACUUM INTO aus. cipher + legacy konfigurieren die Ziel-DB als SQLCipher 4.
-    // Die spezielle SQLCipher-Notation x'<64hex>' bedeutet denselben 32-Byte-
-    // Raw-Key, den wir beim normalen Oeffnen mit PRAGMA key verwenden.
-    uri.searchParams.set('cipher', SQLCIPHER_CIPHER);
-    uri.searchParams.set('legacy', String(SQLCIPHER_LEGACY_VERSION));
-    uri.searchParams.set('key', `x'${key}'`);
-    return uri.href;
-}
-
 function vacuumInto(sourceDb, destination) {
     // VACUUM INTO akzeptiert laut SQLite-Dokumentation einen skalaren Ausdruck
     // als Dateinamen. Ein gebundener Parameter vermeidet Probleme mit Apostrophen
@@ -374,54 +359,16 @@ async function backupEncryptedDatabase(sourceDb, destinationPath, dbKey) {
         // Deshalb verwenden wir fuer laufende verschluesselte Datenbanken
         // VACUUM INTO. SQLite garantiert dabei einen konsistenten Snapshot.
         //
-        // Zuerst versuchen wir, die lokale Temp-Datei DIREKT mit demselben
-        // SQLCipher-4-Raw-Key anzulegen. So entsteht normalerweise zu keinem
-        // Zeitpunkt eine Klartext-Sicherungsdatei auf dem Datentraeger.
-        let tempReady = false;
-        try {
-            const encryptedTargetUri = buildEncryptedVacuumUri(localTempDb, key);
-            vacuumInto(sourceDb, encryptedTargetUri);
+        // Die Zieldatei uebernimmt dabei Cipher und Schluessel der Quelle, es
+        // entsteht also keine Klartext-Sicherung. Fuer den Fall, dass ein anderer
+        // SQLite-Unterbau das nicht tut, wird sofort nachverschluesselt; geprueft
+        // wird in jedem Fall. Die Temp-Datei entfernt der finally-Block.
+        vacuumInto(sourceDb, localTempDb);
+        if (isPlaintextDatabaseFile(localTempDb)) encryptPlainDatabaseInPlace(localTempDb, key);
 
-            const verifiedDirect = verifyEncryptedDatabase(localTempDb, key);
-            if (verifiedDirect.success && !isPlaintextDatabaseFile(localTempDb)) {
-                tempReady = true;
-            } else {
-                throw new Error(verifiedDirect.error || 'Direkt erzeugte Backup-Datei ist nicht mit dem erwarteten SQLCipher-Key lesbar.');
-            }
-        } catch (directErr) {
-            // Manche Kombinationen aus SQLite-/Wrapper-Versionen akzeptieren
-            // URI-Verschluesselungsparameter bei VACUUM INTO nicht vollstaendig.
-            // In diesem Fall kontrolliert auf eine kompatible Variante zurueckfallen:
-            // konsistenten lokalen Klartext-Snapshot erzeugen und SOFORT in-place
-            // mit exakt demselben Raw-Key verschluesseln. Die Temp-Datei wird im
-            // finally-Block in jedem Fall entfernt.
-            try { if (fs.existsSync(localTempDb)) fs.unlinkSync(localTempDb); } catch (err) { /* best effort */ }
-            // Die Fehlermeldung enthaelt die URI samt Schluessel - nie im Klartext ausgeben.
-            const reason = String((directErr && directErr.message) || directErr).split(key).join('***');
-            console.warn('[Backup] Direkt verschluesseltes VACUUM INTO nicht moeglich, verwende lokalen Verschluesselungs-Fallback:', reason);
-
-            vacuumInto(sourceDb, localTempDb);
-
-            if (isPlaintextDatabaseFile(localTempDb)) {
-                encryptPlainDatabaseInPlace(localTempDb, key);
-            } else {
-                // Falls der verwendete Unterbau den Cipher-Zustand trotz fehlender
-                // URI-Parameter bereits beibehalten hat, nicht doppelt rekeyen.
-                const alreadyEncrypted = verifyEncryptedDatabase(localTempDb, key);
-                if (!alreadyEncrypted.success) {
-                    throw new Error(`VACUUM-Zwischendatei konnte weder als Klartext noch mit dem erwarteten SQLCipher-Key geoeffnet werden: ${alreadyEncrypted.error}`);
-                }
-            }
-
-            const verifiedFallback = verifyEncryptedDatabase(localTempDb, key);
-            if (!verifiedFallback.success || isPlaintextDatabaseFile(localTempDb)) {
-                throw new Error(`Lokale Backup-Zwischendatei konnte nicht als verschluesselte Datenbank verifiziert werden: ${verifiedFallback.error || localTempDb}`);
-            }
-            tempReady = true;
-        }
-
-        if (!tempReady) {
-            throw new Error('Backup-Zwischendatei wurde nicht erfolgreich erstellt.');
+        const verifiedTemp = verifyEncryptedDatabase(localTempDb, key);
+        if (!verifiedTemp.success || isPlaintextDatabaseFile(localTempDb)) {
+            throw new Error(`Lokale Backup-Zwischendatei konnte nicht als verschluesselte Datenbank verifiziert werden: ${verifiedTemp.error || localTempDb}`);
         }
 
         // Erst die fertig erzeugte UND gepruefte verschluesselte Datei auf das
@@ -442,6 +389,14 @@ async function backupEncryptedDatabase(sourceDb, destinationPath, dbKey) {
     } finally {
         try { fs.rmSync(localTempDir, { recursive: true, force: true }); } catch (err) { /* Temp-Aufraeumen ist best effort */ }
     }
+}
+
+// Hinweis fuer den Nutzer, keine technische Stoerung: safeDbCall (main.js) reicht
+// die Meldung dann ohne "Datenbankfehler:" durch.
+function userError(message) {
+    const err = new Error(message);
+    err.isUserError = true;
+    return err;
 }
 
 function delay(ms) {
@@ -619,7 +574,7 @@ function countAccounts(accountsDb) {
 function createAccount(accountsDb, { username, password, dbKeyBuffer, canWrite = true, isAdmin = false }) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
-        if (!normalized) throw new Error('Es wurde kein Nutzername angegeben.');
+        if (!normalized) throw userError('Es wurde kein Nutzername angegeben.');
         const wrapped = wrapDbKey(dbKeyBuffer, password);
         const now = new Date().toISOString();
         try {
@@ -634,7 +589,7 @@ function createAccount(accountsDb, { username, password, dbKeyBuffer, canWrite =
             });
         } catch (err) {
             if (err && (err.code === 'SQLITE_CONSTRAINT_PRIMARYKEY' || err.code === 'SQLITE_CONSTRAINT_UNIQUE' || /UNIQUE constraint failed/.test(err.message || ''))) {
-                throw new Error(`Ein Konto mit dem Namen "${normalized}" existiert bereits.`);
+                throw userError(`Ein Konto mit dem Namen "${normalized}" existiert bereits.`);
             }
             throw err;
         }
@@ -661,7 +616,7 @@ function updateAccountPassword(accountsDb, username, { password, dbKeyBuffer }) 
             salt: wrapped.salt, scryptN: wrapped.scryptN, scryptR: wrapped.scryptR, scryptP: wrapped.scryptP,
             wrappedKey: wrapped.wrappedKey, iv: wrapped.iv, authTag: wrapped.authTag, passwordChangedAt: now
         });
-        if (info.changes === 0) throw new Error(`Konto "${normalized}" nicht gefunden.`);
+        if (info.changes === 0) throw userError(`Konto "${normalized}" nicht gefunden.`);
     }, `updateAccountPassword(${username})`);
 }
 
@@ -685,7 +640,7 @@ function setAccountCanWrite(accountsDb, username, canWrite) {
         const normalized = normalizeUsername(username);
         const info = accountsDb.prepare('UPDATE accounts SET can_write = ? WHERE username = ?')
             .run(canWrite ? 1 : 0, normalized);
-        if (info.changes === 0) throw new Error(`Konto "${normalized}" nicht gefunden.`);
+        if (info.changes === 0) throw userError(`Konto "${normalized}" nicht gefunden.`);
     }, `setAccountCanWrite(${username})`);
 }
 
@@ -695,7 +650,7 @@ function setAccountIsAdmin(accountsDb, username, isAdmin) {
         const normalized = normalizeUsername(username);
         const info = accountsDb.prepare('UPDATE accounts SET is_admin = ? WHERE username = ?')
             .run(isAdmin ? 1 : 0, normalized);
-        if (info.changes === 0) throw new Error(`Konto "${normalized}" nicht gefunden.`);
+        if (info.changes === 0) throw userError(`Konto "${normalized}" nicht gefunden.`);
     }, `setAccountIsAdmin(${username})`);
 }
 
@@ -703,7 +658,7 @@ function deleteAccount(accountsDb, username) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
         const info = accountsDb.prepare('DELETE FROM accounts WHERE username = ?').run(normalized);
-        if (info.changes === 0) throw new Error(`Konto "${normalized}" nicht gefunden.`);
+        if (info.changes === 0) throw userError(`Konto "${normalized}" nicht gefunden.`);
     }, `deleteAccount(${username})`);
 }
 
@@ -1026,6 +981,11 @@ function initDatabase(dbPath, dbKey) {
         }
     });
 
+    // Archiv (seit 4.4.0): nur ein Kennzeichen, der Datensatz bleibt an Ort und Stelle.
+    if (!datasetColumns.includes('archived')) {
+        db.exec('ALTER TABLE datasets ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
+    }
+
     // Migration: bei bereits bestehenden Datenbanken (vor Einführung der
     // Reihenfolge-Funktion) fehlt die sort_order-Spalte noch - nachrüsten und
     // bestehende Einträge anhand ihrer bisherigen ID-Reihenfolge nummerieren.
@@ -1287,9 +1247,10 @@ function getDataset(db, barcode) {
 // Schlanke Liste fuer die Vor-/Zurueck-Navigation auf der Startseite. Im
 // Gegensatz zu getAllDatasets() werden hier bewusst keine Fortschritts-,
 // Aktivitaets- oder Zeitsummen berechnet.
-function getAllBarcodes(db) {
+// activeOnly: ohne archivierte Datensaetze (Vor-/Zurueck-Navigation).
+function getAllBarcodes(db, { activeOnly = false } = {}) {
     return withRetry(() => {
-        return db.prepare('SELECT barcode FROM datasets').all().map(row => row.barcode);
+        return db.prepare(`SELECT barcode FROM datasets${activeOnly ? ' WHERE archived = 0' : ''}`).all().map(row => row.barcode);
     }, 'getAllBarcodes');
 }
 
@@ -1324,7 +1285,7 @@ function getAllDatasets(db) {
         return db.prepare(`
             SELECT d.barcode, d.feld1, d.feld2, d.feld3, d.feld4, d.feld5,
                    d.feld7, d.feld8, d.feld9,
-                   d.feld6, d.feld10,
+                   d.feld6, d.feld10, d.archived,
                    -- datasets besitzt historisch kein eigenes created_at-Feld.
                    -- Fuer die Sortieroption "Anlegedatum" liefern wir deshalb
                    -- die SQLite-rowid als stabile Einfuegereihenfolge mit. Bei
@@ -1497,6 +1458,29 @@ function deleteDataset(db, barcode, deletedBy) {
     }, `deleteDataset(${barcode})`);
 }
 
+// Verschiebt Datensaetze ins Archiv bzw. holt sie zurueck (Fenster "Alle
+// Datensaetze"). Liefert die Kennungen, die sich wirklich geaendert haben -
+// inzwischen geloeschte oder schon umgestellte werden uebersprungen.
+function setDatasetsArchived(db, barcodes, archived, changedBy) {
+    return withRetry(() => {
+        const target = archived ? 1 : 0;
+        const names = [...new Set((Array.isArray(barcodes) ? barcodes : []).map(b => String(b || '')).filter(Boolean))];
+        if (!names.length) throw userError('Es ist kein Datensatz ausgewählt.');
+        const txn = db.transaction(() => {
+            const update = db.prepare('UPDATE datasets SET archived = ? WHERE barcode = ? AND archived <> ?');
+            const history = db.prepare(`
+                INSERT INTO stammdaten_history (barcode, field_name, old_value, new_value, changed_at, initials)
+                VALUES (?, 'Archiv', ?, ?, ?, ?)
+            `);
+            const now = new Date().toISOString();
+            const changed = names.filter(name => update.run(target, name, target).changes > 0);
+            changed.forEach(name => history.run(name, target ? 'Aktiv' : 'Archiviert', target ? 'Archiviert' : 'Aktiv', now, changedBy || ''));
+            return changed;
+        });
+        return txn.immediate();
+    }, 'setDatasetsArchived');
+}
+
 function normalizeEntryRole(role) {
     if (role === null || role === undefined || role === '') return null;
     if (role === 'master' || role === 'slave') return role;
@@ -1609,8 +1593,9 @@ function getMasterStatusEntries(db) {
                 SELECT MAX(h.id) FROM status_history h
                 WHERE h.entry_id = e.id AND h.field_name = 'Status' AND h.new_value = e.status
             )
-            WHERE (e.role = 'master' AND e.status = ?)
-               OR e.status IN (SELECT name FROM status_options WHERE show_in_master_history = 1)
+            WHERE COALESCE(d.archived, 0) = 0
+              AND ((e.role = 'master' AND e.status = ?)
+               OR e.status IN (SELECT name FROM status_options WHERE show_in_master_history = 1))
             ORDER BY (sh.changed_at IS NULL) ASC, sh.changed_at DESC, e.barcode ASC, e.sort_order ASC, e.id ASC
         `).all(statusName);
 
@@ -1662,9 +1647,7 @@ function addEntry(db, { barcode, title, text, status, role, afterEntryId }) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             if (!db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(barcode)) {
-                const gone = new Error('Dieser Datensatz wurde inzwischen gelöscht oder umbenannt. Bitte neu laden.');
-                gone.isUserError = true;
-                throw gone;
+                throw userError('Dieser Datensatz wurde inzwischen gelöscht oder umbenannt. Bitte neu laden.');
             }
             let nextOrder;
             if (afterEntryId !== null && afterEntryId !== undefined) {
@@ -1679,7 +1662,7 @@ function addEntry(db, { barcode, title, text, status, role, afterEntryId }) {
                 `).all(barcode);
                 const targetIndex = orderedRows.findIndex(row => Number(row.id) === targetId);
                 if (targetIndex === -1) {
-                    throw new Error('Der Ziel-Arbeitsschritt wurde nicht gefunden oder gehoert zu einem anderen Datensatz. Bitte neu laden.');
+                    throw userError('Der Ziel-Arbeitsschritt wurde nicht gefunden oder gehoert zu einem anderen Datensatz. Bitte neu laden.');
                 }
                 const normalizeOrder = db.prepare('UPDATE entries SET sort_order = ? WHERE id = ?');
                 orderedRows.forEach((row, index) => normalizeOrder.run(index, row.id));
@@ -1771,7 +1754,7 @@ function addStatusHistory(db, { entryId, fieldName, oldValue, newValue, status, 
         const txn = db.transaction(() => {
             const changedAt = new Date().toISOString();
             const entry = db.prepare('SELECT role FROM entries WHERE id = ?').get(entryId);
-            if (!entry) throw new Error('Arbeitsschritt wurde nicht gefunden.');
+            if (!entry) throw userError('Arbeitsschritt wurde nicht gefunden.');
             const field = fieldName || 'Status';
             // Nur echte Statuswechsel koennen im Master Status Verlauf landen.
             // Massgeblich ist das Flag des ZIEL-Status zum Zeitpunkt des Wechsels.
@@ -1800,11 +1783,11 @@ function updateEntryTargetMinutes(db, { id, minutes, initials }) {
     return withRetry(() => {
         const value = Number(minutes);
         if (!Number.isInteger(value) || value < 0 || value > 99999) {
-            throw new Error('Ungültige Sollzeit. Erlaubt sind ganze Minuten von 0 bis 99999.');
+            throw userError('Ungültige Sollzeit. Erlaubt sind ganze Minuten von 0 bis 99999.');
         }
         const txn = db.transaction(() => {
             const entry = db.prepare('SELECT id, status, role, target_minutes FROM entries WHERE id = ?').get(id);
-            if (!entry) throw new Error('Arbeitsschritt wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+            if (!entry) throw userError('Arbeitsschritt wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
             const oldValue = Number(entry.target_minutes) || 0;
             if (oldValue === value) return { target_minutes: value, changed: false };
             db.prepare('UPDATE entries SET target_minutes = ? WHERE id = ?').run(value, id);
@@ -1962,13 +1945,13 @@ function reorderEntries(db, orderedIds) {
             const placeholders = normalizedIds.map(() => '?').join(',');
             const rows = db.prepare(`SELECT id, barcode FROM entries WHERE id IN (${placeholders})`).all(...normalizedIds);
             if (rows.length !== normalizedIds.length || new Set(rows.map(r => r.barcode)).size !== 1) {
-                throw new Error('Die Arbeitsschritte konnten nicht eindeutig einem Datensatz zugeordnet werden. Bitte neu laden.');
+                throw userError('Die Arbeitsschritte konnten nicht eindeutig einem Datensatz zugeordnet werden. Bitte neu laden.');
             }
             const barcode = rows[0].barcode;
             const currentIds = db.prepare('SELECT id FROM entries WHERE barcode = ?').all(barcode).map(r => Number(r.id));
             const submittedIds = new Set(normalizedIds);
             if (currentIds.length !== normalizedIds.length || currentIds.some(id => !submittedIds.has(id))) {
-                throw new Error('Die Arbeitsschrittliste wurde zwischenzeitlich geaendert. Bitte neu laden und erneut sortieren.');
+                throw userError('Die Arbeitsschrittliste wurde zwischenzeitlich geaendert. Bitte neu laden und erneut sortieren.');
             }
 
             const update = db.prepare('UPDATE entries SET sort_order = ? WHERE id = ?');
@@ -2075,7 +2058,7 @@ function updateStammdatenFieldSettings(db, settings) {
             });
             const shown = db.prepare('SELECT COUNT(*) AS n FROM stammdaten_field_settings WHERE show_in_overview = 1').get().n;
             if (shown > MAX_OVERVIEW_COLUMNS) {
-                throw new Error(`Es können höchstens ${MAX_OVERVIEW_COLUMNS} Felder als Spalte in "Alle Datensätze" angezeigt werden.`);
+                throw userError(`Es können höchstens ${MAX_OVERVIEW_COLUMNS} Felder als Spalte in "Alle Datensätze" angezeigt werden.`);
             }
         });
         txn(settings);
@@ -2114,7 +2097,7 @@ function addStatusOption(db, { name, color, icon, countsAsDone, ignoreInProgress
 function updateStatusFlags(db, id, { countsAsDone, ignoreInProgress }) {
     return withRetry(() => {
         const row = db.prepare('SELECT id FROM status_options WHERE id = ?').get(id);
-        if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+        if (!row) throw userError('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
         const done = countsAsDone ? 1 : 0;
         const ignore = (!done && ignoreInProgress) ? 1 : 0;
         const txn = db.transaction(() => {
@@ -2139,7 +2122,7 @@ function updateStatusFlags(db, id, { countsAsDone, ignoreInProgress }) {
 function setMasterDoneStatus(db, id, enabled) {
     return withRetry(() => {
         const row = db.prepare('SELECT id FROM status_options WHERE id = ?').get(id);
-        if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+        if (!row) throw userError('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
         const txn = db.transaction(() => {
             if (enabled) db.prepare('UPDATE status_options SET master_done_status = 0').run();
             db.prepare('UPDATE status_options SET master_done_status = ? WHERE id = ?').run(enabled ? 1 : 0, id);
@@ -2159,7 +2142,7 @@ function setMasterDoneStatus(db, id, enabled) {
 function setStatusShowInMasterHistory(db, id, enabled) {
     return withRetry(() => {
         const row = db.prepare('SELECT id FROM status_options WHERE id = ?').get(id);
-        if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+        if (!row) throw userError('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
         db.prepare('UPDATE status_options SET show_in_master_history = ? WHERE id = ?').run(enabled ? 1 : 0, id);
         return { show_in_master_history: enabled ? 1 : 0 };
     }, `setStatusShowInMasterHistory(${id})`);
@@ -2173,13 +2156,13 @@ function setStatusShowInMasterHistory(db, id, enabled) {
 function setStatusVisibility(db, id, { forMaster, forSlave, forNormal, forAll }) {
     return withRetry(() => {
         const row = db.prepare('SELECT id FROM status_options WHERE id = ?').get(id);
-        if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+        if (!row) throw userError('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
         const master = forMaster ? 1 : 0;
         const slave = forSlave ? 1 : 0;
         const normal = forNormal ? 1 : 0;
         const all = forAll ? 1 : 0;
         if (!master && !slave && !normal && !all) {
-            throw new Error('Mindestens eine Auswahl muss aktiv sein.');
+            throw userError('Mindestens eine Auswahl muss aktiv sein.');
         }
         db.prepare('UPDATE status_options SET visible_for_master = ?, visible_for_slave = ?, visible_for_normal = ?, visible_for_all = ? WHERE id = ?')
             .run(master, slave, normal, all, id);
@@ -2191,7 +2174,7 @@ function renameStatusOption(db, id, newName) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             const row = db.prepare('SELECT name FROM status_options WHERE id = ?').get(id);
-            if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+            if (!row) throw userError('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
             const oldName = row.name;
             db.prepare('UPDATE status_options SET name = ? WHERE id = ?').run(newName, id);
             // Bestehende Prüfpunkte mit dem alten Namen ebenfalls aktualisieren
@@ -2355,7 +2338,7 @@ function getGlobalActivity(db, limit = 300, { hideMaster = false } = {}) {
 function updateStatusAppearance(db, id, { color }) {
     return withRetry(() => {
         const row = db.prepare('SELECT id FROM status_options WHERE id = ?').get(id);
-        if (!row) throw new Error('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
+        if (!row) throw userError('Status wurde nicht gefunden (evtl. von einem anderen Nutzer bereits gelöscht).');
         db.prepare('UPDATE status_options SET color = ? WHERE id = ?').run(color, id);
     }, `updateStatusAppearance(${id})`);
 }
@@ -2881,8 +2864,8 @@ function syncUserTimeBookings(db, username, entryId) {
 // bei 0 - entfernen). Negative Summen sind nicht erlaubt.
 function recomputeTimeEntryAggregate(db, entryId, username, periodId) {
     const { total } = bookingGroupSum(db, entryId, username, periodId);
-    if (total < 0) throw new Error('Die Summe deiner Buchungen an diesem Arbeitsschritt darf nicht negativ werden.');
-    if (total > MAX_BOOKING_MINUTES) throw new Error('Unplausibel hoher Wert.');
+    if (total < 0) throw userError('Die Summe deiner Buchungen an diesem Arbeitsschritt darf nicht negativ werden.');
+    if (total > MAX_BOOKING_MINUTES) throw userError('Unplausibel hoher Wert.');
     const existing = db.prepare('SELECT id FROM time_entries WHERE entry_id IS ? AND username = ? AND period_id = ?')
         .get(entryId, username, periodId);
     const now = new Date().toISOString();
@@ -2904,8 +2887,8 @@ function recomputeTimeEntryAggregate(db, entryId, username, periodId) {
 
 function normalizeBookingMinutes(minutes) {
     const mins = Math.round(Number(minutes));
-    if (!Number.isFinite(mins) || mins <= 0) throw new Error('Bitte eine Zeit von mindestens 1 Minute eingeben.');
-    if (mins > MAX_BOOKING_MINUTES) throw new Error('Unplausibel hoher Wert.');
+    if (!Number.isFinite(mins) || mins <= 0) throw userError('Bitte eine Zeit von mindestens 1 Minute eingeben.');
+    if (mins > MAX_BOOKING_MINUTES) throw userError('Unplausibel hoher Wert.');
     return mins;
 }
 
@@ -2913,11 +2896,11 @@ function normalizeBookingMinutes(minutes) {
 // (5 Minuten Toleranz fuer abweichende Uhren) und nicht vor dem Jahr 2000.
 function normalizeWorkAt(workAt) {
     if (typeof workAt !== 'string' || !ISO_TIMESTAMP_RE.test(workAt) || isNaN(new Date(workAt).getTime())) {
-        throw new Error('Ungültiger Zeitstempel für die Buchung.');
+        throw userError('Ungültiger Zeitstempel für die Buchung.');
     }
     const ms = new Date(workAt).getTime();
-    if (ms > Date.now() + 5 * 60 * 1000) throw new Error('Der Zeitstempel der Buchung darf nicht in der Zukunft liegen.');
-    if (ms < Date.UTC(2000, 0, 1)) throw new Error('Ungültiger Zeitstempel für die Buchung.');
+    if (ms > Date.now() + 5 * 60 * 1000) throw userError('Der Zeitstempel der Buchung darf nicht in der Zukunft liegen.');
+    if (ms < Date.UTC(2000, 0, 1)) throw userError('Ungültiger Zeitstempel für die Buchung.');
     return new Date(ms).toISOString();
 }
 
@@ -2944,7 +2927,7 @@ function assertWorkAtBookable(db, workAt) {
     const closed = db.prepare(`SELECT name FROM time_periods
                                WHERE closed_at IS NOT NULL AND started_at <= ? AND closed_at > ?
                                ORDER BY id DESC LIMIT 1`).get(workAt, workAt);
-    throw new Error((closed
+    throw userError((closed
         ? `Der Zeitstempel liegt im abgeschlossenen Abrechnungszeitraum „${closed.name}“ - dafür kann nicht mehr gebucht werden.`
         : 'Der Zeitstempel liegt vor dem laufenden Abrechnungszeitraum - dafür kann nicht mehr gebucht werden.')
         + ` Frühester möglicher Zeitstempel: ${formatIsoForMessage(bookableFrom)}.`);
@@ -2952,10 +2935,10 @@ function assertWorkAtBookable(db, workAt) {
 
 function loadOwnBooking(db, id, username) {
     const row = db.prepare('SELECT * FROM time_bookings WHERE id = ?').get(id);
-    if (!row) throw new Error('Buchung nicht gefunden (evtl. bereits entfernt).');
-    if (row.username !== username) throw new Error('Diese Buchung gehört einem anderen Nutzer.');
+    if (!row) throw userError('Buchung nicht gefunden (evtl. bereits entfernt).');
+    if (row.username !== username) throw userError('Diese Buchung gehört einem anderen Nutzer.');
     if (!isPeriodEditable(db, row.period_id)) {
-        throw new Error('Dieser Abrechnungszeitraum ist abgeschlossen und kann nicht mehr geändert werden.');
+        throw userError('Dieser Abrechnungszeitraum ist abgeschlossen und kann nicht mehr geändert werden.');
     }
     return row;
 }
@@ -2964,7 +2947,7 @@ function loadOwnBooking(db, id, username) {
 function getOwnEntryBookings(db, entryId, username) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
-        if (!normalized) throw new Error('Kein Nutzername angegeben.');
+        if (!normalized) throw userError('Kein Nutzername angegeben.');
         const txn = db.transaction(() => {
             syncUserTimeBookings(db, normalized, entryId);
             const openPeriod = db.prepare('SELECT id, name FROM time_periods WHERE closed_at IS NULL ORDER BY id DESC LIMIT 1').get() || null;
@@ -2990,13 +2973,13 @@ function getOwnEntryBookings(db, entryId, username) {
 function addOwnTimeBooking(db, { entryId, username, minutes, workAt }) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
-        if (!normalized) throw new Error('Kein Nutzername angegeben.');
+        if (!normalized) throw userError('Kein Nutzername angegeben.');
         const mins = normalizeBookingMinutes(minutes);
         const now = new Date().toISOString();
         const work = workAt ? normalizeWorkAt(workAt) : now;
         const txn = db.transaction(() => {
             const entry = db.prepare('SELECT id FROM entries WHERE id = ?').get(entryId);
-            if (!entry) throw new Error('Arbeitsschritt wurde nicht gefunden oder zwischenzeitlich gelöscht.');
+            if (!entry) throw userError('Arbeitsschritt wurde nicht gefunden oder zwischenzeitlich gelöscht.');
             const period = ensureOpenPeriodSync(db);
             assertWorkAtBookable(db, work);
             syncTimeBookingGroup(db, entryId, normalized, period.id);
@@ -3025,7 +3008,7 @@ function updateOwnTimeBooking(db, { id, username, minutes, workAt }) {
             if (work && work !== row.work_at) assertWorkAtBookable(db, work);
             syncTimeBookingGroup(db, row.entry_id, normalized, row.period_id);
             if (!db.prepare('SELECT 1 FROM time_bookings WHERE id = ?').get(id)) {
-                throw new Error('Buchung nicht gefunden (evtl. bereits entfernt).');
+                throw userError('Buchung nicht gefunden (evtl. bereits entfernt).');
             }
             db.prepare('UPDATE time_bookings SET minutes = ?, work_at = COALESCE(?, work_at), updated_at = ? WHERE id = ?')
                 .run(mins, work, new Date().toISOString(), id);
@@ -3056,8 +3039,8 @@ function deleteOwnTimeBooking(db, { id, username }) {
 function getOwnTimeBookingsInRange(db, username, fromIso, toIso) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
-        if (!ISO_TIMESTAMP_RE.test(String(fromIso)) || !ISO_TIMESTAMP_RE.test(String(toIso))) throw new Error('Ungültiger Kalenderzeitraum.');
-        if (fromIso >= toIso) throw new Error('Das Startdatum muss vor dem Enddatum liegen.');
+        if (!ISO_TIMESTAMP_RE.test(String(fromIso)) || !ISO_TIMESTAMP_RE.test(String(toIso))) throw userError('Ungültiger Kalenderzeitraum.');
+        if (fromIso >= toIso) throw userError('Das Startdatum muss vor dem Enddatum liegen.');
         const txn = db.transaction(() => {
             syncUserTimeBookings(db, normalized);
             const rows = db.prepare(`${BOOKING_LIST_SELECT}
@@ -3091,7 +3074,7 @@ const BOOKING_LIST_SELECT = `
 function getOwnTimeBookingsForPeriod(db, username, periodId) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
-        if (!normalized) throw new Error('Kein Nutzername angegeben.');
+        if (!normalized) throw userError('Kein Nutzername angegeben.');
         const txn = db.transaction(() => {
             const pid = periodId || ensureOpenPeriodSync(db).id;
             syncUserTimeBookings(db, normalized);
@@ -3113,7 +3096,7 @@ function getOwnTimeBookingsForPeriod(db, username, periodId) {
 function setTimeEntry(db, { entryId, username, minutes }) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
-        if (!normalized) throw new Error('Kein Nutzername angegeben.');
+        if (!normalized) throw userError('Kein Nutzername angegeben.');
 
         const period = ensureOpenPeriodSync(db);
 
@@ -3125,14 +3108,14 @@ function setTimeEntry(db, { entryId, username, minutes }) {
                 .run(entryId, normalized, period.id);
             return { deleted: true, minutes: 0 };
         }
-        if (mins > 100000) throw new Error('Unplausibel hoher Wert.');
+        if (mins > 100000) throw userError('Unplausibel hoher Wert.');
 
         const entry = db.prepare('SELECT barcode, title FROM entries WHERE id = ?').get(entryId);
         if (!entry) {
             // Kein verwaister neuer Zeiteintrag, falls ein Arbeitsschritt zwischen
             // Anzeige und Speichern von einem anderen Nutzer geloescht wurde oder
             // eine manipulierte/stale IPC-Anfrage eine unbekannte ID liefert.
-            throw new Error('Arbeitsschritt wurde nicht gefunden oder zwischenzeitlich gelöscht.');
+            throw userError('Arbeitsschritt wurde nicht gefunden oder zwischenzeitlich gelöscht.');
         }
         const now = new Date().toISOString();
         db.prepare(`
@@ -3201,8 +3184,8 @@ function getOwnTimeEntriesInRange(db, username, fromIso, toIso) {
     return withRetry(() => {
         const normalized = normalizeUsername(username);
         const isIso = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(v);
-        if (!isIso(fromIso) || !isIso(toIso)) throw new Error('Ungültiger Kalenderzeitraum.');
-        if (fromIso >= toIso) throw new Error('Das Startdatum muss vor dem Enddatum liegen.');
+        if (!isIso(fromIso) || !isIso(toIso)) throw userError('Ungültiger Kalenderzeitraum.');
+        if (fromIso >= toIso) throw userError('Das Startdatum muss vor dem Enddatum liegen.');
         const rows = db.prepare(`
             SELECT te.id, te.entry_id, te.minutes, te.created_at, te.updated_at, te.period_id,
                    tp.name AS period_name,
@@ -3309,12 +3292,12 @@ function getAllTimeBookingsForPeriod(db, periodId) {
 function updateTimeEntryById(db, id, minutes) {
     return withRetry(() => {
         const row = db.prepare('SELECT * FROM time_entries WHERE id = ?').get(id);
-        if (!row) throw new Error('Buchung nicht gefunden.');
+        if (!row) throw userError('Buchung nicht gefunden.');
         if (!isPeriodEditable(db, row.period_id)) {
-            throw new Error('Dieser Abrechnungszeitraum ist abgeschlossen und kann nicht mehr geändert werden.');
+            throw userError('Dieser Abrechnungszeitraum ist abgeschlossen und kann nicht mehr geändert werden.');
         }
         const mins = Math.round(Number(minutes) || 0);
-        if (mins > 100000) throw new Error('Unplausibel hoher Wert.');
+        if (mins > 100000) throw userError('Unplausibel hoher Wert.');
         // Summe direkt aendern (Admin-Korrektur, "Meine Zeiten" nach
         // Abrechnungszeitraum): vorhandene Abweichungen zuerst als Buchung
         // uebernehmen, dann die Differenz als 'correction'-Buchung festhalten.
@@ -3343,9 +3326,9 @@ function updateTimeEntryById(db, id, minutes) {
 function deleteTimeEntryById(db, id) {
     return withRetry(() => {
         const row = db.prepare('SELECT entry_id, username, period_id FROM time_entries WHERE id = ?').get(id);
-        if (!row) throw new Error('Buchung nicht gefunden.');
+        if (!row) throw userError('Buchung nicht gefunden.');
         if (!isPeriodEditable(db, row.period_id)) {
-            throw new Error('Dieser Abrechnungszeitraum ist abgeschlossen und kann nicht mehr geändert werden.');
+            throw userError('Dieser Abrechnungszeitraum ist abgeschlossen und kann nicht mehr geändert werden.');
         }
         db.transaction(() => {
             db.prepare('DELETE FROM time_entries WHERE id = ?').run(id);
@@ -3402,9 +3385,9 @@ function getEntryTimeBookings(db, entryId, onlyPeriodId) {
 function deleteTimePeriod(db, periodId) {
     return withRetry(() => {
         const period = db.prepare('SELECT * FROM time_periods WHERE id = ?').get(periodId);
-        if (!period) throw new Error('Abrechnungszeitraum nicht gefunden.');
+        if (!period) throw userError('Abrechnungszeitraum nicht gefunden.');
         if (period.closed_at === null) {
-            throw new Error('Der laufende Abrechnungszeitraum kann nicht gelöscht werden. Schließe ihn zuerst ab.');
+            throw userError('Der laufende Abrechnungszeitraum kann nicht gelöscht werden. Schließe ihn zuerst ab.');
         }
         const txn = db.transaction(() => {
             const info = db.prepare('DELETE FROM time_entries WHERE period_id = ?').run(periodId);
@@ -3473,6 +3456,7 @@ function renameBarcode(db, oldBarcode, newBarcode, options) {
 }
 
 module.exports = {
+    setDatasetsArchived,
     listTrash,
     countTrash,
     findTrashedDatasets,
