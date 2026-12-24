@@ -174,6 +174,8 @@ app.whenReady().then(async () => {
             db, dbFunctions, ipcMain, console, fs, path, __dirname: ROOT,
             requireWriteAccess: async () => {},
             requireAdminSession: async () => { if (!state.admin) throw new Error('Admin Level erforderlich.'); },
+            requireElevatedSession: async () => { if (!state.admin) throw new Error('Admin Level erforderlich.'); },
+            hasElevatedSession: async () => state.unlocked,
             safeDbCall: async (fn) => { try { return { success: true, data: await fn() }; } catch (error) { return { success: false, error: error.message }; } },
             createUserError: (m) => new Error(m),
             get adminSessionUnlocked() { return state.unlocked; },

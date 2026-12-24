@@ -44,6 +44,7 @@ app.whenReady().then(async () => {
             getCurrentUsername: () => state.user,
             requireWriteAccess: async () => { if (!state.canWrite) throw new Error('Keine Schreibrechte - diese Änderung ist nicht erlaubt.'); },
             requireAdminSession: async () => { if (!state.admin) throw new Error('Admin Level erforderlich.'); },
+            requireElevatedSession: async () => { if (!state.admin) throw new Error('Admin Level erforderlich.'); },
             loadConfigReadOnly: () => JSON.parse(JSON.stringify(state.config)),
             updateConfigAsAdmin: async (mutator) => {
                 if (!state.admin) return { success: false, error: 'Admin Level erforderlich.' };

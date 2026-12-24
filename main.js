@@ -184,11 +184,8 @@ function getStartupDialogParent() {
 }
 
 
-// Nur fuer den Heartbeat der Anmeldeliste gedacht (siehe recordUserHeartbeatNow) -
-// NICHT identisch mit der APP_VERSION-Konstante im Frontend (workflow-manager.html),
-// die weiterhin manuell gepflegt wird (siehe Notiz dort). Da package.json "version"
-// bei jeder Auslieferung ohnehin im gleichen Schritt mitgepflegt wird, ist sie hier
-// im Main-Prozess die einzige zur Laufzeit tatsaechlich auslesbare Quelle.
+// Einzige Quelle der Versionsnummer: package.json. Geht an die Anmeldeliste (siehe
+// recordUserHeartbeatNow) und beim Laden des Fensters als ?version=... an die Oberflaeche.
 const { version: RUNNING_APP_VERSION } = require('./package.json');
 // Startzeitpunkt DIESER Instanz - entscheidet bei Pflichtupdates, ob die Frist gilt (siehe update:checkStatus).
 const APP_STARTED_AT = Date.now();
@@ -1438,6 +1435,8 @@ async function initializeAccountRights() {
     loginRightsConfirmed = rights.confirmed;
     loggedInCanWrite = rights.canWrite;
     loggedInIsAdminAccount = rights.isAdmin;
+    loggedInIsLeadAccount = rights.isLead;
+    leadSessionActive = rights.isLead;
     adminSessionUnlocked = rights.isAdmin;
     adminSessionSource = rights.isAdmin ? 'account' : null;
 }
@@ -1600,7 +1599,7 @@ async function createWindow() {
         });
     });
 
-    win.loadFile('workflow-manager.html', isDarkModePreferred() ? { query: { theme: 'dark' } } : undefined);
+    win.loadFile('workflow-manager.html', { query: { version: RUNNING_APP_VERSION, ...(isDarkModePreferred() ? { theme: 'dark' } : {}) } });
     // win.webContents.openDevTools();
     return ready;
 }
@@ -2012,7 +2011,8 @@ ipcMain.handle('config:setBarcodeMirrorField', (event, field) => {
     if (value && !BARCODE_MIRROR_FIELDS.has(value)) {
         return { success: false, error: 'Ungültiges Stammdatenfeld.' };
     }
-    return updateConfigAsAdmin(cfg => { cfg.barcodeMirrorField = value; });
+    // Gehoert zum Fenster "Anlegen" - auch fuer die Teamleitung
+    return updateConfigAsAdmin(cfg => { cfg.barcodeMirrorField = value; }, requireElevatedSession);
 });
 
 ipcMain.handle('config:setReportSettings', async (event, settings) => {
@@ -2064,6 +2064,11 @@ let loggedInIsAdminAccount = false;
 // - null: Admin Level ist gesperrt.
 let adminSessionSource = null;
 
+// Teamleitung: Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort. Nach dem
+// Anmelden aktiv, ueber den Knopf in der Kopfzeile abschaltbar.
+let loggedInIsLeadAccount = false;
+let leadSessionActive = false;
+
 function createUserError(message) {
     const err = new Error(message);
     err.isUserError = true;
@@ -2100,6 +2105,29 @@ async function requireAdminSession() {
     }
 }
 
+// Fuer alles, was Teamleitung UND Admin Level duerfen (Startseite). Globale
+// Einstellungen pruefen weiterhin mit requireAdminSession().
+async function requireElevatedSession() {
+    if (adminSessionUnlocked || !leadSessionActive) return requireAdminSession();
+    // Live gelesen: Wird die Teamleitung entzogen, wirkt das sofort.
+    if (!(await getOwnAccountRights()).isLead) {
+        leadSessionActive = false;
+        throw createUserError('Die Teamleitungsrechte dieses Kontos wurden entfernt.');
+    }
+}
+
+async function hasElevatedSession() {
+    try {
+        await requireElevatedSession();
+        return true;
+    } catch (err) {
+        // Nur fehlende Rechte sind ein Nein. Stoerungen weitergeben, damit
+        // safeDbCall neu verbindet und die richtige Meldung zeigt.
+        if (!err || !err.isUserError) throw err;
+        return false;
+    }
+}
+
 function acquireConfigWriteLock() {
     const lockPath = getConfigSwapPaths().lock;
     const staleMs = 30 * 1000;
@@ -2131,10 +2159,10 @@ function releaseConfigWriteLock(lockInfo) {
     } catch (err) { /* best effort / Lock bereits verschwunden */ }
 }
 
-async function updateConfigAsAdmin(mutator) {
+async function updateConfigAsAdmin(mutator, requireSession = requireAdminSession) {
     let lockInfo = null;
     try {
-        await requireAdminSession();
+        await requireSession();
         lockInfo = acquireConfigWriteLock();
         currentConfig = loadConfig();
         mutator(currentConfig);
@@ -2181,12 +2209,18 @@ ipcMain.handle('config:setTimeTrackingMode', (event, mode) => {
     const normalized = mode === 'all' || mode === 'manual' ? mode : 'off';
     return updateConfigAsAdmin(cfg => {
         cfg.timeTrackingEnabled = normalized !== 'off';
-        cfg.timeTrackingManualOnly = normalized === 'manual';
+        // Beim Ausschalten bleibt die Wahl "nur neue Arbeitsschritte" erhalten
+        if (normalized !== 'off') cfg.timeTrackingManualOnly = normalized === 'manual';
     });
 });
 
+// Liegt im Fenster "Zeiten" - auch fuer die Teamleitung.
+ipcMain.handle('config:setTimeTrackingManualOnly', (event, enabled) => {
+    return updateConfigAsAdmin(cfg => { cfg.timeTrackingManualOnly = enabled === true; }, requireElevatedSession);
+});
+
 ipcMain.handle('config:setTimeTrackingManualTimestamp', (event, enabled) => {
-    return updateConfigAsAdmin(cfg => { cfg.timeTrackingManualTimestamp = enabled === true; });
+    return updateConfigAsAdmin(cfg => { cfg.timeTrackingManualTimestamp = enabled === true; }, requireElevatedSession);
 });
 
 // Liest "Zeitstempel manuell waehlen" bei JEDER Buchung frisch aus der
@@ -2253,28 +2287,28 @@ function requireTimeUsername(username) {
 
 ipcMain.handle('time:listUsers', async () => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.listTimeUsernames(db);
     });
 });
 
 ipcMain.handle('time:getUserEntries', async (event, { username, periodId } = {}) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.getOwnTimeEntries(db, requireTimeUsername(username), periodId);
     });
 });
 
 ipcMain.handle('time:getUserBookingsForPeriod', async (event, { username, periodId } = {}) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.getOwnTimeBookingsForPeriod(db, requireTimeUsername(username), periodId);
     });
 });
 
 ipcMain.handle('time:getUserBookingsInRange', async (event, { username, fromIso, toIso } = {}) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.getOwnTimeBookingsInRange(db, requireTimeUsername(username), fromIso, toIso);
     });
 });
@@ -2328,14 +2362,14 @@ ipcMain.handle('time:listPeriods', async () => {
 // --- Admin-Sichten (nur mit aktivem Admin Level) ---
 ipcMain.handle('time:getSummary', async (event, periodId) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.getTimeSummaryByUser(db, periodId);
     });
 });
 
 ipcMain.handle('time:getAllEntries', async (event, { periodId, username } = {}) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.getAllTimeEntries(db, periodId, username);
     });
 });
@@ -2344,7 +2378,7 @@ ipcMain.handle('time:getAllEntries', async (event, { periodId, username } = {}) 
 // weiterhin nur im OFFENEN Zeitraum, das erzwingt updateTimeEntryById.
 ipcMain.handle('time:adminUpdateEntry', async (event, { id, minutes }) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.updateTimeEntryById(db, id, minutes);
     });
 });
@@ -2353,7 +2387,7 @@ ipcMain.handle('time:adminUpdateEntry', async (event, { id, minutes }) => {
 // Arbeitsschritt) - weiterhin nur im OFFENEN Zeitraum, siehe isPeriodEditable.
 ipcMain.handle('time:adminDeleteEntry', async (event, id) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.deleteTimeEntryById(db, id);
     });
 });
@@ -2362,7 +2396,7 @@ ipcMain.handle('time:adminDeleteEntry', async (event, id) => {
 // Zeit-Buttons im Datensatz - ein Aufruf fuer alle sichtbaren Arbeitsschritte.
 ipcMain.handle('time:getTotalForEntries', async (event, entryIds) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.getTotalTimeForEntries(db, entryIds);
     });
 });
@@ -2373,7 +2407,7 @@ ipcMain.handle('time:getTotalForEntries', async (event, entryIds) => {
 // zusammen geliefert ("gesamte Zeit").
 ipcMain.handle('time:getEntryBookings', async (event, { entryId, onlyCurrentPeriod } = {}) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         let periodId = null;
         if (onlyCurrentPeriod) {
             const open = await dbFunctions.getOrCreateOpenPeriod(db);
@@ -2385,7 +2419,7 @@ ipcMain.handle('time:getEntryBookings', async (event, { entryId, onlyCurrentPeri
 
 ipcMain.handle('time:closePeriod', async (event, newName) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.closeCurrentPeriodAndStartNew(db, getCurrentUsername(), newName);
     });
 });
@@ -2395,7 +2429,7 @@ ipcMain.handle('time:closePeriod', async (event, newName) => {
 // deleteTimePeriod) - der laufende Zeitraum bleibt geschuetzt.
 ipcMain.handle('time:deletePeriod', async (event, periodId) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.deleteTimePeriod(db, periodId);
     });
 });
@@ -2405,7 +2439,7 @@ ipcMain.handle('time:deletePeriod', async (event, periodId) => {
 // zerlegt Excel Umlaute, ohne Semikolon landet alles in einer Spalte).
 ipcMain.handle('time:exportCsv', async (event, { periodId, mode }) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         const periods = await dbFunctions.getTimePeriods(db);
         const period = periods.find(p => p.id === periodId) || periods.find(p => p.closed_at === null);
         if (!period) throw new Error('Kein Abrechnungszeitraum gefunden.');
@@ -2775,7 +2809,7 @@ ipcMain.handle('templates:clearDir', () => {
 
 ipcMain.handle('templates:list', async () => {
     try {
-        await requireAdminSession();
+        await requireElevatedSession();
         const dir = getTemplatesDir();
         if (!dir) return { success: true, data: { dir: '', templates: [] } };
         if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
@@ -2789,7 +2823,7 @@ ipcMain.handle('templates:list', async () => {
 
 ipcMain.handle('templates:read', async (event, name) => {
     try {
-        await requireAdminSession();
+        await requireElevatedSession();
         const dir = getTemplatesDir();
         if (!dir) throw createUserError('Es ist kein Vorlagen-Ordner eingestellt.');
         const fileName = String(name || '');
@@ -2860,6 +2894,17 @@ ipcMain.handle('admin:autoUnlock', async () => {
     return { success: true };
 });
 
+// Teamleitung aus- und wieder einschalten (Ansicht wie ein normaler Nutzer).
+ipcMain.handle('lead:setActive', async (event, active) => {
+    if (!active) {
+        leadSessionActive = false;
+        return { success: true };
+    }
+    const result = await safeDbCall(async () => (await getOwnAccountRights()).isLead);
+    leadSessionActive = !!(result.success && result.data);
+    return leadSessionActive ? { success: true } : { success: false, error: 'Dieses Konto hat keine Teamleitungsrechte.' };
+});
+
 ipcMain.handle('admin:changePassword', (event, newPlainPassword) => {
     return safeDbCall(async () => {
         await requireAdminSession();
@@ -2880,7 +2925,7 @@ ipcMain.handle('chat:list', async (event, { partner } = {}) => {
         const freshConfig = loadConfigReadOnly();
         if (freshConfig) currentConfig = freshConfig;
         const enabled = !currentConfig || currentConfig.chatEnabled !== false;
-        if (!enabled) {
+        if (!enabled || !await canUseChat()) {
             return { enabled: false, messages: [] };
         }
         // Direktchats: Absender/Empfaenger kommt immer aus der Anmeldung, nie aus
@@ -2898,6 +2943,7 @@ ipcMain.handle('chat:list', async (event, { partner } = {}) => {
 
 ipcMain.handle('chat:send', async (event, { kuerzel, message, partner } = {}) => {
     return safeDbCall(async () => {
+        await requireChatAccess();
         const freshConfig = loadConfigReadOnly();
         if (freshConfig) currentConfig = freshConfig;
         if (currentConfig && currentConfig.chatEnabled === false) {
@@ -2916,6 +2962,9 @@ ipcMain.handle('chat:send', async (event, { kuerzel, message, partner } = {}) =>
             const me = getCurrentUsername();
             const account = await requireAccount(partner);
             if (!me || account.username === me) throw new Error('Direktnachrichten gehen nur an andere Konten.');
+            if (!userRights.getAccountRights(db, account).canWrite) {
+                throw createUserError(`"${account.username}" hat nur Leserechte und keinen Chat.`);
+            }
             return dbFunctions.addDirectMessage(chatDb, { sender: me, recipient: account.username, message: trimmedMessage });
         }
         if (!trimmedKuerzel) throw new Error('Kontoname ist erforderlich, um eine Nachricht zu senden.');
@@ -2926,13 +2975,18 @@ ipcMain.handle('chat:send', async (event, { kuerzel, message, partner } = {}) =>
 // Auswahlliste fuer Direktchats: nur die Kontonamen, ohne das eigene.
 ipcMain.handle('chat:users', () => {
     return safeDbCall(async () => {
+        await requireChatAccess();
         const me = getCurrentUsername();
-        return (await dbFunctions.listAccountsSafe(accountsDb)).map(a => a.username).filter(name => name !== me);
+        // Ohne Konten mit reinen Leserechten - die koennten nicht antworten
+        return (await dbFunctions.listAccountRows(accountsDb))
+            .filter(row => row.username !== me && userRights.getAccountRights(db, row).canWrite)
+            .map(row => row.username);
     });
 });
 
 ipcMain.handle('chat:markRead', (event, { partner, lastId } = {}) => {
     return safeDbCall(async () => {
+        await requireChatAccess();
         const me = getCurrentUsername();
         if (me && partner && Number.isInteger(lastId)) await dbFunctions.markDirectRead(chatDb, me, String(partner), lastId);
         return true;
@@ -2942,6 +2996,7 @@ ipcMain.handle('chat:markRead', (event, { partner, lastId } = {}) => {
 // Eigenen Direktchat fuer beide Seiten loeschen - darf jeder der beiden, ohne Admin.
 ipcMain.handle('chat:deleteDirect', (event, { partner } = {}) => {
     return safeDbCall(async () => {
+        await requireChatAccess();
         await dbFunctions.clearDirectChat(chatDb, getCurrentUsername(), String(partner || ''));
         return true;
     });
@@ -2951,9 +3006,23 @@ ipcMain.handle('chat:deleteDirect', (event, { partner } = {}) => {
 // Abschaltbar unter dem Chatfenster, gemerkt je PC (local-settings.json).
 const isChatNoticeEnabled = () => loadLocalSettings().chatNotice !== false;
 
+// Konten mit reinen Leserechten haben keinen Chat (seit 4.4.0).
+// Entscheidend ist das Recht des Kontos, nicht ein eingegebenes Admin-Kennwort.
+// Lesefehler nicht abfangen: Sonst verschwaende der Chat bei jeder Netzstoerung.
+async function canUseChat() {
+    return (await getOwnAccountRights()).canWrite;
+}
+
+async function requireChatAccess() {
+    if (!await canUseChat()) throw createUserError('Mit reinen Leserechten gibt es keinen Chat.');
+}
+
 async function loadChatNoticeData() {
     const me = getCurrentUsername();
     if (!me || !chatDb) return null;
+    const allowed = await safeDbCall(canUseChat);
+    if (!allowed.success) return null; // gerade nicht lesbar
+    if (!allowed.data) return { off: true };
     const config = loadConfigReadOnly();
     if (config && config.chatEnabled === false) return { off: true };
     const loaded = await safeDbCall(async () => ({
@@ -3051,8 +3120,8 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
         if (!existing) {
             // Neue Datensaetze werden in der Oberfläche bewusst im Admin-Bereich
             // angelegt. Diese Grenze muss auch im Main-Prozess gelten.
-            await requireAdminSession();
-        } else if (!adminSessionUnlocked) {
+            await requireElevatedSession();
+        } else if (!await hasElevatedSession()) {
             // Die pro Feld konfigurierbare Admin-Pflicht nicht nur ueber disabled
             // Inputs im Renderer durchsetzen. Nur tatsaechlich geaenderte Felder
             // werden geprueft, da beim Speichern immer alle Stammdaten mitkommen.
@@ -3117,7 +3186,7 @@ function unlinkAttachmentFiles(rows) {
 ipcMain.handle('db:deleteDataset', async (event, barcode) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         // Anhangdateien bleiben liegen, bis der Papierkorb sie endgueltig loescht.
         return dbFunctions.deleteDataset(db, barcode, loggedInUsername);
     });
@@ -3129,7 +3198,7 @@ ipcMain.handle('db:deleteDataset', async (event, barcode) => {
 ipcMain.handle('db:deleteAllEntriesForBarcode', async (event, barcode) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.deleteAllEntriesForBarcode(db, barcode, loggedInUsername);
     });
 });
@@ -3140,7 +3209,7 @@ ipcMain.handle('db:deleteAllEntriesForBarcode', async (event, barcode) => {
 ipcMain.handle('db:replaceEntriesWithImport', (event, { barcode, stammdaten, entries } = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || [], loggedInUsername);
     });
 });
@@ -3156,7 +3225,7 @@ ipcMain.handle('db:addEntry', (event, payload = {}) => {
         await requireWriteAccess();
         await assertNotRenamed(payload.barcode, payload.renameMarker);
         const role = validateEntryRole(payload.role);
-        if (role !== null) await requireAdminSession();
+        if (role !== null) await requireElevatedSession();
         const created = await dbFunctions.addEntry(db, { ...payload, role });
         if (created && created.id != null) sessionNewEntryIds.add(Number(created.id));
         return created;
@@ -3174,12 +3243,12 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
         const titleChanged = String(current.title || '') !== String(payload.title || '');
         const statusChanged = String(current.status || '') !== String(payload.status || '');
         const roleChanged = (current.role || null) !== role;
-        if (titleChanged && !adminSessionUnlocked && !sessionNewEntryIds.has(id)) {
+        if (titleChanged && !sessionNewEntryIds.has(id) && !await hasElevatedSession()) {
             throw createUserError('Der Titel bestehender Arbeitsschritte darf nur mit aktivem Admin Level geändert werden.');
         }
 
-        if (roleChanged) await requireAdminSession();
-        if (statusChanged && current.role === 'master' && !adminSessionUnlocked) {
+        if (roleChanged) await requireElevatedSession();
+        if (statusChanged && current.role === 'master' && !await hasElevatedSession()) {
             const freshConfig = loadConfigReadOnly();
             if (freshConfig) currentConfig = freshConfig;
             if (currentConfig && currentConfig.masterStatusRequiresAdmin === true) {
@@ -3197,7 +3266,8 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
 // Zeiten ALLER Nutzer, siehe db:getGlobalActivity) aus Verlaufszeilen, solange
 // kein Admin Level aktiv ist.
 async function stripSlaveMinutesUnlessAdmin(rows) {
-    try { await requireAdminSession(); return rows; } catch (err) { /* kein Admin Level */ }
+    // Im Zweifel den Verlauf ohne Zeiten zeigen statt gar nicht.
+    if (await hasElevatedSession().catch(() => false)) return rows;
     const strip = (row) => (row && typeof row === 'object' ? { ...row, slave_minutes: null, entry_minutes: null } : row);
     return Array.isArray(rows) ? rows.map(strip) : strip(rows);
 }
@@ -3215,7 +3285,7 @@ ipcMain.handle('db:addStatusHistory', (event, payload) => {
 ipcMain.handle('db:updateEntryTargetMinutes', (event, payload = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.updateEntryTargetMinutes(db, {
             id: Number(payload.id),
             minutes: payload.minutes,
@@ -3239,7 +3309,7 @@ ipcMain.handle('db:addStammdatenHistory', (event, payload) => {
 ipcMain.handle('db:deleteEntry', async (event, id) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         const result = await dbFunctions.deleteEntry(db, id, { deletedBy: loggedInUsername });
         sessionNewEntryIds.delete(Number(id));
         return result;
@@ -3292,7 +3362,7 @@ async function cleanupTrashAtStartup() {
 
 ipcMain.handle('trash:list', () => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         await purgeExpiredTrashEntries();
         return dbFunctions.listTrash(db);
     });
@@ -3300,7 +3370,7 @@ ipcMain.handle('trash:list', () => {
 
 ipcMain.handle('trash:count', () => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         await purgeExpiredTrashEntries();
         return dbFunctions.countTrash(db);
     });
@@ -3308,7 +3378,7 @@ ipcMain.handle('trash:count', () => {
 
 ipcMain.handle('trash:findByBarcode', (event, barcode) => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.findTrashedDatasets(db, String(barcode || '').trim());
     });
 });
@@ -3316,7 +3386,7 @@ ipcMain.handle('trash:findByBarcode', (event, barcode) => {
 ipcMain.handle('trash:restore', (event, id) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.restoreTrash(db, Number(id), {
             restoredBy: loggedInUsername, mirrorField: getBarcodeMirrorField()
         });
@@ -3326,7 +3396,7 @@ ipcMain.handle('trash:restore', (event, id) => {
 ipcMain.handle('trash:purge', (event, id) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         unlinkAttachmentFiles(await dbFunctions.purgeTrash(db, Number(id)));
         return true;
     });
@@ -3335,7 +3405,7 @@ ipcMain.handle('trash:purge', (event, id) => {
 ipcMain.handle('db:renameBarcode', (event, { oldBarcode, newBarcode } = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.renameBarcode(db, String(oldBarcode || ''), String(newBarcode || '').trim(), {
             changedBy: loggedInUsername, mirrorField: getBarcodeMirrorField()
         });
@@ -3347,13 +3417,13 @@ ipcMain.handle('db:renameBarcode', (event, { oldBarcode, newBarcode } = {}) => {
 // erzwungen) - sonst koennte jeder Schreibberechtigte eine Master/Slave-Kette
 // versehentlich durcheinanderbringen.
 ipcMain.handle('db:reorderEntries', (event, orderedIds) => {
-    return safeDbCall(async () => { await requireWriteAccess(); await requireAdminSession(); return dbFunctions.reorderEntries(db, orderedIds); });
+    return safeDbCall(async () => { await requireWriteAccess(); await requireElevatedSession(); return dbFunctions.reorderEntries(db, orderedIds); });
 });
 
 ipcMain.handle('db:importEntries', (event, { barcode, entries }) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
-        await requireAdminSession();
+        await requireElevatedSession();
         return dbFunctions.importEntries(db, barcode, entries);
     });
 });
@@ -3466,7 +3536,7 @@ ipcMain.handle('db:setStatusShowInMasterHistory', (event, { id, enabled }) => {
 // ueber alle Barcodes - nur mit aktivem Admin Level.
 ipcMain.handle('db:getMasterStatusEntries', () => {
     return safeDbCall(async () => {
-        await requireAdminSession();
+        await requireElevatedSession();
         const cfg = loadConfigReadOnly() || currentConfig;
         if (cfg && cfg.masterStatusWindowEnabled === false) {
             throw createUserError('Das Fenster "Master Status" ist in den Einstellungen deaktiviert.');
@@ -4109,7 +4179,7 @@ ipcMain.handle('session:getInfo', () => {
     // automatisch entsperrt hat (siehe promptLogin/adminSessionUnlocked). Das
     // Frontend nutzt das, um isAdminLevelActive/updateAdminLevelUI() ohne
     // erneute Passworteingabe nachzuziehen (siehe initSession()).
-    return { success: true, data: { username: getCurrentUsername(), canWrite: !!loggedInCanWrite, isAdmin: !!adminSessionUnlocked, rightsConfirmed: loginRightsConfirmed } };
+    return { success: true, data: { username: getCurrentUsername(), canWrite: !!loggedInCanWrite, isAdmin: !!adminSessionUnlocked, isLead: loggedInIsLeadAccount, leadActive: leadSessionActive, rightsConfirmed: loginRightsConfirmed } };
 });
 
 // "Abmelden" (seit 3.30.0): startet die App komplett neu, damit erneut das
@@ -4169,7 +4239,7 @@ ipcMain.handle('accounts:list', () => {
         const fullRows = new Map((await dbFunctions.listAccountRows(accountsDb)).map(row => [row.username, row]));
         return safeRows.map(row => {
             const rights = userRights.getAccountRights(db, fullRows.get(row.username));
-            return { ...row, can_write: rights.canWrite ? 1 : 0, is_admin: rights.isAdmin ? 1 : 0, rights_confirmed: rights.confirmed };
+            return { ...row, can_write: rights.canWrite ? 1 : 0, is_admin: rights.isAdmin ? 1 : 0, is_lead: rights.isLead ? 1 : 0, rights_confirmed: rights.confirmed };
         });
     });
 });
@@ -4244,6 +4314,17 @@ ipcMain.handle('accounts:setIsAdmin', (event, { username, isAdmin }) => {
             if (currentSessionLocked) clearAdminSession();
         }
         return { currentSessionLocked };
+    });
+});
+
+ipcMain.handle('accounts:setIsLead', (event, { username, isLead }) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        const account = await requireAccount(username);
+        await saveAccountRights(account, { isLead: !!isLead });
+        // Teamleitung schliesst Schreibrechte ein - Kopie fuer aeltere Versionen nachziehen
+        if (isLead) await dbFunctions.setAccountCanWrite(accountsDb, account.username, true);
+        return true;
     });
 });
 

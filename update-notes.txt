@@ -1,3 +1,18 @@
+Version 4.4.0
+
+Neu:
+- Teamleitung: Neue Kontorolle mit den Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort.
+
+Geändert:
+- Zeiterfassung: Optionen, Abrechnungszeiträume und Exporte liegen jetzt im Fenster „Zeiten“ hinter dem Zahnrad.
+- Chat: Konten mit reinen Leserechten haben keinen Chat.
+- Leserechte: Auch frei änderbare Stammdatenfelder sind gesperrt, Texte lassen sich weiter markieren und kopieren.
+- Leserechte: Die Knöpfe „Zeiten“, „Speichern“ und das Anhängen von Dateien sind ausgeblendet.
+- Datensatz und Arbeitsschritt löschen ist ohne Admin Level oder Teamleitung ausgeblendet.
+- Datensatz löschen wird mit „OK“ bestätigt statt mit dem Admin-Kennwort.
+
+----------------------------------------
+
 Version 4.3.1
 
 Neu:

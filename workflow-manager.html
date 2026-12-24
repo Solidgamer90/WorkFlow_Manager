@@ -108,6 +108,9 @@
 
         /* Status als Pille: abgerundete Marke mit Farbpunkt (Farben kommen weiter
            aus den Tailwind-Klassen des Status, der Punkt uebernimmt die Textfarbe). */
+        select[data-quick-status-id]:disabled, select[data-master-status-select]:disabled { cursor: default; }
+        body:not(.dark) :is(#stammdatenBody input, #edit_title, #edit_text):read-only { background-color: #f3f4f6; color: #4b5563; }
+        body.dark :is(#stammdatenBody input, #edit_title, #edit_text):read-only { background-color: #0f172a; color: #94a3b8; }
         .status-pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; border: 1px solid transparent; padding: 0.125rem 0.625rem; font-weight: 700; text-transform: uppercase; }
         .status-pill::before { content: ''; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
 
@@ -449,7 +452,12 @@
                     class="flex items-center bg-orange-500 hover:bg-orange-600 px-3 py-2 rounded transition shadow">
                 <i id="adminLevelIcon" data-lucide="lock" class="w-4 h-4"></i>
             </button>
-            <button onclick="checkAdminAccess()" title="Klicken für die Einstellungen" aria-label="Einstellungen"
+            <!-- Nur Konten mit Teamleitung: ein/aus, ohne Kennwort -->
+            <button id="leadLevelBtn" onclick="toggleLeadLevel()" aria-label="Teamleitung"
+                    class="hidden flex items-center bg-blue-600 px-3 py-2 rounded transition shadow">
+                <i data-lucide="users" class="w-4 h-4"></i>
+            </button>
+            <button id="settingsBtn" onclick="checkAdminAccess()" title="Klicken für die Einstellungen" aria-label="Einstellungen"
                     class="flex items-center bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition">
                 <i data-lucide="settings" class="w-4 h-4"></i>
             </button>
@@ -597,7 +605,7 @@
                         <button onclick="openStammdatenHistoryModal()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="history" class="w-4 h-4"></i> Verlauf
                         </button>
-                        <button onclick="promptDeleteDataset()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line btn-danger">
+                        <button id="deleteDatasetBtn" onclick="promptDeleteDataset()" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line btn-danger">
                             <i data-lucide="trash-2" class="w-4 h-4"></i> Datensatz löschen
                         </button>
                         <button id="saveStammdatenBtn" onclick="saveStammdaten()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-main">
@@ -771,8 +779,8 @@
 
                                 <div id="attachmentsDropZone" class="flex-1 flex flex-col min-h-0 border-t border-gray-100 pt-2 rounded transition">
                                     <div class="flex items-center justify-between mb-2">
-                                        <label class="text-sm font-medium text-gray-700"><span class="side-files-name">Anhänge </span><span class="text-xs font-normal text-gray-400">(auch per Drag &amp; Drop)</span></label>
-                                        <label class="cursor-pointer text-indigo-600 hover:text-indigo-800 transition" title="Datei anhängen (PDF oder Bild)">
+                                        <label class="text-sm font-medium text-gray-700"><span class="side-files-name">Anhänge </span><span id="attachDropHint" class="text-xs font-normal text-gray-400">(auch per Drag &amp; Drop)</span></label>
+                                        <label id="attachFileBtn" class="cursor-pointer text-indigo-600 hover:text-indigo-800 transition" title="Datei anhängen (PDF oder Bild)">
                                             <i data-lucide="paperclip" class="w-4 h-4"></i>
                                             <input type="file" class="hidden" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx" multiple onchange="handleAttachFiles(event)">
                                         </label>
@@ -802,7 +810,7 @@
                                 </div>
                             </div>
                             <div class="flex gap-2">
-                                <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-line btn-danger">
+                                <button id="deleteEntryBtn" onclick="promptDeleteEntry()" class="hidden px-4 py-2 rounded flex items-center gap-2 transition btn-line btn-danger">
                                     <i data-lucide="trash-2" class="w-4 h-4"></i> Löschen
                                 </button>
                                 <button id="saveEntryBtn" onclick="saveCurrentEntry()" class="px-4 py-2 rounded flex items-center gap-2 transition btn-main">
@@ -1047,7 +1055,7 @@
                             <input type="hidden" id="admin_report_filename">
                             <div id="admin_report_filename_available" class="flex flex-wrap gap-2 border border-gray-200 rounded p-2 mb-2"
                                  ondragover="event.preventDefault()" ondrop="removeDraggedReportPart(event)"></div>
-                            <div id="admin_report_filename_slots" class="grid grid-cols-2 lg:grid-cols-4 gap-2"></div>
+                            <div id="admin_report_filename_slots" class="grid grid-cols-2 gap-2"></div>
                             <p class="text-xs text-gray-400 mt-1">Vorschau: <span id="admin_report_filename_preview" class="font-mono break-all"></span></p>
                         </div>
                         <div>
@@ -1081,7 +1089,7 @@
                 </h3>
 
                 <div id="stammdatenFieldSettingsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level zum Ändern nötig ist (Häkchen = nur mit Admin Level änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen einer neuen Kennung in den Einstellungen ausgefüllt sein. Die Kennung ist immer erforderlich. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
+                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level oder Teamleitung zum Ändern nötig ist (Häkchen = nur damit änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen einer neuen Kennung in den Einstellungen ausgefüllt sein. Die Kennung ist immer erforderlich. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
 
                 <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
                     <!-- Feld-Zeilen werden hier per JS eingefügt -->
@@ -1095,9 +1103,9 @@
                     <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
                         <input type="checkbox" id="admin_multicopy_requires_admin" onchange="toggleMultiCopyRequiresAdmin()"
                                class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                        Mehrfachauswahl/Kopieren von Arbeitsschritten erfordert Admin Level
+                        Mehrfachauswahl/Kopieren von Arbeitsschritten erfordert Admin Level oder Teamleitung
                     </label>
-                    <p class="text-xs text-gray-400 mt-1">Deaktiviert: Jeder Nutzer kann Arbeitsschritte per Strg+Klick/Umschalt+Klick markieren, kopieren und einfügen. Aktiviert: nur mit aktivem Admin Level möglich</p>
+                    <p class="text-xs text-gray-400 mt-1">Deaktiviert: Jeder Nutzer kann Arbeitsschritte per Strg+Klick/Umschalt+Klick markieren, kopieren und einfügen. Aktiviert: nur mit aktivem Admin Level oder Teamleitung möglich</p>
                 </div>
                 </div>
             </div>
@@ -1114,84 +1122,14 @@
                 </h3>
 
                 <div id="timeTrackingCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Nutzer können pro Arbeitsschritt ihre Zeit in Minuten erfassen. Jeder sieht dabei nur die eigenen Zeiten - hier in den Einstellungen sind alle Zeiten aller Nutzer einsehbar, korrigierbar und exportierbar. Ein Abschluss des Abrechnungszeitraums friert die bisherigen Zeiten ein und startet die Erfassung bei null; alte Zeiträume bleiben dauerhaft einsehbar.</p>
+                    <p class="text-gray-500 text-sm mb-4">Nutzer können pro Arbeitsschritt ihre Zeit in Minuten erfassen. Alle weiteren Optionen, Abrechnungszeiträume und Exporte finden Admins und Teamleitung im Fenster „Zeiten“ hinter dem Zahnrad.</p>
 
                     <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer">
-                        <input type="checkbox" id="admin_time_tracking_enabled" onchange="setTimeTrackingMode(this.checked ? 'all' : 'off')"
+                        <input type="checkbox" id="admin_time_tracking_enabled" onchange="setTimeTrackingMode(this.checked ? (timeTrackingManualOnly ? 'manual' : 'all') : 'off')"
                                class="w-4 h-4 accent-purple-600 cursor-pointer">
                         <span class="text-sm text-gray-700">Zeiterfassung für alle Nutzer aktivieren</span>
                     </label>
 
-                    <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer" title="Aktiviert das Eintragen für manuell hinzugefügte Arbeitsschritte wie z.B. Nacharbeiten">
-                        <input type="checkbox" id="admin_time_tracking_manual_only" onchange="setTimeTrackingMode(this.checked ? 'manual' : 'off')"
-                               class="w-4 h-4 accent-purple-600 cursor-pointer">
-                        <span class="text-sm text-gray-700">Zeiterfassung für neue Arbeitsschritte</span>
-                    </label>
-
-                    <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" title="Wenn aktiviert, kann ein Nutzer der Buchung einen anderen Zeitstempel geben">
-                        <input type="checkbox" id="admin_time_tracking_manual_timestamp" onchange="setTimeTrackingManualTimestamp(this.checked)"
-                               class="w-4 h-4 accent-purple-600 cursor-pointer">
-                        <span class="text-sm text-gray-700">Zeitstempel manuell wählen</span>
-                    </label>
-
-                    <div id="timeTrackingControls" class="hidden">
-                        <div class="flex items-center gap-3 mb-3 flex-wrap">
-                            <label class="text-sm text-gray-600">Abrechnungszeitraum:</label>
-                            <select id="adminTimePeriodSelect" onchange="loadAdminTimeSummary()"
-                                    class="border border-gray-300 rounded px-2 py-1 text-sm outline-none focus:border-indigo-500"></select>
-                            <button onclick="loadAdminTimePeriods()" class="text-xs text-indigo-600 hover:text-indigo-800 transition flex items-center gap-1">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Aktualisieren
-                            </button>
-                            <button id="deletePeriodBtn" onclick="openDeletePeriodModal()" class="hidden text-xs text-red-600 hover:text-red-700 transition flex items-center gap-1">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Zeitraum löschen
-                            </button>
-                            <span class="ml-auto text-sm text-gray-600">Gesamt: <strong id="adminTimeTotal" class="text-gray-800"></strong></span>
-                        </div>
-
-                        <table class="w-full text-left text-sm border-collapse mb-2">
-                            <thead>
-                                <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
-                                    <th class="p-2">Nutzer</th>
-                                    <th class="p-2">Minuten</th>
-                                    <th class="p-2">Stunden</th>
-                                    <th class="p-2">Arbeitsschritte</th>
-                                    <th class="p-2"></th>
-                                </tr>
-                            </thead>
-                            <tbody id="adminTimeSummaryBody" class="divide-y divide-gray-100"></tbody>
-                        </table>
-                        <p id="adminTimeEmptyMsg" class="hidden text-sm text-gray-400 italic p-3">In diesem Zeitraum wurden noch keine Zeiten erfasst.</p>
-
-                        <div id="adminTimeDetailBox" class="hidden mt-4 border-t border-gray-200 pt-4">
-                            <h4 id="adminTimeDetailTitle" class="text-sm font-bold text-gray-700 mb-2"></h4>
-                            <p id="adminTimeDetailLocked" class="hidden text-xs text-orange-600 mb-2">Abgeschlossener Zeitraum - Werte können nicht mehr geändert werden.</p>
-                            <div class="max-h-64 overflow-y-auto">
-                                <table class="w-full text-left text-sm border-collapse">
-                                    <thead>
-                                        <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
-                                            <th class="p-2">Kennung</th>
-                                            <th class="p-2"><span data-field-label="feld9">Feld 9</span></th>
-                                            <th class="p-2">Arbeitsschritt</th>
-                                            <th class="p-2">Minuten</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="adminTimeDetailBody" class="divide-y divide-gray-100"></tbody>
-                                </table>
-                            </div>
-                        </div>
-
-                        <div class="flex gap-2 mt-4 flex-wrap">
-                            <button onclick="exportTimes('summary')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-sm flex items-center gap-2 transition border border-gray-300">
-                                <i data-lucide="file-down" class="w-4 h-4"></i> Export Zusammenfassung (CSV)
-                            </button>
-                            <button onclick="exportTimes('detail')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-sm flex items-center gap-2 transition border border-gray-300">
-                                <i data-lucide="file-down" class="w-4 h-4"></i> Export Detail (CSV)
-                            </button>
-                            <button onclick="openClosePeriodModal()" class="ml-auto bg-orange-500 hover:bg-orange-600 text-white px-3 py-2 rounded text-sm flex items-center gap-2 transition">
-                                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Zeitraum abschließen &amp; neu starten
-                            </button>
-                        </div>
-                    </div>
                 </div>
             </div>
 
@@ -1208,7 +1146,7 @@
                 </h3>
 
                 <div id="userAccountsCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperren sich die Einstellungen für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss.</p>
+                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperren sich die Einstellungen für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss. Die <strong>Teamleitung</strong> darf auf der Startseite alles, was Admins dürfen, in die Einstellungen kommt sie aber nur mit dem Admin-Kennwort. Ein Konto hat entweder Adminlevel oder Teamleitung.</p>
 
                     <div class="mb-2 text-sm text-gray-600">Dein eigenes Konto: <strong id="writeAccessOwnUsername" class="font-mono">–</strong></div>
 
@@ -1303,18 +1241,18 @@
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
                     <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Status von Master-Arbeitsschritten manuell nur mit aktivem Admin Level änderbar</span>
+                    <span class="text-sm text-gray-700">Status von Master-Arbeitsschritten manuell nur mit aktivem Admin Level oder Teamleitung änderbar</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
                        title="Ohne aktives Admin Level fehlen Master-Arbeitsschritte in Liste und Kanban, so bleiben nur Slaves und normale Schritte übrig. Ausdruck, PDF und Verlauf enthalten sie weiterhin. Gilt für alle Nutzer.">
                     <input type="checkbox" id="admin_hide_master_entries" onchange="toggleHideMasterEntries()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master-Arbeitsschritte nur für Admins anzeigen</span>
+                    <span class="text-sm text-gray-700">Master-Arbeitsschritte nur für Admins und Teamleitung anzeigen</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
-                       title="Zeigt neben &quot;Verlauf&quot; den Button &quot;Master Status&quot; (nur mit aktivem Admin Level). Er öffnet eine Liste über alle Datensätze: Master-Arbeitsschritte im Master-Ziel-Status sowie Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot;. Gilt für alle Nutzer.">
+                       title="Zeigt neben &quot;Verlauf&quot; den Button &quot;Master Status&quot; (nur mit aktivem Admin Level oder Teamleitung). Er öffnet eine Liste über alle Datensätze: Master-Arbeitsschritte im Master-Ziel-Status sowie Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot;. Gilt für alle Nutzer.">
                     <input type="checkbox" id="admin_master_status_window_enabled" onchange="toggleMasterStatusWindowEnabled()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
                     <span class="text-sm text-gray-700">Master Status anzeigen</span>
@@ -1729,15 +1667,15 @@
                     <i data-lucide="alert-triangle" class="w-6 h-6 text-red-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Datensatz wirklich löschen?</h3>
-                <p class="text-sm text-center text-gray-500 mb-6">Alle Stammdaten und Arbeitsschritte für diese Kennung wandern für 30 Tage in den Papierkorb. Bitte Admin-Kennwort eingeben.</p>
+                <p class="text-sm text-center text-gray-500 mb-6">Alle Stammdaten und Arbeitsschritte für diese Kennung wandern für 30 Tage in den Papierkorb. Zum Bestätigen bitte <strong>OK</strong> eingeben.</p>
                 
-                <input type="password" id="delete_dataset_pw" placeholder="Admin-Kennwort" class="w-full border border-gray-300 rounded-lg p-3 text-center tracking-widest focus:ring-2 focus:ring-red-500 outline-none mb-4" onkeypress="if(event.key === 'Enter') executeDeleteDataset()">
+                <input type="text" id="delete_dataset_confirm" placeholder="OK" autocomplete="off" class="w-full border border-gray-300 rounded-lg p-3 text-center tracking-widest focus:ring-2 focus:ring-red-500 outline-none mb-4"
+                       oninput="updateDeleteDatasetState()" onkeydown="if(event.key === 'Enter') executeDeleteDataset(); if(event.key === 'Escape') closeDeleteDatasetModal()">
                 
                 <div class="flex gap-2">
                     <button onclick="closeDeleteDatasetModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
-                    <button onclick="executeDeleteDataset()" class="flex-1 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition font-medium">Löschen</button>
+                    <button id="deleteDatasetConfirmBtn" onclick="executeDeleteDataset()" disabled class="disabled:opacity-40 disabled:cursor-not-allowed flex-1 py-2 rounded bg-red-600 text-white hover:bg-red-700 transition font-medium">Löschen</button>
                 </div>
-                <p id="delete_dataset_error" class="text-red-500 text-xs text-center mt-3 hidden">Falsches Kennwort!</p>
             </div>
         </div>
     </div>
@@ -2399,6 +2337,10 @@
                 <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
                     <i data-lucide="clock" class="w-5 h-5 text-indigo-500"></i> Zeiten
                 </h3>
+                <button id="timeAdminBtn" onclick="openTimeAdminModal()" title="Zeiterfassung verwalten" aria-label="Zeiterfassung verwalten"
+                        class="hidden text-gray-400 hover:text-gray-600 transition" style="margin-left:auto; margin-right:1rem">
+                    <i data-lucide="settings" class="w-5 h-5"></i>
+                </button>
                 <button onclick="closeMyTimesModal()" class="text-gray-400 hover:text-gray-600 transition">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
@@ -2410,7 +2352,7 @@
                     <label for="myTimesUserSelect" class="text-sm text-gray-600">Nutzer:</label>
                     <select id="myTimesUserSelect" onchange="onMyTimesUserChange()"
                             class="border border-gray-300 rounded px-2 py-1 text-sm outline-none focus:border-indigo-500"></select>
-                    <span id="myTimesOtherUserHint" class="hidden text-xs text-orange-600">Nur Ansicht - Korrekturen in den Einstellungen unter „Zeiterfassung“.</span>
+                    <span id="myTimesOtherUserHint" class="hidden text-xs text-orange-600">Nur Ansicht - Korrekturen über das Zahnrad oben.</span>
                 </div>
                 <div class="flex items-center gap-3 mb-3 flex-wrap">
                     <label for="myTimesPeriodSelect" class="text-sm text-gray-600">Abrechnungszeitraum:</label>
@@ -2462,6 +2404,92 @@
                 </table>
                 <p id="myTimesEmptyMsg" class="hidden text-sm text-gray-400 italic p-3">In diesem Zeitraum hast du noch keine Zeiten erfasst.</p>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Zeiterfassung verwalten: Admin Level und Teamleitung (seit 4.4.0) -->
+    <div id="timeAdminModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full max-h-[90vh] overflow-hidden flex flex-col" style="max-width: 56rem;">
+            <div class="p-5 border-b border-gray-200 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                    <i data-lucide="settings" class="w-5 h-5 text-indigo-500"></i> Zeiterfassung verwalten
+                </h3>
+                <button onclick="closeTimeAdminModal()" title="Schließen" class="text-gray-400 hover:text-gray-600 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div class="p-5 overflow-y-auto">
+                    <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer" title="Aktiviert das Eintragen für manuell hinzugefügte Arbeitsschritte wie z.B. Nacharbeiten">
+                        <input type="checkbox" id="admin_time_tracking_manual_only" onchange="setTimeTrackingManualOnly(this.checked)"
+                               class="w-4 h-4 accent-purple-600 cursor-pointer">
+                        <span class="text-sm text-gray-700">Zeiterfassung nur für neue Arbeitsschritte</span>
+                    </label>
+
+                    <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" title="Wenn aktiviert, kann ein Nutzer der Buchung einen anderen Zeitstempel geben">
+                        <input type="checkbox" id="admin_time_tracking_manual_timestamp" onchange="setTimeTrackingManualTimestamp(this.checked)"
+                               class="w-4 h-4 accent-purple-600 cursor-pointer">
+                        <span class="text-sm text-gray-700">Zeitstempel manuell wählen</span>
+                    </label>
+
+                    <div id="timeTrackingControls">
+                        <div class="flex items-center gap-3 mb-3 flex-wrap">
+                            <label class="text-sm text-gray-600">Abrechnungszeitraum:</label>
+                            <select id="adminTimePeriodSelect" onchange="loadAdminTimeSummary()"
+                                    class="border border-gray-300 rounded px-2 py-1 text-sm outline-none focus:border-indigo-500"></select>
+                            <button onclick="loadAdminTimePeriods()" class="text-xs text-indigo-600 hover:text-indigo-800 transition flex items-center gap-1">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Aktualisieren
+                            </button>
+                            <button id="deletePeriodBtn" onclick="openDeletePeriodModal()" class="hidden text-xs text-red-600 hover:text-red-700 transition flex items-center gap-1">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i> Zeitraum löschen
+                            </button>
+                            <span class="ml-auto text-sm text-gray-600">Gesamt: <strong id="adminTimeTotal" class="text-gray-800"></strong></span>
+                        </div>
+
+                        <table class="w-full text-left text-sm border-collapse mb-2">
+                            <thead>
+                                <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                                    <th class="p-2">Nutzer</th>
+                                    <th class="p-2">Minuten</th>
+                                    <th class="p-2">Stunden</th>
+                                    <th class="p-2">Arbeitsschritte</th>
+                                    <th class="p-2"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="adminTimeSummaryBody" class="divide-y divide-gray-100"></tbody>
+                        </table>
+                        <p id="adminTimeEmptyMsg" class="hidden text-sm text-gray-400 italic p-3">In diesem Zeitraum wurden noch keine Zeiten erfasst.</p>
+
+                        <div id="adminTimeDetailBox" class="hidden mt-4 border-t border-gray-200 pt-4">
+                            <h4 id="adminTimeDetailTitle" class="text-sm font-bold text-gray-700 mb-2"></h4>
+                            <p id="adminTimeDetailLocked" class="hidden text-xs text-orange-600 mb-2">Abgeschlossener Zeitraum - Werte können nicht mehr geändert werden.</p>
+                            <div class="max-h-64 overflow-y-auto">
+                                <table class="w-full text-left text-sm border-collapse">
+                                    <thead>
+                                        <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                                            <th class="p-2">Kennung</th>
+                                            <th class="p-2"><span data-field-label="feld9">Feld 9</span></th>
+                                            <th class="p-2">Arbeitsschritt</th>
+                                            <th class="p-2">Minuten</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="adminTimeDetailBody" class="divide-y divide-gray-100"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-2 mt-4 flex-wrap">
+                            <button onclick="exportTimes('summary')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-sm flex items-center gap-2 transition border border-gray-300">
+                                <i data-lucide="file-down" class="w-4 h-4"></i> Export Zusammenfassung (CSV)
+                            </button>
+                            <button onclick="exportTimes('detail')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded text-sm flex items-center gap-2 transition border border-gray-300">
+                                <i data-lucide="file-down" class="w-4 h-4"></i> Export Detail (CSV)
+                            </button>
+                            <button onclick="openClosePeriodModal()" class="ml-auto bg-orange-500 hover:bg-orange-600 text-white px-3 py-2 rounded text-sm flex items-center gap-2 transition">
+                                <i data-lucide="refresh-cw" class="w-4 h-4"></i> Zeitraum abschließen &amp; neu starten
+                            </button>
+                        </div>
+                    </div>
             </div>
         </div>
     </div>
@@ -2526,7 +2554,7 @@
         <div class="bg-white rounded-lg shadow-2xl w-full max-w-md overflow-hidden">
             <div class="p-6">
                 <div class="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i data-lucide="users" class="w-6 h-6 text-orange-500"></i>
+                    <i data-lucide="users" class="w-6 h-6 text-orange-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Für kleine Teams gedacht</h3>
                 <p class="text-sm text-gray-600 mb-2">Es gibt jetzt <strong id="teamSizeCount"></strong> Nutzerkonten. Workflow Manager ist für Teams bis etwa 15 Personen ausgelegt.</p>
@@ -2783,9 +2811,9 @@
         lucide.createIcons();
 
         // ==========================================
-        // APP-INFO (hier Version/Kürzel anpassen)
+        // APP-INFO (Version kommt aus package.json, main.js haengt ?version=... an)
         // ==========================================
-        const APP_VERSION = "4.3.0";
+        const APP_VERSION = new URLSearchParams(location.search).get('version') || '?';
         // Wie MIN_ACCOUNT_PASSWORD_LENGTH in main.js (dort wird verbindlich geprueft).
         const MIN_PASSWORD_LENGTH = 8;
         // Hinweis an allen Feldern, in denen ein neues Passwort vergeben wird.
@@ -2965,6 +2993,10 @@
             if (result.data.isAdmin) {
                 isAdminLevelActive = true;
                 isAdminLoggedIn = true;
+                updateAdminLevelUI();
+            } else if (result.data.isLead) {
+                isLeadAccount = true;
+                isAdminLevelActive = !!result.data.leadActive;
                 updateAdminLevelUI();
             }
 
@@ -3150,28 +3182,31 @@
             const badge = document.getElementById('readOnlyBadge');
             const readOnly = !canWrite();
             badge.classList.toggle('hidden', !readOnly);
+            // Speichern und Anhängen gibt es mit reinen Leserechten nicht.
+            ['saveStammdatenBtn', 'saveEntryBtn', 'attachFileBtn', 'attachDropHint'].forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', readOnly);
+            });
+            applyTimeTrackingUI();
 
             // Stammdaten-Felder: im Leserechte-Modus IMMER gesperrt. Sonst
             // entscheidet wie gewohnt die "Admin Level pro Feld"-Einstellung,
             // daher dort einfach updateAdminLevelUI() weiterarbeiten lassen.
             if (readOnly) {
-                STAMMDATEN_FIELD_MAP.forEach(({ id }) => {
+                // Textfelder nur "readonly" statt "disabled": so bleibt der Inhalt
+                // markier- und kopierbar, tippen geht trotzdem nicht.
+                [...STAMMDATEN_FIELD_MAP.map(f => f.id), 'edit_title', 'edit_text'].forEach(id => {
                     const el = document.getElementById(id);
-                    if (el) el.disabled = true;
+                    if (el) { el.disabled = false; el.readOnly = true; }
                 });
                 const saveBtn = document.getElementById('saveStammdatenBtn');
                 if (saveBtn) saveBtn.disabled = true;
-                const titleField = document.getElementById('edit_title');
-                if (titleField) titleField.disabled = true;
-                const textField = document.getElementById('edit_text');
-                if (textField) textField.disabled = true;
                 const statusField = document.getElementById('edit_status');
                 if (statusField) statusField.disabled = true;
             } else {
                 const saveBtn = document.getElementById('saveStammdatenBtn');
                 if (saveBtn) saveBtn.disabled = false;
                 const textField = document.getElementById('edit_text');
-                if (textField) textField.disabled = false;
+                if (textField) textField.readOnly = false;
                 updateAdminLevelUI(); // stellt die feldweise Sperre wieder korrekt her
             }
 
@@ -4270,6 +4305,8 @@
         // laeuft auch ohne Wechsel und soll keine Eingaben im Fenster verwerfen.
         var myTimesLastAdminLevel = null; // var: updateAdminLevelUI() kann vor dieser Zeile laufen
         function syncMyTimesWithAdminLevel() {
+            document.getElementById('timeAdminBtn').classList.toggle('hidden', !isAdminLevelActive);
+            if (!isAdminLevelActive) document.getElementById('timeAdminModal').classList.add('hidden');
             if (myTimesLastAdminLevel === isAdminLevelActive) return;
             myTimesLastAdminLevel = isAdminLevelActive;
             const modal = document.getElementById('myTimesModal');
@@ -4429,14 +4466,34 @@
 
         // --- Admin: alle Zeiten ---
         function toggleTimeTrackingCard() {
-            const body = document.getElementById('timeTrackingCardBody');
-            const btn = document.getElementById('timeTrackingToggleBtn');
-            const collapsed = body.classList.toggle('hidden');
-            btn.innerHTML = collapsed
-                ? '<i data-lucide="chevron-down" class="w-5 h-5"></i>'
-                : '<i data-lucide="chevron-up" class="w-5 h-5"></i>';
-            lucide.createIcons();
-            if (!collapsed) loadAdminTimePeriods();
+            toggleAdminCard('timeTracking');
+        }
+
+        function openTimeAdminModal() {
+            if (!isAdminLevelActive) return;
+            applyTimeTrackingUI();
+            document.getElementById('timeAdminModal').classList.remove('hidden');
+            loadAdminTimePeriods();
+        }
+
+        function closeTimeAdminModal() {
+            const modal = document.getElementById('timeAdminModal');
+            if (modal.classList.contains('hidden')) return;
+            modal.classList.add('hidden');
+            loadMyTimes(); // Korrekturen und neue Zeitraeume uebernehmen
+        }
+
+        async function setTimeTrackingManualOnly(enabled) {
+            const result = await window.electronAPI.setTimeTrackingManualOnly(enabled);
+            if (!result.success) {
+                showToast(result.error || 'Konnte nicht gespeichert werden.');
+                applyTimeTrackingUI();
+                return;
+            }
+            timeTrackingManualOnly = enabled;
+            applyTimeTrackingUI();
+            renderList();
+            showToast(enabled ? 'Zeiterfassung nur noch für neue Arbeitsschritte.' : 'Zeiterfassung für alle Arbeitsschritte.');
         }
 
         async function loadAdminTimePeriods() {
@@ -4628,7 +4685,7 @@
                 return;
             }
             timeTrackingEnabled = mode !== 'off';
-            timeTrackingManualOnly = mode === 'manual';
+            if (mode !== 'off') timeTrackingManualOnly = mode === 'manual';
             applyTimeTrackingUI();
             await refreshOwnTimesCache();
             await refreshAdminTotalTimesCache();
@@ -4662,15 +4719,15 @@
         // Bedienelemente in der Admin-Karte.
         function applyTimeTrackingUI() {
             const btn = document.getElementById('myTimesBtn');
-            if (btn) btn.classList.toggle('hidden', !timeTrackingEnabled);
+            // Mit reinen Leserechten gibt es das Fenster "Zeiten" nicht.
+            if (btn) btn.classList.toggle('hidden', !timeTrackingEnabled || !canWrite());
+            if (!canWrite()) document.getElementById('myTimesModal').classList.add('hidden');
             const cb = document.getElementById('admin_time_tracking_enabled');
-            if (cb) cb.checked = timeTrackingEnabled && !timeTrackingManualOnly;
+            if (cb) cb.checked = timeTrackingEnabled;
             const manualCb = document.getElementById('admin_time_tracking_manual_only');
             if (manualCb) manualCb.checked = timeTrackingManualOnly;
             const timestampCb = document.getElementById('admin_time_tracking_manual_timestamp');
             if (timestampCb) timestampCb.checked = timeTrackingManualTimestamp;
-            const controls = document.getElementById('timeTrackingControls');
-            if (controls) controls.classList.toggle('hidden', !timeTrackingEnabled);
         }
 
         function toggleUserAccountsCard() {
@@ -4753,12 +4810,26 @@
                 writeLabel.appendChild(writeCheckbox);
                 writeLabel.appendChild(document.createTextNode('Schreibrechte'));
 
+                const leadLabel = document.createElement('label');
+                leadLabel.className = "flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer";
+                leadLabel.title = "Admin-Funktionen auf der Startseite, Einstellungen nur mit Admin-Kennwort. Nicht zusammen mit Adminlevel.";
+                const leadCheckbox = document.createElement('input');
+                leadCheckbox.type = 'checkbox';
+                leadCheckbox.dataset.role = 'lead';
+                leadCheckbox.checked = !!row.is_lead;
+                leadCheckbox.disabled = !!row.is_admin;
+                leadCheckbox.onchange = () => toggleAccountIsLead(row.username, leadCheckbox.checked);
+                leadLabel.appendChild(leadCheckbox);
+                leadLabel.appendChild(document.createTextNode('Teamleitung'));
+
                 const adminLabel = document.createElement('label');
                 adminLabel.className = "flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer";
                 adminLabel.title = "Meldet sich dieses Konto an, wird das Admin Level automatisch entsperrt (ohne Admin-Passwort).";
                 const adminCheckbox = document.createElement('input');
                 adminCheckbox.type = 'checkbox';
                 adminCheckbox.checked = !!row.is_admin;
+                adminCheckbox.disabled = !!row.is_lead;
+                adminCheckbox.dataset.role = 'admin';
                 adminCheckbox.onchange = () => toggleAccountIsAdmin(row.username, adminCheckbox.checked);
                 adminLabel.appendChild(adminCheckbox);
                 adminLabel.appendChild(document.createTextNode('Adminlevel'));
@@ -4776,6 +4847,7 @@
                 removeBtn.onclick = () => openDeleteAccountModal(row.username);
 
                 controls.appendChild(writeLabel);
+                controls.appendChild(leadLabel);
                 controls.appendChild(adminLabel);
                 controls.appendChild(resetBtn);
                 controls.appendChild(removeBtn);
@@ -4927,6 +4999,14 @@
                 return;
             }
             showToast(canWrite ? `"${username}" hat jetzt Schreibrechte.` : `"${username}" hat jetzt nur noch Leserechte.`);
+            await loadUserAccounts(); // ohne Schreibrecht entfaellt die Teamleitung
+        }
+
+        async function toggleAccountIsLead(username, isLead) {
+            const result = await window.electronAPI.accounts.setIsLead(username, isLead);
+            showToast(!result.success ? result.error
+                : (isLead ? `"${username}" hat jetzt Teamleitungsrechte.` : `"${username}" hat keine Teamleitungsrechte mehr.`));
+            await loadUserAccounts(); // Haken und Sperren auf den gespeicherten Stand
         }
 
         async function toggleAccountIsAdmin(username, isAdmin) {
@@ -4944,6 +5024,7 @@
                 onAdminLevelDeactivated();
             }
             showToast(isAdmin ? `"${username}" hat jetzt automatisch Admin Level beim Anmelden.` : `"${username}" hat kein automatisches Admin Level mehr.`);
+            await loadUserAccounts(); // Haken "Teamleitung" sperren bzw. freigeben
         }
 
         let accountUsernameToDelete = null;
@@ -5895,6 +5976,7 @@
         }
 
         function switchView(viewName) {
+            if (viewName === 'admin' && isLeadAccount && !isAdminLoggedIn) return;
             if (viewName !== 'admin') stopAdminAreaPolling();
             document.getElementById('view-main').classList.add('hidden');
             document.getElementById('view-admin').classList.add('hidden');
@@ -6129,7 +6211,8 @@
         // toggleAdminLevel) - beide Wege aktivieren Admin Level exakt gleich.
         function onAdminLevelActivated() {
             isAdminLevelActive = true;
-            isAdminLoggedIn = true; // gilt jetzt auch als Admin-Bereich-Login
+            // gilt jetzt auch als Admin-Bereich-Login - nicht bei der Teamleitung
+            isAdminLoggedIn = !isLeadAccount;
             updateAdminLevelUI();
             // Admin Level schaltet auch die Schreibrechte frei (siehe canWrite).
             applyWriteAccessUI();
@@ -6153,6 +6236,29 @@
             if (timeTrackingEnabled) refreshAdminTotalTimesCache().then(renderList);
         }
 
+        // Konten mit Teamleitung nutzen dieselben Freigaben wie das Admin Level
+        // (isAdminLevelActive). In die Einstellungen geht es wie bei allen ohne
+        // Adminlevel nur mit dem Admin-Kennwort (dann ist isAdminLoggedIn gesetzt).
+        let isLeadAccount = false;
+
+        // Mit Admin-Kennwort angemeldet steht statt des Teamleitungs-Symbols das
+        // Schild da, zum Beenden des Admin Levels.
+        function applyLeadAccountUI() {
+            document.getElementById('leadLevelBtn').classList.toggle('hidden', !isLeadAccount || isAdminLoggedIn);
+            document.getElementById('adminLevelBtn').classList.toggle('hidden', isLeadAccount && !isAdminLoggedIn);
+        }
+
+        async function toggleLeadLevel() {
+            const activate = !isAdminLevelActive;
+            const result = await window.electronAPI.leadSetActive(activate);
+            if (!result.success) {
+                showToast(result.error);
+                return;
+            }
+            if (activate) onAdminLevelActivated(); else onAdminLevelDeactivated();
+            showToast(activate ? 'Teamleitung aktiviert.' : 'Teamleitung deaktiviert.');
+        }
+
         async function toggleAdminLevel() {
             if (isAdminLevelActive) {
                 guardUnsavedSettings(async () => {
@@ -6163,6 +6269,11 @@
                     await window.electronAPI.adminLock();
                     onAdminLevelDeactivated();
                     showToast("Admin Level deaktiviert.");
+                    // Teamleitung: raus aus den Einstellungen, zurueck zu den eigenen Rechten
+                    if (isLeadAccount) {
+                        switchView('main');
+                        if ((await window.electronAPI.leadSetActive(true)).success) onAdminLevelActivated();
+                    }
                 });
             } else {
                 // Konten mit automatischem Adminlevel (siehe toggleAccountIsAdmin im
@@ -6204,6 +6315,7 @@
         // Sperrt/entsperrt die betroffenen Felder und Buttons und aktualisiert
         // den Admin-Level-Button (gruener Stil + Beschriftung "Admin Level aktiv").
         function updateAdminLevelUI() {
+            applyLeadAccountUI();
             syncMyTimesWithAdminLevel();
             syncMasterStatusButton();
             // Welche Felder Admin Level benötigen, ist jetzt im Admin Bereich frei
@@ -6220,18 +6332,24 @@
                 const settings = stammdatenFieldSettings[key];
                 const requiresAdmin = !settings || settings.requiresAdmin !== false;
                 const el = document.getElementById(id);
-                if (el) el.disabled = requiresAdmin && !isAdminLevelActive;
+                if (!el) return;
+                el.readOnly = !canWrite();
+                el.disabled = canWrite() && requiresAdmin && !isAdminLevelActive;
             });
 
             // Der "Stammdaten speichern"-Button selbst bleibt IMMER klickbar, da
             // einzelne Felder auch ohne Admin Level änderbar sein können. Gesperrte
             // Felder lassen sich ohnehin nicht bearbeiten und werden beim Speichern
             // einfach unverändert mit übernommen.
-            const lockedButtonIds = ['deleteEntryBtn'];
-            lockedButtonIds.forEach(id => {
-                const el = document.getElementById(id);
-                if (el) el.disabled = !isAdminLevelActive;
+            // Loeschen gibt es nur mit Admin Level bzw. Teamleitung - sonst ganz ausgeblendet.
+            ['deleteEntryBtn', 'deleteDatasetBtn'].forEach(id => {
+                document.getElementById(id).classList.toggle('hidden', !isAdminLevelActive);
             });
+            if (!isAdminLevelActive) closeDeleteDatasetModal();
+            const leadBtn = document.getElementById('leadLevelBtn');
+            leadBtn.classList.toggle('bg-blue-600', isAdminLevelActive);
+            leadBtn.classList.toggle('bg-slate-700', !isAdminLevelActive);
+            leadBtn.title = isAdminLevelActive ? 'Teamleitung ist aktiv - klicken, um die Ansicht normaler Nutzer zu sehen' : 'Teamleitung aktivieren';
 
             // Titel-Feld: eigene Logik, da frisch angelegte Arbeitsschritte
             // unabhängig vom Admin Level kurzzeitig bearbeitbar bleiben (siehe
@@ -9114,58 +9232,46 @@
         }
 
         function promptDeleteDataset() {
-            if (!requireWriteAccess()) return;
-            document.getElementById('delete_dataset_pw').value = "";
-            document.getElementById('delete_dataset_error').classList.add('hidden');
+            if (!isAdminLevelActive || !requireWriteAccess()) return;
+            document.getElementById('delete_dataset_confirm').value = "";
+            updateDeleteDatasetState();
             document.getElementById('deleteDatasetModal').classList.remove('hidden');
-            setTimeout(() => document.getElementById('delete_dataset_pw').focus(), 100);
+            setTimeout(() => document.getElementById('delete_dataset_confirm').focus(), 100);
         }
 
         function closeDeleteDatasetModal() {
             document.getElementById('deleteDatasetModal').classList.add('hidden');
         }
 
+        function isDeleteDatasetConfirmed() {
+            return document.getElementById('delete_dataset_confirm').value.trim().toUpperCase() === 'OK';
+        }
+
+        function updateDeleteDatasetState() {
+            document.getElementById('deleteDatasetConfirmBtn').disabled = !isDeleteDatasetConfirmed();
+        }
+
         async function executeDeleteDataset() {
-            if (!requireWriteAccess()) return;
-            const input = document.getElementById('delete_dataset_pw').value;
-            const wasAdminLevelActive = isAdminLevelActive;
-            const loginResult = await window.electronAPI.adminLogin(input);
-            if (!loginResult.success) {
-                showAdminPasswordError('delete_dataset_error', loginResult);
+            if (!isAdminLevelActive || !requireWriteAccess() || !isDeleteDatasetConfirmed()) return;
+            const deleteResult = await window.electronAPI.db.deleteDataset(currentBarcode);
+            if (!deleteResult.success) {
+                showToast(deleteResult.error);
                 return;
             }
 
-            try {
-                const deleteResult = await window.electronAPI.db.deleteDataset(currentBarcode);
-                if (!deleteResult.success) {
-                    showToast(deleteResult.error);
-                    return;
+            closeCurrentDataset();
+            closeDeleteDatasetModal();
+            const trashId = deleteResult.data && deleteResult.data.trashId;
+            showToast('Datensatz liegt im Papierkorb.', 6000, trashId ? {
+                label: 'Rückgängig',
+                run: async () => {
+                    const restored = await restoreFromTrash(trashId);
+                    if (!restored) return;
+                    document.getElementById('barcodeInput').value = restored.barcode;
+                    loadDataset();
                 }
-
-                closeCurrentDataset();
-
-                closeDeleteDatasetModal();
-                // Ohne Admin Level wird gleich wieder gesperrt - dann kein "Rückgängig".
-                const trashId = deleteResult.data && deleteResult.data.trashId;
-                showToast('Datensatz liegt im Papierkorb.', 6000, wasAdminLevelActive && trashId ? {
-                    label: 'Rückgängig',
-                    run: async () => {
-                        const restored = await restoreFromTrash(trashId);
-                        if (!restored) return;
-                        document.getElementById('barcodeInput').value = restored.barcode;
-                        loadDataset();
-                    }
-                } : null);
-                refreshTrashCount();
-            } finally {
-                // Die Passwortabfrage fuer genau diesen Löschvorgang darf nicht
-                // unbemerkt das serverseitige Admin Level fuer den Rest der
-                // Sitzung aktiv lassen. War der Nutzer vorher bereits sichtbar
-                // im Admin Level, bleibt dieses natuerlich aktiv.
-                if (!wasAdminLevelActive) {
-                    await window.electronAPI.adminLock();
-                }
-            }
+            } : null);
+            refreshTrashCount();
         }
 
         function closeCurrentDataset() {
@@ -10071,8 +10177,9 @@
             // (Praktisch kann ein Nutzer mit reinen Leserechten gar keine Neuanlage
             // erzeugen; die Pruefung steht hier trotzdem, damit diese Funktion auch
             // fuer sich genommen korrekt ist und nicht auf diese Annahme baut.)
+            titleField.readOnly = !canWrite();
             if (!canWrite()) {
-                titleField.disabled = true;
+                titleField.disabled = false; // markieren und kopieren bleibt moeglich
                 return;
             }
             titleField.disabled = !(entry && entry._isNew) && !isAdminLevelActive;

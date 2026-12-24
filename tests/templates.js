@@ -38,6 +38,7 @@ const context = vm.createContext({
     currentConfig: null,
     loadConfigReadOnly: () => config,
     createUserError: (message) => Object.assign(new Error(message), { isUserError: true }),
+    requireElevatedSession: async () => context.requireAdminSession(),
     requireAdminSession: async () => {
         if (!adminUnlocked) throw new Error('Für diese Aktion ist ein aktives Admin Level erforderlich.');
     },

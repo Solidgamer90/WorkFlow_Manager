@@ -27,8 +27,10 @@ app.whenReady().then(async () => {
         for (const name of ['anna', 'ben', 'carl']) await addAccount(name);
 
         let admin = false;
+        const readOnly = new Set();
+        let rightsBroken = false;
         const context = vm.createContext({
-            ipcMain, console, Buffer, chatDb, accountsDb, dbFunctions: db_, databaseKey: key, currentConfig: {},
+            ipcMain, console, Buffer, db: null, chatDb, accountsDb, dbFunctions: db_, databaseKey: key, currentConfig: {},
             me: 'anna',
             getCurrentUsername: () => context.me,
             loadConfigReadOnly: () => ({ chatEnabled: true }),
@@ -37,11 +39,20 @@ app.whenReady().then(async () => {
                 if (!row) throw new Error('Konto nicht gefunden.');
                 return row;
             },
+            userRights: { getAccountRights: (db, row) => ({ canWrite: !readOnly.has(row.username) }) },
+            getOwnAccountRights: async () => {
+                if (rightsBroken) throw new Error('disk I/O error');
+                return { canWrite: !readOnly.has(context.me) };
+            },
+            createUserError: (message) => new Error(message),
             requireAdminSession: async () => { if (!admin) throw new Error('Admin Level erforderlich'); },
             assertPasswordLength: () => {}, saveAccountRights: async () => {},
             safeDbCall: async (fn) => { try { return { success: true, data: await fn() }; } catch (e) { return { success: false, error: e.message }; } }
         });
         const source = fs.readFileSync(path.join(__dirname, '..', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+        for (const name of ['canUseChat', 'requireChatAccess']) {
+            vm.runInContext(source.match(new RegExp(`async function ${name}\\([\\s\\S]*?\\n\\}`))[0], context);
+        }
         for (const channel of ['chat:list', 'chat:send', 'chat:users', 'chat:markRead', 'chat:deleteDirect', 'chat:clear', 'accounts:create']) {
             const match = source.match(new RegExp(`ipcMain\\.handle\\('${channel}'[\\s\\S]*?\\n\\}\\);`));
             assert.ok(match, `Handler ${channel} nicht gefunden`);
@@ -364,6 +375,30 @@ app.whenReady().then(async () => {
                 return [activeChatTab, chatCollapsed, lastSeenChatMessageId === seen, lastSeenChatMessageId < latestChatMessageId];`);
             assert.deepEqual(r, ['ben', false, true, true]);
             assert.deepEqual((await state()).texts.slice(-1), ['privat']);
+        });
+
+        await test('Nur Leserechte: kein Chat, Symbol ausgeblendet, nicht waehlbar', async () => {
+            readOnly.add('ben');
+            const users = () => page(`return (await electronAPI.chat.users()).data`);
+            assert.ok(!(await users()).includes('ben'));
+            const direct = await page(`return await electronAPI.chat.send({ kuerzel: 'anna', message: 'hallo', partner: 'ben' })`);
+            assert.equal(direct.success, false, 'offener Direktchat an ein Konto mit Leserechten');
+            assert.match(direct.error, /nur Leserechte/);
+            await login('ben');
+            assert.equal(await page(`return document.getElementById('chatHeaderBtn').classList.contains('hidden')`), true);
+            assert.equal(await page(`return (await electronAPI.chat.send({ message: 'x' })).success`), false);
+            assert.equal((await page(`return await electronAPI.chat.list()`)).data.enabled, false);
+            readOnly.clear();
+        });
+
+        await test('Rechte kurz nicht lesbar: Chat bleibt offen', async () => {
+            await login('anna');
+            await page('if (chatCollapsed) toggleChatCollapse(); await loadChatMessages();');
+            rightsBroken = true;
+            const look = `await loadChatMessages(); return [chatCollapsed, document.getElementById('chatHeaderBtn').classList.contains('hidden')]`;
+            assert.deepEqual(await page(look), [false, false]);
+            rightsBroken = false;
+            assert.deepEqual(await page(look), [false, false]);
         });
 
         await test('Keine Skriptfehler', async () => assert.deepEqual(errors.filter(e => !/Security|ERR_FILE/.test(e)), []));

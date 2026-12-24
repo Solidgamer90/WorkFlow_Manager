@@ -165,12 +165,12 @@ app.whenReady().then(async () => {
             assertNotLastAdmin: async () => {},
             saveAccountRights: async () => {},
             loggedInUsername: 'alice', loggedInIsAdminAccount: true,
-            adminSessionUnlocked: false, adminSessionSource: null,
+            adminSessionUnlocked: false, adminSessionSource: null, leadSessionActive: false,
             createUserError: message => new Error(message),
             safeDbCall: async fn => { try { return { success: true, data: await fn() }; }
                 catch (error) { return { success: false, error: error.message }; } },
             ipcMain: { handle: (name, fn) => { handlers[name] = fn; } } });
-        for (const name of ['clearAdminSession', 'refreshLoggedInAdminAccountStatus', 'requireAdminSession']) {
+        for (const name of ['clearAdminSession', 'refreshLoggedInAdminAccountStatus', 'requireAdminSession', 'requireElevatedSession', 'hasElevatedSession']) {
             vm.runInContext(main.match(new RegExp(`(?:async )?function ${name}\\(\\) \\{[\\s\\S]*?\\n\\}`))[0], context);
         }
         vm.runInContext(main.match(/ipcMain\.handle\('admin:autoUnlock'[\s\S]*?\n\}\);/)[0], context);

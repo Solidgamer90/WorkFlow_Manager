@@ -20,6 +20,7 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Chat (abschaltbar): Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten
 - PDF-Export und Druck
 - Nutzerkonten mit Passwort, Datenbank AES-256-verschlüsselt (SQLCipher)
+- Rollen je Konto: Schreibrechte, Teamleitung (Admin-Funktionen der Startseite) oder Adminlevel
 - Automatische, verschlüsselte Backups
 - Updates ohne Installer, im Normalfall über GitHub
 

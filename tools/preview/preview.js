@@ -115,7 +115,7 @@ function createWindow() {
     });
 
     const page = startupMode ? 'startup.html' : 'workflow-manager.html';
-    const load = () => win.loadFile(path.join(ROOT, page), theme === 'dark' ? { query: { theme: 'dark' } } : undefined);
+    const load = () => win.loadFile(path.join(ROOT, page), { query: { version: require('../../package.json').version, ...(theme === 'dark' ? { theme: 'dark' } : {}) } });
 
     if (!startupMode) {
         win.webContents.on('did-finish-load', () => {

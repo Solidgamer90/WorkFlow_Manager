@@ -22,7 +22,7 @@ const META_ADMIN_PASSWORD = 'adminPasswordHash';
 const META_UPDATE_SOURCE = 'updateSource';
 // Gilt, solange kein Admin die Update-Quelle umgestellt hat: 'github' oder 'folder' (Netzlaufwerk).
 const DEFAULT_UPDATE_SOURCE = 'github';
-const NO_RIGHTS = Object.freeze({ isAdmin: false, canWrite: false, confirmed: false });
+const NO_RIGHTS = Object.freeze({ isAdmin: false, canWrite: false, isLead: false, confirmed: false });
 
 function ensureSchema(db) {
     db.exec(`
@@ -35,6 +35,11 @@ function ensureSchema(db) {
         );
         CREATE TABLE IF NOT EXISTS account_rights_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     `);
+    // Teamleitung (seit 4.4.0): Admin-Funktionen der Startseite ohne Einstellungen.
+    // Aeltere Versionen kennen die Spalte nicht, dort zaehlt nur das Schreibrecht.
+    if (!db.prepare('PRAGMA table_info(account_rights)').all().some(c => c.name === 'is_lead')) {
+        db.exec('ALTER TABLE account_rights ADD COLUMN is_lead INTEGER NOT NULL DEFAULT 0');
+    }
 }
 
 function getMeta(db, key) {
@@ -60,11 +65,13 @@ function accountFingerprint(account) {
     return crypto.createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 }
 
-function upsert(db, account, { isAdmin, canWrite }) {
+function upsert(db, account, { isAdmin, canWrite, isLead }) {
     db.prepare(`
-        INSERT OR REPLACE INTO account_rights (username, is_admin, can_write, fingerprint, updated_at)
-        VALUES (?, ?, ?, ?, ?)
-    `).run(cleanName(account.username), isAdmin ? 1 : 0, canWrite ? 1 : 0, accountFingerprint(account), new Date().toISOString());
+        INSERT OR REPLACE INTO account_rights (username, is_admin, can_write, is_lead, fingerprint, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?)
+    `).run(cleanName(account.username), isAdmin ? 1 : 0, canWrite ? 1 : 0,
+        // Nie zusammen mit Adminlevel, nie ohne Schreibrecht
+        isLead && canWrite && !isAdmin ? 1 : 0, accountFingerprint(account), new Date().toISOString());
 }
 
 // { isAdmin, canWrite, confirmed } fuer eine volle Zeile aus accounts.sqlite.
@@ -72,18 +79,26 @@ function getAccountRights(db, account) {
     if (!db || !account) return NO_RIGHTS;
     const row = db.prepare('SELECT * FROM account_rights WHERE username = ?').get(cleanName(account.username));
     if (!row || row.fingerprint !== accountFingerprint(account)) return NO_RIGHTS;
-    return { isAdmin: !!row.is_admin, canWrite: !!row.can_write, confirmed: true };
+    return { isAdmin: !!row.is_admin, canWrite: !!row.can_write, isLead: !!row.is_lead, confirmed: true };
 }
 
-// Setzt Adminlevel und/oder Schreibrecht und bestaetigt dabei den aktuellen
+// Setzt Adminlevel, Teamleitung und/oder Schreibrecht und bestaetigt dabei den aktuellen
 // Stand der Kontozeile. Nicht uebergebene Werte bleiben; bei einem nicht
 // bestaetigten Konto gelten sie als "aus".
 function setAccountRights(db, account, changes) {
     db.transaction(() => {
         const current = getAccountRights(db, account);
+        const isAdmin = changes.isAdmin === undefined ? current.isAdmin : changes.isAdmin;
+        if (changes.isLead && isAdmin) {
+            const err = new Error('Ein Konto kann nicht gleichzeitig Adminlevel und Teamleitung haben.');
+            err.isUserError = true;
+            throw err;
+        }
         upsert(db, account, {
-            isAdmin: changes.isAdmin === undefined ? current.isAdmin : changes.isAdmin,
-            canWrite: changes.canWrite === undefined ? current.canWrite : changes.canWrite
+            isAdmin,
+            // Teamleitung schliesst Schreibrechte ein
+            canWrite: changes.isLead ? true : (changes.canWrite === undefined ? current.canWrite : changes.canWrite),
+            isLead: changes.isLead === undefined ? current.isLead : changes.isLead
         });
     }).immediate();
 }

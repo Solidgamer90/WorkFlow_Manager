@@ -24,8 +24,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
     adminLogin: (password) => ipcRenderer.invoke('admin:login', password),
     adminLock: () => ipcRenderer.invoke('admin:lock'),
     adminAutoUnlock: () => ipcRenderer.invoke('admin:autoUnlock'),
+    leadSetActive: (active) => ipcRenderer.invoke('lead:setActive', active),
     setTimeTrackingMode: (mode) => ipcRenderer.invoke('config:setTimeTrackingMode', mode),
     setTimeTrackingManualTimestamp: (enabled) => ipcRenderer.invoke('config:setTimeTrackingManualTimestamp', enabled),
+    setTimeTrackingManualOnly: (enabled) => ipcRenderer.invoke('config:setTimeTrackingManualOnly', enabled),
     time: {
         // Eigene Zeiten - fuer jeden Nutzer verfuegbar
         getOwnForEntry: (entryId) => ipcRenderer.invoke('time:getOwnForEntry', entryId),
@@ -184,6 +186,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
         resetPassword: (username, password) => ipcRenderer.invoke('accounts:resetPassword', { username, password }),
         setCanWrite: (username, canWrite) => ipcRenderer.invoke('accounts:setCanWrite', { username, canWrite }),
         setIsAdmin: (username, isAdmin) => ipcRenderer.invoke('accounts:setIsAdmin', { username, isAdmin }),
+        setIsLead: (username, isLead) => ipcRenderer.invoke('accounts:setIsLead', { username, isLead }),
         delete: (username) => ipcRenderer.invoke('accounts:delete', username)
     },
     changeOwnPassword: (oldPassword, newPassword) => ipcRenderer.invoke('account:changeOwnPassword', { oldPassword, newPassword }),

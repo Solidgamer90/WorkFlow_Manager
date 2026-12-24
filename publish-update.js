@@ -187,7 +187,7 @@ if (previous) {
     // Dieselbe Version nochmal ist nur erlaubt, um einen abgebrochenen GitHub-Upload zu wiederholen.
     if (comparison < 0 || (comparison === 0 && !wantGithub)) {
         fail(`Nicht gebaut: Version ${version} ist nicht neuer als die zuletzt gebaute Version ${previous.version}.\n`
-            + 'Erhöhe zuerst die Version in package.json (und APP_VERSION in workflow-manager.html) und baue die App erneut.');
+            + 'Erhöhe zuerst die Version in package.json und baue die App erneut.');
     }
     // Ein geaenderter Schluessel ohne --runtime wuerde ein Update erzeugen, das kein
     // Client installieren kann (Electron/SQLCipher passt nicht zur neuen app.asar).
