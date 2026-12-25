@@ -18,3 +18,4 @@ build-info.json
 /build-and-publish-update.bat
 /publish-update.bat
 /start.bat
+/install.bat
