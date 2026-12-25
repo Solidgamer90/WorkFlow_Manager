@@ -7324,7 +7324,10 @@
             const allowed = canArchiveDatasets();
             const count = selectedDatasetBarcodes.size;
             document.getElementById('allDatasetsSelectHeader').classList.toggle('hidden', !allowed);
-            document.getElementById('allDatasetsArchiveBtn').classList.toggle('hidden', !allowed || count === 0);
+            // Ohne Markierung nur unsichtbar: Der Platz bleibt, die Liste rutscht nicht.
+            const archiveBtn = document.getElementById('allDatasetsArchiveBtn');
+            archiveBtn.classList.toggle('hidden', !allowed);
+            archiveBtn.style.visibility = count === 0 ? 'hidden' : '';
             document.getElementById('allDatasetsArchiveBtnLabel').textContent =
                 `${allDatasetsArchiveView ? 'Dearchivieren' : 'Archivieren'} (${count})`;
             const shownSelected = allDatasetsShown.filter(ds => selectedDatasetBarcodes.has(ds.barcode)).length;

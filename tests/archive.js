@@ -78,7 +78,8 @@ async function testUi() {
         window.T = {
             rows: () => [...document.querySelectorAll('#allDatasetsTableBody tr')].map(tr => tr.querySelector('.font-mono.text-indigo-600').textContent.trim()),
             box: b => [...document.querySelectorAll('#allDatasetsTableBody tr')].find(tr => tr.textContent.includes(b)).querySelector('.dataset-select'),
-            visible: id => !$(id).classList.contains('hidden'),
+            visible: id => !$(id).classList.contains('hidden') && $(id).style.visibility !== 'hidden',
+            top: () => $('allDatasetsTableBody').getBoundingClientRect().top,
             tick: () => new Promise(r => setTimeout(r, 60)),
             search: q => { $('allDatasetsSearchInput').value = q; filterAllDatasetsList(); }
         };`);
@@ -90,13 +91,14 @@ async function testUi() {
 
     r = await page(`isAdminLevelActive = true; await performLoadDataset('BC-1001'); await openAllDatasetsModal();
         const out = { btn0: T.visible('allDatasetsArchiveBtn') };
-        T.box('BC-1001').click(); T.box('BC-1004').parentElement.click();
+        const top = T.top();
+        T.box('BC-1001').click(); out.moved = T.top() - top; T.box('BC-1004').parentElement.click();
         T.search('BC-1002'); T.box('BC-1002').click(); T.search('');
         out.open = T.visible('allDatasetsModal');
         out.label = document.getElementById('allDatasetsArchiveBtnLabel').textContent;
         out.half = document.getElementById('allDatasetsSelectAll').indeterminate;
         return out;`);
-    assert.deepEqual(r, { btn0: false, open: true, label: 'Archivieren (3)', half: true });
+    assert.deepEqual(r, { btn0: false, moved: 0, open: true, label: 'Archivieren (3)', half: true });
     await shot('archiv-markiert.png');
     console.log('PASS: Markieren oeffnet den Datensatz nicht, bleibt beim Suchen erhalten, nur mit Rechten');
 
