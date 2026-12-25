@@ -16,9 +16,9 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Kennung eines Datensatzes nachträglich ändern (mit Adminlevel)
 - Übersicht aller Datensätze mit Fortschritt und Suche über alle Felder
 - Archiv: Datensätze gesammelt archivieren und zurückholen (mit Adminlevel oder Teamleitung)
-- Arbeitspläne per TXT/CSV oder aus einem Vorlagen-Ordner importieren
+- Arbeitspläne als Vorlage im Programm erstellen und ändern oder per TXT/CSV aus einem Vorlagen-Ordner importieren
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
-- Chat (abschaltbar): Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten
+- Chat (abschaltbar, nicht für reine Leserechte): Team-Chat und Direktchats zwischen zwei Nutzern, Datensätze teilen, Meldung bei neuen Nachrichten
 - PDF-Export und Druck
 - Nutzerkonten mit Passwort, Datenbank AES-256-verschlüsselt (SQLCipher)
 - Rollen je Konto: Schreibrechte, Teamleitung (Admin-Funktionen der Startseite) oder Adminlevel
