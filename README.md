@@ -165,6 +165,9 @@ geltenden Vorschriften einzuhalten, z. B. Datenschutz und Mitbestimmung. Die
 Nutzungsvereinbarung im Programm ist eine Vorlage und keine Rechtsberatung.
 Zeiterfassung und Chat lassen sich abschalten.
 
+Das Programm ist ein privates Projekt. Es gibt keinen Anspruch auf Support,
+Fehlerbehebung oder Weiterentwicklung.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Hinweise zu Komponenten Dritter (Electron,

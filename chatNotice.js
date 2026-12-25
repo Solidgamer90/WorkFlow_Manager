@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
+// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 // Eigenes Meldungsfenster unten rechts fuer neue Chatnachrichten (wie in
 // UnitHub). Braucht weder Windows-Benachrichtigungen noch eine Startmenue-
 // Verknuepfung. Geprueft wird im Hauptprozess: Timer im Renderer werden bei

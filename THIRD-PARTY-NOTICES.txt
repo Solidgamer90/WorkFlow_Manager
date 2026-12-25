@@ -1,5 +1,5 @@
 Workflow Manager – Hinweise zu Komponenten Dritter
-Copyright © 2026 Kevin Lutter.
+Copyright © 2026 Solidgamer90.
 Der Workflow Manager selbst steht unter der MIT-Lizenz (siehe LICENSE).
 
 Der Workflow Manager enthält bzw. nutzt die unten aufgeführten Komponenten

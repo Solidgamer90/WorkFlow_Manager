@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
+// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 // Rechte der Nutzerkonten und Admin-Kennwort (seit 3.49.0) in der
 // verschluesselten "Workflow Manager.sqlite".
 //

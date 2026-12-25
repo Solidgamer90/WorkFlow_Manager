@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
+// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 // Preload nur fuer das Meldungsfenster (notice.html, siehe chatNotice.js).
 const { contextBridge, ipcRenderer } = require('electron');
 

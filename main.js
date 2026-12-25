@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Kevin Lutter. MIT-Lizenz, siehe LICENSE.
+// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net } = require('electron');
 const path = require('path');
 const { createChatNotice } = require('./chatNotice.js');
