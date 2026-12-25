@@ -119,6 +119,35 @@ app.whenReady().then(async () => {
             await login('anna');
         });
 
+        await test('Smileys: an der Schreibmarke einfuegen, senden, Escape und Klick daneben', async () => {
+            const r = await page(`const $ = id => document.getElementById(id), o = {}, input = $('chatMessageInput');
+                if (chatCollapsed) toggleChatCollapse();
+                const isOpen = () => $('chatEmojiPanel').offsetHeight > 0;
+                const pick = e => [...document.querySelectorAll('#chatEmojiPanel button')].find(b => b.textContent === e).click();
+                const esc = () => input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+                const top = () => [$('chatMessagesList').getBoundingClientRect().height, input.getBoundingClientRect().top].join();
+                const before = top();
+                $('chatEmojiBtn').click(); o.auf = [isOpen(), before === top(), document.activeElement.id];
+                const box = $('chatEmojiPanel').getBoundingClientRect(), list = $('chatMessagesList').getBoundingClientRect();
+                o.passt = box.top >= list.top && box.left >= list.left - 1 && box.right <= list.right + 1;
+                input.value = 'Hallo Ben'; input.setSelectionRange(5, 5);
+                pick('👍'); pick('😀'); o.text = input.value; o.bleibtOffen = isOpen();
+                esc(); o.escape = [isOpen(), chatCollapsed];
+                $('chatEmojiBtn').click(); $('chatMessagesList').click(); o.daneben = isOpen();
+                $('chatEmojiBtn').click(); await sendChatMessage(); await pause();
+                o.gesendet = [isOpen(), input.value, document.querySelector('#chatMessagesList > div:last-child .text-gray-700').textContent];
+                $('chatEmojiBtn').click(); input.value = 'x'.repeat(499); input.setSelectionRange(499, 499);
+                pick('👍'); o.voll = input.value.length;
+                input.value = ''; esc(); esc(); o.zweitesEscape = chatCollapsed;
+                return o;`);
+            assert.deepEqual(r, {
+                auf: [true, true, 'chatMessageInput'], passt: true, text: 'Hallo👍😀 Ben', bleibtOffen: true,
+                escape: [false, false], daneben: false, gesendet: [false, '', 'Hallo👍😀 Ben'], voll: 499, zweitesEscape: true
+            });
+            await db_.clearChat(chatDb);
+            await login('anna');
+        });
+
         await test('Hinweis zur Vertraulichkeit: Klick auf das i zeigt ihn, ohne etwas zu verschieben', async () => {
             const r = await page(`const $ = id => document.getElementById(id);
                 if (chatCollapsed) toggleChatCollapse();

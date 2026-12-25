@@ -42,7 +42,7 @@ const source = [
         'tryLoginWithCredentials', 'createUserError', 'clearAdminSession', 'refreshLoggedInAdminAccountStatus',
         'requireAdminSession', 'requireWriteAccess', 'getUpdateSource'].map(sliceFunction),
     ...['admin:login', 'admin:autoUnlock', 'admin:changePassword', 'accounts:list', 'accounts:create',
-        'accounts:resetPassword', 'accounts:setCanWrite', 'accounts:setIsAdmin', 'accounts:delete',
+        'accounts:resetPassword', 'accounts:setCanWrite', 'accounts:setIsAdmin', 'accounts:setIsLead', 'accounts:delete',
         'account:changeOwnPassword', 'config:setUpdateSource'].map(sliceHandler)
 ].join('\n');
 
@@ -248,6 +248,21 @@ app.whenReady().then(async () => {
         await chef.ok('admin:changePassword', 'neues-kennwort');
         await chef.ok('accounts:setIsAdmin', { username: 'neu', isAdmin: true });
         assert.equal((await chef.ok('accounts:setIsAdmin', { username: 'chef', isAdmin: false })).currentSessionLocked, true);
+        // Eigenes Adminlevel in einem Schritt gegen Teamleitung tauschen und zurueck
+        const own = await start('neu', 'passwort-5');
+        const ownRights = () => userRights.getAccountRights(byPassword.context.db, accountsDb.prepare("SELECT * FROM accounts WHERE username = 'neu'").get());
+        await own.fails(/letzte Konto mit Adminlevel/, 'accounts:setIsLead', { username: 'neu', isLead: true });
+        await byPassword.ok('accounts:setIsAdmin', { username: 'chef', isAdmin: true });
+        assert.equal((await own.ok('accounts:setIsLead', { username: 'neu', isLead: true })).currentSessionLocked, true);
+        assert.deepEqual([ownRights().isAdmin, ownRights().isLead, ownRights().canWrite], [false, true, true]);
+        assert.deepEqual([own.context.adminSessionUnlocked, own.context.loggedInIsLeadAccount, own.context.leadSessionActive], [false, true, true]);
+        assert.equal(accountsDb.prepare("SELECT is_admin FROM accounts WHERE username = 'neu'").get().is_admin, 0, 'Kopie fuer aeltere Versionen');
+        await own.fails(/Admin Level/, 'accounts:setIsLead', { username: 'neu', isLead: false });
+        await own.ok('admin:login', 'neues-kennwort');
+        assert.equal((await own.ok('accounts:setIsAdmin', { username: 'neu', isAdmin: true })).currentSessionLocked, false);
+        assert.deepEqual([ownRights().isAdmin, ownRights().isLead, own.context.loggedInIsLeadAccount, own.context.leadSessionActive], [true, false, false, false]);
+        await byPassword.ok('accounts:setIsAdmin', { username: 'chef', isAdmin: false });
+        console.log('PASS: own admin level can be swapped for team lead and back');
         // Letztes Konto ueberhaupt
         await byPassword.ok('accounts:delete', 'chef');
         await byPassword.fails(/letzte verbleibende Konto/, 'accounts:delete', 'neu');

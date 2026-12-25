@@ -351,6 +351,11 @@
         body > header > :first-child { justify-self: start; }
         body > header > :last-child { grid-column: 3; justify-self: end; white-space: nowrap; }
         body > header > :last-child > *, body > header > :last-child svg { flex-shrink: 0; max-width: none; }
+        /* Kopfzeile rechts (wie HintHub): alle Knoepfe gleich hoch wie die Nutzer-Pille */
+        #chatHeaderBtn, #darkModeToggle, #adminLevelBtn, #leadLevelBtn, #settingsBtn, #userMenuBtn, #readOnlyBadge { height: 2.25rem; box-sizing: border-box; }
+        /* Verbindungsanzeige: Punkt unten rechts auf dem DB-Icon, Ring in Kopfzeilenfarbe */
+        #dbStatusIndicator { position: relative; display: inline-flex; margin-right: 4px; }
+        #dbStatusDot { position: absolute; right: -4px; bottom: -3px; width: 0.5rem; height: 0.5rem; box-shadow: 0 0 0 2px #1e293b; }
 
         input[type="checkbox"], input[type="radio"] { accent-color: #2563eb !important; }
 
@@ -380,6 +385,13 @@
         #chatUserList { margin-top: 0.375rem; }
         #chatUserList p { padding: 0.3rem 0.6rem; }
         #chatPanelContainer.chat-on-top { z-index: 55; }
+        /* Smiley-Auswahl: schwebt ueber den Nachrichten, verschiebt nichts */
+        #chatInputRow { position: relative; }
+        #chatMessageInput { min-width: 0; }
+        #chatEmojiPanel:not(.hidden) { display: grid; grid-template-columns: repeat(8, 1fr); gap: 2px; position: absolute; bottom: calc(100% + 0.375rem); left: 0; right: 0; z-index: 10; padding: 0.375rem; border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22); }
+        #chatEmojiPanel button { padding: 0.25rem 0; font-size: 1.25rem; line-height: 1.75rem; font-family: "Segoe UI Emoji", sans-serif; }
+        #chatEmojiPanel button:hover, #chatEmojiPanel button:focus-visible { background: rgba(37, 99, 235, 0.14); }
+        body.dark #chatEmojiPanel { border-color: #475569; background: #1e293b; }
         #chatNewBadge { position: absolute; top: -5px; right: -5px; min-width: 1.1rem; padding: 0 0.3rem; border-radius: 9999px; background: #ef4444; color: #ffffff; font-size: 0.6875rem; font-weight: 700; line-height: 1.1rem; text-align: center; }
     </style>
 </head>
@@ -418,32 +430,11 @@
         </div>
         <div id="headerInfoText" class="font-bold text-lg header-center-text"></div>
         <div class="flex gap-2 items-center">
-            <!-- Nutzer-Menue: Initialen-Kreis + Name, Klick oeffnet Passwort aendern / Abmelden -->
-            <div class="relative" id="userMenuWrap">
-                <button type="button" id="userMenuBtn" onclick="event.stopPropagation(); toggleUserMenu()" aria-haspopup="true" aria-expanded="false"
-                        title="Angemeldeter Nutzer (wird für die Protokollierung von Änderungen verwendet) - Klicken für Passwort ändern und Abmelden"
-                        class="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 rounded-full transition text-sm" style="padding: 0.25rem 0.75rem 0.25rem 0.25rem;">
-                    <span id="userMenuInitial" class="flex items-center justify-center rounded-full font-bold text-white" style="width: 1.75rem; height: 1.75rem; background: #1c90f8;">?</span>
-                    <span id="windowsUsernameDisplay" class="text-white truncate" style="max-width: 9rem;">–</span>
-                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-300"></i>
-                </button>
-                <div id="userMenuDropdown" class="user-menu hidden absolute mt-2 bg-slate-800 border rounded-lg overflow-hidden text-sm">
-                    <button type="button" onclick="closeUserMenu(); openChangePasswordModal()" class="user-menu-item w-full flex items-center gap-2 px-3 py-2 transition text-left">
-                        <i data-lucide="key" class="w-4 h-4"></i> Passwort ändern
-                    </button>
-                    <button type="button" onclick="closeUserMenu(); logoutAccount()" title="Meldet dieses Konto ab und zeigt das Anmelde-Fenster erneut an" class="user-menu-item w-full flex items-center gap-2 px-3 py-2 text-red-400 hover:text-red-300 transition text-left">
-                        <i data-lucide="log-out" class="w-4 h-4"></i> Abmelden
-                    </button>
-                </div>
-            </div>
-            <span id="readOnlyBadge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold bg-orange-100 text-orange-800 border border-orange-200"
-                  title="Nur Leserechte - Änderungen sind nicht möglich. Freischalten über die Einstellungen oder einen Neustart der App.">
-                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Nur Leserechte
+            <!-- Punkt auf dem Icon: gruen = verbunden, rot = nicht erreichbar, siehe checkDbHealth() -->
+            <span id="dbStatusIndicator" title="Datenbank-Verbindung wird geprüft...">
+                <i data-lucide="database" class="w-4 h-4 text-gray-300"></i>
+                <span id="dbStatusDot" class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>
             </span>
-            <div id="dbStatusIndicator" title="Datenbank-Verbindung wird geprüft..." class="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-medium bg-slate-700 text-gray-300">
-                <i data-lucide="database" class="w-3.5 h-3.5"></i>
-                <span class="w-1.5 h-1.5 rounded-full bg-gray-400" id="dbStatusDot"></span>
-            </div>
             <button id="chatHeaderBtn" onclick="toggleChatCollapse()" title="Team-Chat" aria-label="Team-Chat" class="hidden flex items-center bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition" style="position:relative;">
                 <i data-lucide="message-circle" class="w-4 h-4"></i>
                 <span id="chatNewBadge" class="hidden" title="Neue Nachrichten"></span>
@@ -466,6 +457,28 @@
                     class="flex items-center bg-slate-700 hover:bg-slate-600 px-3 py-2 rounded transition">
                 <i data-lucide="settings" class="w-4 h-4"></i>
             </button>
+            <span id="readOnlyBadge" class="hidden items-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold bg-orange-100 text-orange-800 border border-orange-200"
+                  title="Nur Leserechte - Änderungen sind nicht möglich. Freischalten über die Einstellungen oder einen Neustart der App.">
+                <i data-lucide="lock" class="w-3.5 h-3.5"></i> Nur Leserechte
+            </span>
+            <!-- Nutzer-Menue: Initialen-Kreis + Name, Klick oeffnet Passwort aendern / Abmelden -->
+            <div class="relative" id="userMenuWrap">
+                <button type="button" id="userMenuBtn" onclick="event.stopPropagation(); toggleUserMenu()" aria-haspopup="true" aria-expanded="false"
+                        title="Angemeldeter Nutzer (wird für die Protokollierung von Änderungen verwendet) - Klicken für Passwort ändern und Abmelden"
+                        class="flex items-center gap-2 bg-slate-700 hover:bg-slate-600 rounded-full transition text-sm" style="padding: 0.25rem 0.75rem 0.25rem 0.25rem;">
+                    <span id="userMenuInitial" class="flex items-center justify-center rounded-full font-bold text-white" style="width: 1.75rem; height: 1.75rem; background: #1c90f8;">?</span>
+                    <span id="windowsUsernameDisplay" class="text-white truncate" style="max-width: 9rem;">–</span>
+                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-gray-300"></i>
+                </button>
+                <div id="userMenuDropdown" class="user-menu hidden absolute mt-2 bg-slate-800 border rounded-lg overflow-hidden text-sm">
+                    <button type="button" onclick="closeUserMenu(); openChangePasswordModal()" class="user-menu-item w-full flex items-center gap-2 px-3 py-2 transition text-left">
+                        <i data-lucide="key" class="w-4 h-4"></i> Passwort ändern
+                    </button>
+                    <button type="button" onclick="closeUserMenu(); logoutAccount()" title="Meldet dieses Konto ab und zeigt das Anmelde-Fenster erneut an" class="user-menu-item w-full flex items-center gap-2 px-3 py-2 text-red-400 hover:text-red-300 transition text-left">
+                        <i data-lucide="log-out" class="w-4 h-4"></i> Abmelden
+                    </button>
+                </div>
+            </div>
         </div>
     </header>
 
@@ -510,10 +523,14 @@
             <div id="chatMessagesList" class="flex-1 overflow-y-auto space-y-1.5 text-sm border border-gray-100 rounded p-2 bg-gray-50">
                 <!-- Nachrichten werden hier per JS eingefuegt -->
             </div>
-            <div class="flex gap-2 mt-2">
+            <div id="chatInputRow" class="flex gap-2 mt-2">
+                <div id="chatEmojiPanel" class="hidden" onkeydown="handleChatEmojiKey(event)"></div>
                 <input type="text" id="chatMessageInput" placeholder="Nachricht schreiben..." maxlength="500"
                        class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
-                       onkeypress="handleChatEnter(event)" onkeydown="if(event.key === 'Escape') toggleChatCollapse()" onfocus="markChatAsRead()">
+                       onkeypress="handleChatEnter(event)" onkeydown="handleChatEmojiKey(event) || (event.key === 'Escape' && toggleChatCollapse())" onfocus="markChatAsRead()">
+                <button type="button" id="chatEmojiBtn" onclick="toggleChatEmojiPanel()" onkeydown="handleChatEmojiKey(event)" title="Smiley einfügen" aria-label="Smiley einfügen" aria-expanded="false" class="text-gray-400 hover:text-gray-600 transition flex-shrink-0">
+                    <i data-lucide="smile" class="w-5 h-5"></i>
+                </button>
                 <button onclick="sendChatMessage()" class="bg-purple-600 hover:bg-purple-700 text-white px-4 py-1.5 rounded text-sm flex items-center gap-1 transition flex-shrink-0">
                     <i data-lucide="send" class="w-4 h-4"></i>
                 </button>
@@ -4852,23 +4869,21 @@
 
                 const leadLabel = document.createElement('label');
                 leadLabel.className = "flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer";
-                leadLabel.title = "Admin-Funktionen auf der Startseite, Einstellungen nur mit Admin-Kennwort. Nicht zusammen mit Adminlevel.";
+                leadLabel.title = "Admin-Funktionen auf der Startseite, Einstellungen nur mit Admin-Kennwort. Ersetzt das Adminlevel.";
                 const leadCheckbox = document.createElement('input');
                 leadCheckbox.type = 'checkbox';
                 leadCheckbox.dataset.role = 'lead';
                 leadCheckbox.checked = !!row.is_lead;
-                leadCheckbox.disabled = !!row.is_admin;
                 leadCheckbox.onchange = () => toggleAccountIsLead(row.username, leadCheckbox.checked);
                 leadLabel.appendChild(leadCheckbox);
                 leadLabel.appendChild(document.createTextNode('Teamleitung'));
 
                 const adminLabel = document.createElement('label');
                 adminLabel.className = "flex items-center gap-1.5 text-xs text-gray-600 cursor-pointer";
-                adminLabel.title = "Meldet sich dieses Konto an, wird das Admin Level automatisch entsperrt (ohne Admin-Passwort).";
+                adminLabel.title = "Meldet sich dieses Konto an, wird das Admin Level automatisch entsperrt (ohne Admin-Passwort). Ersetzt die Teamleitung.";
                 const adminCheckbox = document.createElement('input');
                 adminCheckbox.type = 'checkbox';
                 adminCheckbox.checked = !!row.is_admin;
-                adminCheckbox.disabled = !!row.is_lead;
                 adminCheckbox.dataset.role = 'admin';
                 adminCheckbox.onchange = () => toggleAccountIsAdmin(row.username, adminCheckbox.checked);
                 adminLabel.appendChild(adminCheckbox);
@@ -5042,14 +5057,47 @@
             await loadUserAccounts(); // ohne Schreibrecht entfaellt die Teamleitung
         }
 
-        async function toggleAccountIsLead(username, isLead) {
+        function isOwnAccount(username) {
+            return username === (ownWindowsUsername || '').toLowerCase();
+        }
+
+        // Wer sich selbst das Adminlevel nimmt, verlaesst die Einstellungen - vorher
+        // nach ungespeicherten Aenderungen fragen.
+        function guardOwnAdminLoss(username, losesAdmin, proceedFn) {
+            if (!losesAdmin || !isOwnAccount(username)) return proceedFn();
+            if (getDirtySettingsSections().length) loadUserAccounts(); // Haken zurueck, falls abgebrochen wird
+            return guardUnsavedSettings(proceedFn);
+        }
+
+        function toggleAccountIsLead(username, isLead) {
+            return guardOwnAdminLoss(username, isLead, () => saveAccountIsLead(username, isLead));
+        }
+
+        async function saveAccountIsLead(username, isLead) {
             const result = await window.electronAPI.accounts.setIsLead(username, isLead);
+            if (result.success && isOwnAccount(username)) {
+                isLeadAccount = isLead;
+                if (isLead) hasWriteAccess = true;
+                if (result.data && result.data.currentSessionLocked) {
+                    // Adminlevel gegen Teamleitung getauscht: weiter auf der Startseite
+                    onAdminLevelDeactivated();
+                    switchView('main');
+                    onAdminLevelActivated();
+                    showToast('Du bist jetzt Teamleitung. Die Einstellungen öffnest du mit dem Admin-Kennwort.', 6000);
+                    return;
+                }
+                updateAdminLevelUI();
+            }
             showToast(!result.success ? result.error
                 : (isLead ? `"${username}" hat jetzt Teamleitungsrechte.` : `"${username}" hat keine Teamleitungsrechte mehr.`));
             await loadUserAccounts(); // Haken und Sperren auf den gespeicherten Stand
         }
 
-        async function toggleAccountIsAdmin(username, isAdmin) {
+        function toggleAccountIsAdmin(username, isAdmin) {
+            return guardOwnAdminLoss(username, !isAdmin, () => saveAccountIsAdmin(username, isAdmin));
+        }
+
+        async function saveAccountIsAdmin(username, isAdmin) {
             const result = await window.electronAPI.accounts.setIsAdmin(username, isAdmin);
             if (!result.success) {
                 showToast(result.error);
@@ -5060,11 +5108,16 @@
             // hat main.js die Sitzung sofort gesperrt. Den sichtbaren Zustand
             // im selben Moment nachziehen. Bei einer Kennwort-Sitzung bleibt
             // currentSessionLocked false und das Admin Level bewusst aktiv.
+            if (isOwnAccount(username) && isAdmin) isLeadAccount = false; // Adminlevel ersetzt die Teamleitung
             if (result.data && result.data.currentSessionLocked) {
                 onAdminLevelDeactivated();
+                switchView('main');
+                showToast('Du hast kein Adminlevel mehr. Die Einstellungen öffnest du mit dem Admin-Kennwort.', 6000);
+                return;
             }
+            if (isOwnAccount(username)) updateAdminLevelUI();
             showToast(isAdmin ? `"${username}" hat jetzt automatisch Admin Level beim Anmelden.` : `"${username}" hat kein automatisches Admin Level mehr.`);
-            await loadUserAccounts(); // Haken "Teamleitung" sperren bzw. freigeben
+            await loadUserAccounts(); // Haken "Teamleitung" nachziehen
         }
 
         let accountUsernameToDelete = null;
@@ -6462,8 +6515,8 @@
         }
 
         // Statusauswahl je Art des Arbeitsschrittes (seit 3.44.8, Admin Bereich
-        // "Auswahl für Master / Slave / Normal / alle"). "alle" gilt fuer jeden
-        // Arbeitsschritt, Master und Slave nur fuer die jeweilige Rolle,
+        // "Auswahl für: Master / Slave / Normal"). visible_for_all = alle drei
+        // Haken, der Status gilt dann fuer jeden Arbeitsschritt, Master und Slave nur fuer die jeweilige Rolle,
         // "Normal" fuer Schritte ohne Rolle (weder Master noch Slave). Fehlt
         // das Flag (aeltere Daten), gilt der Status wie bisher ueberall.
         function isStatusAvailableForRole(status, role) {
@@ -6750,6 +6803,23 @@
             return windowsUsername;
         }
 
+        // Das Statusfeld ist immer so breit wie der laengste Status ueberhaupt. Sonst
+        // richtet es sich nach den angebotenen, und Master/Slave daneben rutschen beim
+        // Anklicken weg. Gemessen an einer Kopie, weil das Feld ausgeblendet sein kann.
+        let statusSelectWidthFor = null;
+        function fixStatusSelectWidth(select) {
+            const names = JSON.stringify(statusOptions.map(s => s.name));
+            if (names === statusSelectWidthFor) return;
+            const probe = select.cloneNode(false);
+            probe.removeAttribute('id');
+            probe.style.cssText = 'position:fixed; visibility:hidden;';
+            statusOptions.forEach(s => probe.appendChild(new Option(s.name)));
+            document.body.appendChild(probe);
+            select.style.minWidth = `${Math.ceil(probe.getBoundingClientRect().width)}px`;
+            probe.remove();
+            statusSelectWidthFor = names;
+        }
+
         function renderStatusSelect(desiredValue) {
             // Baut die Auswahlliste im Editor neu auf, versucht aber den
             // gewünschten/aktuellen Wert (falls noch vorhanden) beizubehalten.
@@ -6786,6 +6856,7 @@
                 select.insertBefore(opt, select.firstChild);
                 select.value = 'NEUANLAGE';
             }
+            fixStatusSelectWidth(select);
             applyStatusFieldLock(currentEntry);
         }
 
@@ -6936,32 +7007,34 @@
                 masterRow.appendChild(historyLabel);
 
                 // --- Vierte Zeile: Statusauswahl je Art des Arbeitsschrittes
-                // (seit 3.44.8). "alle" = bei jedem Arbeitsschritt, Master/Slave
-                // nur bei der jeweiligen Rolle, "Normal" nur bei Schritten ohne
-                // Rolle. Mindestens eine Box bleibt aktiv:
+                // (seit 3.44.8). Master/Slave = nur bei der jeweiligen Rolle,
+                // "Normal" = bei Schritten ohne Rolle. Alle drei Haken zusammen
+                // werden als visible_for_all gespeichert (eigener Haken "alle"
+                // bis 4.3), aeltere Versionen lesen das weiter. Mindestens eine Box bleibt aktiv:
                 // das Abwaehlen der letzten wird hier abgefangen und zusaetzlich
                 // in db.js (setStatusVisibility) abgelehnt.
                 const visibilityRow = document.createElement('div');
                 visibilityRow.className = "flex items-center gap-6 text-xs text-gray-600 pt-2 border-t border-gray-200";
 
+                const visibilityTitle = document.createElement('span');
+                visibilityTitle.textContent = 'Auswahl für:';
+                visibilityRow.appendChild(visibilityTitle);
+
+                const visibleForAll = status.visible_for_all !== 0;
                 const visibilityChoices = [
-                    { key: 'master', field: 'visible_for_master', text: 'Auswahl für Master',
+                    { key: 'master', field: 'visible_for_master', text: 'Master',
                       title: 'Dieser Status steht bei Master-Arbeitsschritten zur Auswahl.' },
-                    { key: 'slave', field: 'visible_for_slave', text: 'Auswahl für Slave',
+                    { key: 'slave', field: 'visible_for_slave', text: 'Slave',
                       title: 'Dieser Status steht bei Slave-Arbeitsschritten zur Auswahl.' },
-                    { key: 'normal', field: 'visible_for_normal', text: 'Auswahl für Normal',
-                      title: 'Dieser Status steht bei allen Arbeitsschritten zur Auswahl, die weder Master noch Slave sind.' },
-                    { key: 'all', field: 'visible_for_all', text: 'Auswahl für alle',
-                      title: 'Dieser Status steht bei allen Arbeitsschritten zur Auswahl (Normal, Master und Slave).' }
+                    { key: 'normal', field: 'visible_for_normal', text: 'Normal',
+                      title: 'Dieser Status steht bei allen Arbeitsschritten zur Auswahl, die weder Master noch Slave sind.' }
                 ];
                 const visibilityBoxes = {};
                 visibilityChoices.forEach(choice => {
                     const box = document.createElement('input');
                     box.type = "checkbox";
                     box.className = "w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500";
-                    box.checked = choice.key === 'all'
-                        ? status[choice.field] !== 0
-                        : status[choice.field] === 1;
+                    box.checked = visibleForAll || status[choice.field] === 1;
                     visibilityBoxes[choice.key] = box;
 
                     const label = document.createElement('label');
@@ -6980,13 +7053,12 @@
                         const forMaster = visibilityBoxes.master.checked;
                         const forSlave = visibilityBoxes.slave.checked;
                         const forNormal = visibilityBoxes.normal.checked;
-                        const forAll = visibilityBoxes.all.checked;
-                        if (!forMaster && !forSlave && !forNormal && !forAll) {
+                        if (!forMaster && !forSlave && !forNormal) {
                             box.checked = true;
                             showToast('Mindestens eine Auswahl muss aktiv sein.');
                             return;
                         }
-                        setStatusVisibility(status.id, forMaster, forSlave, forNormal, forAll);
+                        setStatusVisibility(status.id, forMaster, forSlave, forNormal);
                     };
                 });
 
@@ -7047,10 +7119,11 @@
             showToast('Einstellung für den Master Status Verlauf gespeichert.');
         }
 
-        // Speichert, bei welcher Art von Arbeitsschritt (Master/Slave/Normal/alle)
+        // Speichert, bei welcher Art von Arbeitsschritt (Master/Slave/Normal)
         // ein Status zur Auswahl steht. Wirkt sofort auf alle Status-Auswahlfelder,
         // bestehende Arbeitsschritte behalten ihren Status.
-        async function setStatusVisibility(id, forMaster, forSlave, forNormal, forAll) {
+        async function setStatusVisibility(id, forMaster, forSlave, forNormal) {
+            const forAll = forMaster && forSlave && forNormal;
             const result = await window.electronAPI.db.setStatusVisibility({ id, forMaster, forSlave, forNormal, forAll });
             if (!result.success) {
                 showToast(result.error);
@@ -11411,6 +11484,60 @@
             }
         }
 
+        // ---------- Smileys ----------
+        const CHAT_EMOJIS = [
+            '😀', '😄', '😂', '😊', '😉', '😍', '😎', '🤩',
+            '🙂', '😅', '😇', '🤔', '😐', '🙄', '😬', '😴',
+            '😕', '😢', '😭', '😡', '😱', '🤯', '🤒', '🤷',
+            '👍', '👎', '👌', '👏', '🙏', '💪', '👋', '🤝',
+            '✅', '❌', '⚠️', '❓', '❗', '⏰', '🔧', '📦',
+            '❤️', '🎉', '🎂', '🎄', '☕', '🍕', '🔥', '🚀'
+        ];
+
+        function setChatEmojiPanel(open) {
+            const panel = document.getElementById('chatEmojiPanel');
+            if (open && !panel.childElementCount) {
+                CHAT_EMOJIS.forEach(emoji => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = emoji;
+                    b.onclick = () => insertChatEmoji(emoji);
+                    panel.appendChild(b);
+                });
+            }
+            panel.classList.toggle('hidden', !open);
+            document.getElementById('chatEmojiBtn').setAttribute('aria-expanded', String(open));
+        }
+
+        function toggleChatEmojiPanel() {
+            setChatEmojiPanel(document.getElementById('chatEmojiPanel').classList.contains('hidden'));
+            document.getElementById('chatMessageInput').focus();
+        }
+
+        // An der Schreibmarke einfuegen; die Auswahl bleibt fuer weitere offen.
+        function insertChatEmoji(emoji) {
+            const input = document.getElementById('chatMessageInput');
+            const { selectionStart: start, selectionEnd: end } = input;
+            // maxlength gilt nur fuers Tippen, nicht fuer Einfuegen per Skript
+            if (input.value.length - (end - start) + emoji.length <= input.maxLength) {
+                input.setRangeText(emoji, start, end, 'end');
+            }
+            input.focus();
+        }
+
+        // Escape schliesst zuerst die Auswahl, erst danach den Chat.
+        function handleChatEmojiKey(event) {
+            if (event.key !== 'Escape' || document.getElementById('chatEmojiPanel').classList.contains('hidden')) return false;
+            setChatEmojiPanel(false);
+            document.getElementById('chatMessageInput').focus();
+            return true;
+        }
+
+        // Klick daneben schliesst (capture: auch bei Knoepfen mit stopPropagation)
+        document.addEventListener('click', event => {
+            if (!event.target.closest('#chatEmojiPanel, #chatEmojiBtn, #chatMessageInput')) setChatEmojiPanel(false);
+        }, true);
+
         let chatCollapsed = true; // Chat-Fenster ist beim App-Start geschlossen
         let chatMessageIds = [];
 
@@ -11418,7 +11545,10 @@
             chatCollapsed = !chatCollapsed;
             const panel = document.getElementById('chatPanelContainer');
             panel.classList.toggle('hidden', chatCollapsed);
-            if (chatCollapsed) panel.classList.remove('chat-on-top');
+            if (chatCollapsed) {
+                panel.classList.remove('chat-on-top');
+                setChatEmojiPanel(false);
+            }
             reportChatView();
             if (chatCollapsed) return;
             markChatAsRead(); // Oeffnen zaehlt als "gelesen"
@@ -11440,6 +11570,7 @@
             // protokollierten Aktionen - seit 3.29.0 ist das immer der
             // eingeloggte Kontoname (siehe resolveIdentity).
             const username = resolveIdentity();
+            setChatEmojiPanel(false);
 
             const partner = activeChatTab;
             const result = await window.electronAPI.chat.send({ kuerzel: username, message, partner });

@@ -3,8 +3,11 @@ Version 4.4.0
 Neu:
 - Teamleitung: Neue Kontorolle mit den Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort.
 - Alle Datensätze: Datensätze lassen sich markieren und archivieren, im Archiv auch wieder zurückholen (Admin Level oder Teamleitung).
+- Chat: Smileys lassen sich über einen Knopf neben dem Eingabefeld einfügen.
 
 Geändert:
+- Kopfzeile: Alle Symbole sind gleich hoch, der Verbindungspunkt sitzt auf dem Datenbank-Symbol, der Nutzername steht ganz rechts.
+- Status-Optionen: „Auswahl für alle“ entfällt, dafür sind Master, Slave und Normal angehakt.
 - Zeiterfassung: Optionen, Abrechnungszeiträume und Exporte liegen jetzt im Fenster „Zeiten“ hinter dem Zahnrad.
 - Chat: Konten mit reinen Leserechten haben keinen Chat.
 - Leserechte: Auch frei änderbare Stammdatenfelder sind gesperrt, Texte lassen sich weiter markieren und kopieren.
@@ -16,6 +19,8 @@ Geändert:
 
 Behoben:
 - Hinweise wie „Konto existiert bereits“ erscheinen nicht mehr als „Datenbankfehler“.
+- Nutzerkonten: „Teamleitung“ und „Adminlevel“ lassen sich direkt gegeneinander tauschen, auch beim eigenen Konto.
+- Arbeitsschritt: „Master“ und „Slave“ verschieben sich beim Anklicken nicht mehr.
 - Anmeldung: Die Tab-Taste springt vom Nutzernamen wieder direkt zum Passwort.
 - Anmeldung: Wer sein Passwort ändert, wird danach weiterhin automatisch angemeldet.
 

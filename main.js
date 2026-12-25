@@ -4338,6 +4338,10 @@ ipcMain.handle('accounts:setIsAdmin', (event, { username, isAdmin }) => {
         // bleibt bewusst gueltig.
         if (account.username === loggedInUsername) {
             loggedInIsAdminAccount = nextIsAdmin;
+            if (nextIsAdmin) { // Adminlevel ersetzt die Teamleitung
+                loggedInIsLeadAccount = false;
+                leadSessionActive = false;
+            }
             if (currentSessionLocked) clearAdminSession();
         }
         return { currentSessionLocked };
@@ -4348,10 +4352,29 @@ ipcMain.handle('accounts:setIsLead', (event, { username, isLead }) => {
     return safeDbCall(async () => {
         await requireAdminSession();
         const account = await requireAccount(username);
-        await saveAccountRights(account, { isLead: !!isLead });
-        // Teamleitung schliesst Schreibrechte ein - Kopie fuer aeltere Versionen nachziehen
-        if (isLead) await dbFunctions.setAccountCanWrite(accountsDb, account.username, true);
-        return true;
+        if (!isLead) {
+            await saveAccountRights(account, { isLead: false });
+        } else {
+            // Ersetzt ein Adminlevel in EINEM Schritt. Einzeln ginge es beim eigenen
+            // Konto nicht: Ohne Adminlevel sind die Einstellungen sofort gesperrt.
+            await assertNotLastAdmin(account);
+            await saveAccountRights(account, { isAdmin: false, isLead: true });
+            // Kopien fuer aeltere Versionen (Teamleitung schliesst Schreibrechte ein)
+            await dbFunctions.setAccountIsAdmin(accountsDb, account.username, false);
+            await dbFunctions.setAccountCanWrite(accountsDb, account.username, true);
+        }
+        if (account.username !== loggedInUsername) return { currentSessionLocked: false };
+
+        // Eigenes Konto: Rolle gilt sofort, nicht erst nach der naechsten Anmeldung.
+        const currentSessionLocked = !!isLead && adminSessionSource === 'account';
+        loggedInIsLeadAccount = !!isLead;
+        leadSessionActive = !!isLead;
+        if (isLead) {
+            loggedInIsAdminAccount = false;
+            loggedInCanWrite = true;
+        }
+        if (currentSessionLocked) clearAdminSession();
+        return { currentSessionLocked };
     });
 });
 

@@ -143,6 +143,39 @@ app.whenReady().then(async () => {
             asksPassword: true, asAdmin: [true, false, true, true], back: [false, true, false, true, true, true, true, true], calls: [false, true]
         });
         console.log('PASS: Kopfzeile, ausgeblendetes Loeschen und OK-Bestaetigung');
+
+        // --- Eigenes Konto umstellen (Einstellungen > Nutzerkonten) ---
+        const swap = await win.webContents.executeJavaScript(`(async () => {
+            const $ = id => document.getElementById(id), sleep = ms => new Promise(r => setTimeout(r, ms));
+            const shown = id => !$(id).classList.contains('hidden');
+            const own = { id: 1, username: 'vorschau', can_write: 1, is_admin: 1, is_lead: 0 };
+            const stub = window.electronAPI;
+            const accounts = { list: async () => ({ success: true, data: [{ ...own }] }),
+                setIsLead: async (u, v) => { own.is_lead = +v; if (v) own.is_admin = 0; return { success: true, data: { currentSessionLocked: v } }; },
+                setIsAdmin: async (u, v) => { own.is_admin = +v; if (v) own.is_lead = 0; return { success: true, data: { currentSessionLocked: !v } }; } };
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'accounts' ? accounts : stub[p] });
+            const box = role => document.querySelector('#userAccountsList input[data-role="' + role + '"]');
+            const settings = async () => { isLeadAccount = false; onAdminLevelActivated(); switchView('admin'); await loadUserAccounts(); await sleep(100); };
+            const look = () => [shown('view-main'), shown('view-admin'), shown('leadLevelBtn'), shown('adminLevelBtn'), isAdminLevelActive, isAdminLoggedIn];
+            await settings();
+            const free = !box('lead').disabled && !box('admin').disabled;
+            box('lead').click(); await sleep(200);
+            const toLead = [look(), own.is_admin, own.is_lead];
+            // Ungespeicherte Einstellungen: erst fragen, nichts umstellen
+            own.is_admin = 1; own.is_lead = 0; await settings();
+            const realDirty = getDirtySettingsSections; getDirtySettingsSections = () => [{ title: 'Test' }];
+            box('lead').click(); await sleep(200);
+            const asked = [shown('settingsUnsavedModal'), own.is_lead, box('lead').checked];
+            $('settingsUnsavedModal').classList.add('hidden'); getDirtySettingsSections = realDirty;
+            box('admin').click(); await sleep(200);
+            const toNormal = [look(), own.is_admin];
+            return { free, toLead, asked, toNormal };
+        })()`);
+        assert.deepEqual(swap, {
+            free: true, toLead: [[true, false, true, false, true, false], 0, 1],
+            asked: [true, 0, false], toNormal: [[true, false, false, true, false, false], 0]
+        });
+        console.log('PASS: Eigenes Adminlevel direkt gegen Teamleitung tauschen');
     } catch (err) { console.error(err); code = 1; }
     app.exit(code);
 });

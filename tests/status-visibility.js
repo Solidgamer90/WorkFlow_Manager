@@ -114,6 +114,22 @@ app.whenReady().then(async () => {
         assert.equal(r.value, 'Erledigt', 'Auswahl faellt auf den gespeicherten Status zurueck');
         pass('Editor: Rollenwechsel filtert das Status-Dropdown neu');
 
+        // Der laengste Status gilt nur fuer normale Schritte: Beim Klick auf
+        // Master/Slave faellt er weg, trotzdem darf nichts verrutschen.
+        r = await page(`
+            const own = statusOptions, $ = id => document.getElementById(id);
+            statusOptions = [...own, { ...own[0], id: 99, name: 'Nur normal, sehr langer Status', visible_for_all: 0, visible_for_normal: 1, visible_for_master: 0, visible_for_slave: 0 }];
+            renderStatusSelect();
+            const spots = () => ['edit_status', 'edit_role_master', 'edit_role_slave', 'saveEntryBtn'].map(id => { const b = $(id).getBoundingClientRect(); return [b.left, b.top, b.width].join(); }).join(' ');
+            const master = $('edit_role_master'), slave = $('edit_role_slave');
+            master.disabled = slave.disabled = false;
+            const seen = [spots()], counts = [$('edit_status').options.length];
+            for (const box of [master, slave, slave]) { box.click(); await new Promise(r => setTimeout(r, 100)); seen.push(spots()); counts.push($('edit_status').options.length); }
+            statusOptions = own; renderStatusSelect();
+            return { different: new Set(seen).size, filtered: counts[1] !== counts[0] || counts[2] !== counts[0], visible: $('edit_status').offsetWidth > 0 };`);
+        assert.deepEqual(r, { different: 1, filtered: true, visible: true });
+        pass('Editor: Master/Slave anklicken verschiebt nichts');
+
         r = await page(`
             __toasts.length = 0;
             pendingQuickStatusChange = null;
@@ -125,19 +141,42 @@ app.whenReady().then(async () => {
 
         r = await page(`
             renderStatusAdmin();
-            const card = [...document.querySelectorAll('#statusOptionsList > div')]
-                .find(c => c.querySelector('input[type=text]').value === 'Freigabe');
-            const boxes = {};
-            card.querySelectorAll('label').forEach(l => { boxes[l.textContent.trim()] = l.querySelector('input'); });
-            const before = { m: boxes['Auswahl für Master'].checked, s: boxes['Auswahl für Slave'].checked, n: boxes['Auswahl für Normal'].checked, a: boxes['Auswahl für alle'].checked };
+            window.__boxes = name => {
+                const card = [...document.querySelectorAll('#statusOptionsList > div')]
+                    .find(c => c.querySelector('input[type=text]').value === name);
+                const all = {};
+                card.querySelectorAll('label').forEach(l => { all[l.textContent.trim()] = l.querySelector('input'); });
+                return all;
+            };
+            window.__checked = name => ['Master', 'Slave', 'Normal'].map(k => __boxes(name)[k].checked);
+            const boxes = __boxes('Freigabe');
+            const before = __checked('Freigabe');
             __toasts.length = 0;
-            boxes['Auswahl für Master'].checked = false;
-            boxes['Auswahl für Master'].onchange();
-            return { before, still: boxes['Auswahl für Master'].checked, toast: __toasts.at(-1) };`);
-        assert.deepEqual(r.before, { m: true, s: false, n: false, a: false });
+            boxes.Master.checked = false;
+            boxes.Master.onchange();
+            return { before, still: boxes.Master.checked, toast: __toasts.at(-1), all: __checked('Offen'),
+                old: Object.keys(boxes).filter(k => k.includes('alle')) };`);
+        assert.deepEqual(r.before, [true, false, false]);
+        assert.deepEqual(r.all, [true, true, true], '"alle" zeigt drei Haken');
+        assert.deepEqual(r.old, [], 'kein eigener Haken "alle"');
         assert.equal(r.still, true, 'letzte aktive Box bleibt gesetzt');
         assert.equal(r.toast, 'Mindestens eine Auswahl muss aktiv sein.');
-        pass('Admin Bereich: vier Checkboxen, letzte aktive laesst sich nicht abwaehlen');
+        pass('Admin Bereich: drei Checkboxen, letzte aktive laesst sich nicht abwaehlen');
+
+        // Haken wegnehmen schraenkt ein, alle drei Haken = "alle" (aeltere Versionen lesen das)
+        r = await page(`
+            const sent = [], stub = window.electronAPI;
+            const dbStub = new Proxy({}, { get: (t, p) => p === 'setStatusVisibility'
+                ? async v => { sent.push([v.forMaster, v.forSlave, v.forNormal, v.forAll]); return { success: true, data: {} }; } : stub.db[p] });
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'db' ? dbStub : stub[p] });
+            const offen = __boxes('Offen'), rueck = __boxes('Rückfrage');
+            offen.Slave.checked = false; offen.Slave.onchange();
+            rueck.Normal.checked = true; rueck.Normal.onchange();
+            await new Promise(r => setTimeout(r, 200));
+            window.electronAPI = stub;
+            return sent;`);
+        assert.deepEqual(r, [[true, false, true, false], [true, true, true, true]]);
+        pass('Admin Bereich: drei Haken werden als "alle" gespeichert');
 
         assert.deepEqual(errors, [], 'keine Konsolenfehler');
         console.log(`\n${passed} Pruefungen bestanden.`);
