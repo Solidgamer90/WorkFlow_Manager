@@ -2803,6 +2803,13 @@ function listTemplateFiles(dir) {
         .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' }));
 }
 
+// Von Hand im alten Windows-Format gespeicherte Dateien: sonst gingen die Umlaute verloren
+function readTemplateText(file) {
+    const data = fs.readFileSync(file);
+    const text = data.toString('utf-8');
+    return text.includes('\uFFFD') ? data.toString('latin1') : text;
+}
+
 ipcMain.handle('templates:chooseDir', async () => {
     try { await requireAdminSession(); } catch (err) { return { success: false, error: err.message }; }
     const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
@@ -2848,7 +2855,49 @@ ipcMain.handle('templates:read', async (event, name) => {
         if (fs.statSync(fullPath).size > TEMPLATE_MAX_BYTES) {
             throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
         }
-        return { success: true, data: { name: fileName, content: fs.readFileSync(fullPath, 'utf-8') } };
+        return { success: true, data: { name: fileName, content: readTemplateText(fullPath) } };
+    } catch (err) {
+        return { success: false, error: err && err.message ? err.message : String(err) };
+    }
+});
+
+// Datei zum Aendern im Vorlagen-Editor oeffnen (Dialog startet im Vorlagen-Ordner).
+ipcMain.handle('templates:open', async () => {
+    try {
+        await requireElevatedSession();
+        const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
+            title: 'Vorlage öffnen',
+            defaultPath: getTemplatesDir() || undefined,
+            filters: [{ name: 'Vorlagen', extensions: ['txt', 'csv'] }],
+            properties: ['openFile']
+        });
+        const file = !result.canceled && result.filePaths && result.filePaths[0];
+        if (!file) return { success: false, canceled: true };
+        if (fs.statSync(file).size > TEMPLATE_MAX_BYTES) throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
+        return { success: true, data: { name: path.basename(file), content: readTemplateText(file) } };
+    } catch (err) {
+        return { success: false, error: err && err.message ? err.message : String(err) };
+    }
+});
+
+// Im Vorlagen-Editor angelegten Arbeitsplan speichern. Den Ort waehlt der
+// Nutzer im Speicherdialog (Vorschlag: Vorlagen-Ordner) - die Oberflaeche
+// bestimmt nie selbst einen Pfad.
+ipcMain.handle('templates:save', async (event, { name, content } = {}) => {
+    try {
+        await requireElevatedSession();
+        const text = String(content || '');
+        if (Buffer.byteLength(text, 'utf-8') > TEMPLATE_MAX_BYTES) throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
+        const fileName = `${String(name || '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/[. ]+$/, '').trim() || 'Vorlage'}.txt`;
+        const dir = getTemplatesDir();
+        const result = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, {
+            title: 'Vorlage speichern',
+            defaultPath: dir ? path.join(dir, fileName) : fileName,
+            filters: [{ name: 'Textdatei', extensions: ['txt'] }]
+        });
+        if (result.canceled || !result.filePath) return { success: false, canceled: true };
+        fs.writeFileSync(result.filePath, text, 'utf-8');
+        return { success: true, data: { filePath: result.filePath } };
     } catch (err) {
         return { success: false, error: err && err.message ? err.message : String(err) };
     }

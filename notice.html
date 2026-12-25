@@ -64,7 +64,8 @@
                 row.className = 'row';
                 row.onclick = () => window.noticeAPI.open(item.key);
                 addLine(row, 'label', item.label + (item.count > 1 ? ` (${item.count})` : ''));
-                addLine(row, 'message', (item.from ? `${item.from}: ` : '') + item.message);
+                addLine(row, 'message', (item.from ? `${item.from}: ` : '')
+                    + item.message.replace(/#\[((?:\\.|[^\]\\])+)\]/g, (all, barcode) => `#${barcode.replace(/\\(.)/g, '$1')}`)); // geteilter Datensatz
                 rows.appendChild(row);
             });
             if (data.more) {

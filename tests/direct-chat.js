@@ -27,13 +27,14 @@ app.whenReady().then(async () => {
         for (const name of ['anna', 'ben', 'carl']) await addAccount(name);
 
         let admin = false;
+        let chatEnabled = true;
         const readOnly = new Set();
         let rightsBroken = false;
         const context = vm.createContext({
             ipcMain, console, Buffer, db: null, chatDb, accountsDb, dbFunctions: db_, databaseKey: key, currentConfig: {},
             me: 'anna',
             getCurrentUsername: () => context.me,
-            loadConfigReadOnly: () => ({ chatEnabled: true }),
+            loadConfigReadOnly: () => ({ chatEnabled }),
             requireAccount: async (name) => {
                 const row = await db_.getAccount(accountsDb, name);
                 if (!row) throw new Error('Konto nicht gefunden.');
@@ -145,6 +146,93 @@ app.whenReady().then(async () => {
                 escape: [false, false], daneben: false, gesendet: [false, '', 'Hallo👍😀 Ben'], voll: 499, zweitesEscape: true
             });
             await db_.clearChat(chatDb);
+            await login('anna');
+        });
+
+        await test('Datensatz teilen: Empfaenger waehlen, Kennung im Entwurf, erst Enter sendet', async () => {
+            const r = await page(`const $ = id => document.getElementById(id), o = {}, input = $('chatMessageInput');
+                await performLoadDataset('BC-1001');
+                if (!chatCollapsed) toggleChatCollapse();
+                input.value = 'Team-Entwurf';
+                o.knopf = $('shareDatasetBtn').offsetWidth > 0;
+                $('shareDatasetBtn').click(); await pause();
+                o.auswahl = [$('chatShareHint').textContent, [...document.querySelectorAll('#chatUserList button')].map(b => b.textContent)];
+                $('chatUserSearch').value = 'be'; $('chatUserSearch').dispatchEvent(new Event('input'));
+                $('chatUserSearch').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); await pause();
+                o.entwurf = [activeChatTab, input.value, document.activeElement.id, document.querySelectorAll('.chat-ref').length];
+                input.value += 'schau <b>mal</b>'; await sendChatMessage(); await pause();
+                const last = document.querySelector('#chatMessagesList > div:last-child .text-gray-700');
+                o.gesendet = [last.textContent, last.querySelector('.chat-ref').dataset.barcode, last.querySelectorAll('b').length];
+                $('chatNewDirectBtn').click(); await pause();
+                o.normal = [$('chatShareHint').offsetHeight, [...document.querySelectorAll('#chatUserList button')].map(b => b.textContent)];
+                await switchChatTab(''); o.team = input.value;
+                $('shareDatasetBtn').click(); await pause(); document.querySelector('#chatUserList button').click(); await pause();
+                o.anTeam = [activeChatTab, input.value];
+                input.value = '';
+                return o;`);
+            assert.deepEqual(r, {
+                knopf: true, auswahl: ['Datensatz BC-1001 teilen mit:', ['Team (alle)', 'ben', 'carl']],
+                entwurf: ['ben', '#[BC-1001] ', 'chatMessageInput', 0], gesendet: ['BC-1001 schau <b>mal</b>', 'BC-1001', 0],
+                normal: [0, ['ben', 'carl']], team: 'Team-Entwurf', anTeam: ['', 'Team-Entwurf #[BC-1001] ']
+            });
+            await login('ben');
+            const b = await page(`const $ = id => document.getElementById(id), o = {}, toasts = [];
+                showToast = t => toasts.push(t);
+                toggleChatCollapse(); await switchChatTab('anna'); await pause();
+                const chip = () => document.querySelector('.chat-ref');
+                await performLoadDataset('TEST1'); await selectEntry(103);
+                $('edit_title').value += ' geändert'; chip().click(); await pause();
+                o.gefragt = [!$('unsavedEntryChangesModal').classList.contains('hidden'), currentBarcode];
+                chip().click(); await pause(); o.fensterOffen = toasts.at(-1);
+                cancelLeaveEntry(); o.abgebrochen = [currentBarcode, $('barcodeInput').value === 'BC-1001'];
+                $('edit_title').value = currentDataset.eintraege.find(e => e.id === 103).title;
+                chip().click(); await pause(); o.offen = [currentBarcode, $('barcodeInput').value];
+                onAdminLevelActivated(); switchView('admin'); chip().click(); await pause();
+                o.ausEinstellungen = [!$('view-main').classList.contains('hidden'), currentBarcode];
+                openChatRef('WEG'); await pause(); o.weg = [toasts.at(-1), currentBarcode];
+                return o;`);
+            assert.deepEqual(b, {
+                gefragt: [true, 'TEST1'], fensterOffen: 'Bitte zuerst das offene Fenster schließen.', abgebrochen: ['TEST1', false],
+                offen: ['BC-1001', 'BC-1001'], ausEinstellungen: [true, 'BC-1001'],
+                weg: ['Datensatz „WEG“ gibt es nicht. Er wurde vielleicht gelöscht oder umbenannt.', 'BC-1001']
+            });
+            await login('anna');
+        });
+
+        await test('Datensatz teilen: Vorschlaege beim Tippen von #, Sonderzeichen in der Kennung', async () => {
+            const r = await page(`const $ = id => document.getElementById(id), o = {}, input = $('chatMessageInput');
+                if (chatCollapsed) toggleChatCollapse(); input.focus();
+                const isOpen = () => $('chatRefPanel').offsetHeight > 0;
+                const type = async text => { input.value = text; input.setSelectionRange(text.length, text.length); input.dispatchEvent(new Event('input')); await pause(); };
+                const key = k => { const e = new KeyboardEvent('keydown', { key: k, cancelable: true }); input.dispatchEvent(e); return e.defaultPrevented; };
+                const list = () => [...$('chatRefPanel').children].map(b => b.textContent);
+                await type('Nr. 10'); o.ohneRaute = isOpen();
+                await type('Schau #bc-100'); o.liste = [list().length, list()[0]];
+                o.enterSendet = !key('Enter'); key('ArrowDown'); key('ArrowDown'); o.enterWaehlt = [key('Enter'), input.value, isOpen()];
+                await type('#test1'); o.genau = [key('Enter'), input.value];
+                await type('#1003'); key('Tab'); o.tab = input.value;
+                await type('#bc'); key('Escape'); o.escape = [isOpen(), chatCollapsed];
+                await type('#zzz'); o.keine = isOpen();
+                const odd = 'A]\\\\"<i>x'; const box = document.createElement('div'); box.innerHTML = chatMessageHtml('x ' + chatRefToken(odd) + ' y #[] #1 [2]');
+                o.sonder = [box.textContent === 'x ' + odd + ' y #[] #1 [2]', box.querySelector('.chat-ref').dataset.barcode === odd, box.querySelectorAll('.chat-ref').length];
+                input.value = ''; return o;`);
+            assert.deepEqual(r, {
+                ohneRaute: false, liste: [8, 'BC-1001'], enterSendet: true, enterWaehlt: [true, 'Schau #[BC-1002] ', false],
+                genau: [true, '#[TEST1] '], tab: '#[BC-1003] ', escape: [false, false], keine: false, sonder: [true, true, 1]
+            });
+            await db_.clearDirectChat(chatDb, 'anna', 'ben');
+            await login('anna');
+        });
+
+        await test('Chat deaktiviert: Chat-Symbol und Teilen-Knopf verschwinden und kommen wieder', async () => {
+            const shown = () => page(`await loadChatMessages(); await pause();
+                return [document.getElementById('chatHeaderBtn').offsetWidth > 0, document.getElementById('shareDatasetBtn').offsetWidth > 0];`);
+            await page(`await performLoadDataset('BC-1001');`);
+            assert.deepEqual(await shown(), [true, true]);
+            chatEnabled = false;
+            assert.deepEqual(await shown(), [false, false]);
+            chatEnabled = true;
+            assert.deepEqual(await shown(), [true, true]);
             await login('anna');
         });
 

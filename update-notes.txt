@@ -3,6 +3,8 @@ Version 4.4.0
 Neu:
 - Teamleitung: Neue Kontorolle mit den Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort.
 - Alle Datensätze: Datensätze lassen sich markieren und archivieren, im Archiv auch wieder zurückholen (Admin Level oder Teamleitung).
+- Anlegen: Neue Vorlagen lassen sich im Fenster „Vorlage anlegen“ Schritt für Schritt erstellen oder vorhandene öffnen, ändern und als TXT speichern.
+- Chat: Datensätze lassen sich teilen, ein Klick auf die Kennung in der Nachricht öffnet sie.
 - Chat: Smileys lassen sich über einen Knopf neben dem Eingabefeld einfügen.
 
 Geändert:

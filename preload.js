@@ -67,7 +67,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
         chooseDir: () => ipcRenderer.invoke('templates:chooseDir'),
         clearDir: () => ipcRenderer.invoke('templates:clearDir'),
         list: () => ipcRenderer.invoke('templates:list'),
-        read: (name) => ipcRenderer.invoke('templates:read', name)
+        read: (name) => ipcRenderer.invoke('templates:read', name),
+        save: (payload) => ipcRenderer.invoke('templates:save', payload),
+        open: () => ipcRenderer.invoke('templates:open')
     },
     getUiPrefs: () => ipcRenderer.invoke('settings:getUiPrefs'),
     setUiPref: (key, value) => ipcRenderer.invoke('settings:setUiPref', { key, value }),

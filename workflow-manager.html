@@ -385,6 +385,20 @@
         #chatUserList { margin-top: 0.375rem; }
         #chatUserList p { padding: 0.3rem 0.6rem; }
         #chatPanelContainer.chat-on-top { z-index: 55; }
+        /* Schmales Fenster: Knoepfe der Stammdaten bleiben in einer Zeile */
+        @media (max-width: 1100px) { #stammdatenHeaderRow .wide-only { display: none; } }
+        /* Geteilter Datensatz in einer Nachricht und Vorschlaege beim Tippen von "#" */
+        .chat-ref { display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; padding: 0 0.4rem; border: 1px solid #93c5fd; background: #eff6ff; color: #1d4ed8; font-weight: 600; vertical-align: bottom; }
+        .chat-ref span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .chat-ref svg { width: 0.85rem; height: 0.85rem; flex-shrink: 0; }
+        .chat-ref:hover { background: #dbeafe; }
+        body.dark .chat-ref { border-color: #3b82f6; background: rgba(37, 99, 235, 0.22); color: #bfdbfe; }
+        body.dark .chat-ref:hover { background: rgba(37, 99, 235, 0.4); }
+        #chatShareHint { padding: 0.125rem 0.25rem 0.375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #chatRefPanel { position: absolute; bottom: calc(100% + 0.375rem); left: 0; right: 0; z-index: 10; padding: 0.375rem; border: 1px solid #e2e8f0; border-radius: 8px; background: #ffffff; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.22); font-size: 0.875rem; }
+        #chatRefPanel button { display: block; width: 100%; padding: 0.3rem 0.6rem; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        #chatRefPanel button:hover, #chatRefPanel button.active { background: rgba(37, 99, 235, 0.14); }
+        body.dark #chatRefPanel { border-color: #475569; background: #1e293b; }
         /* Smiley-Auswahl: schwebt ueber den Nachrichten, verschiebt nichts */
         #chatInputRow { position: relative; }
         #chatMessageInput { min-width: 0; }
@@ -507,6 +521,7 @@
             </div>
         </div>
         <div id="chatUserPicker" class="hidden border border-gray-200 rounded mb-2 text-sm">
+            <p id="chatShareHint" class="hidden text-xs text-gray-500"></p>
             <input type="text" id="chatUserSearch" placeholder="Name suchen..." aria-label="Name suchen" autocomplete="off" spellcheck="false"
                    class="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-blue-500 outline-none"
                    oninput="renderChatUserList()" onkeydown="handleChatUserSearchKey(event)">
@@ -525,9 +540,10 @@
             </div>
             <div id="chatInputRow" class="flex gap-2 mt-2">
                 <div id="chatEmojiPanel" class="hidden" onkeydown="handleChatEmojiKey(event)"></div>
-                <input type="text" id="chatMessageInput" placeholder="Nachricht schreiben..." maxlength="500"
+                <div id="chatRefPanel" class="hidden"></div>
+                <input type="text" id="chatMessageInput" title="Mit # und den ersten Zeichen einer Kennung einen Datensatz verlinken" autocomplete="off" placeholder="Nachricht schreiben..." maxlength="500"
                        class="flex-1 border border-gray-300 rounded px-3 py-1.5 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
-                       onkeypress="handleChatEnter(event)" onkeydown="handleChatEmojiKey(event) || (event.key === 'Escape' && toggleChatCollapse())" onfocus="markChatAsRead()">
+                       onkeypress="handleChatEnter(event)" onkeydown="handleChatRefKey(event) || handleChatEmojiKey(event) || (event.key === 'Escape' && toggleChatCollapse())" oninput="updateChatRefPanel()" onblur="closeChatRefPanel()" onfocus="markChatAsRead()">
                 <button type="button" id="chatEmojiBtn" onclick="toggleChatEmojiPanel()" onkeydown="handleChatEmojiKey(event)" title="Smiley einfügen" aria-label="Smiley einfügen" aria-expanded="false" class="text-gray-400 hover:text-gray-600 transition flex-shrink-0">
                     <i data-lucide="smile" class="w-5 h-5"></i>
                 </button>
@@ -619,8 +635,11 @@
                         <span class="dirty-hint-slot"><span id="stammdatenDirtyHint" class="settings-dirty-hint" title="Ungespeicherte Änderungen">Ungespeicherte Änderungen</span></span>
                     </h3>
                     <div class="flex gap-2 items-center flex-wrap">
+                        <button id="shareDatasetBtn" onclick="shareDatasetInChat(event)" title="Im Chat teilen" aria-label="Im Chat teilen" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
+                            <i data-lucide="share-2" class="w-4 h-4"></i>
+                        </button>
                         <button onclick="openExportOptions('pdf')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
-                            <i data-lucide="file-down" class="w-4 h-4"></i> PDF exportieren
+                            <i data-lucide="file-down" class="w-4 h-4"></i> <span>PDF<span class="wide-only"> exportieren</span></span>
                         </button>
                         <button onclick="openExportOptions('print')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="printer" class="w-4 h-4"></i> Drucken
@@ -869,7 +888,10 @@
             <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:64rem; margin:auto;">
                 <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
                     <i data-lucide="folder-plus" class="w-5 h-5 text-indigo-500"></i> Datensatz verwalten & Import
-                    <button type="button" onclick="closeImportModal()" title="Schließen" aria-label="Schließen" class="ml-auto text-gray-400 hover:text-gray-700 transition">
+                    <button type="button" id="openTemplateEditorBtn" onclick="openTemplateEditor()" title="Arbeitsplan neu anlegen und als Vorlage speichern" class="ml-auto text-sm font-medium px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
+                        <i data-lucide="list-checks" class="w-4 h-4"></i> Vorlage anlegen
+                    </button>
+                    <button type="button" onclick="closeImportModal()" title="Schließen" aria-label="Schließen" class="text-gray-400 hover:text-gray-700 transition">
                         <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                 </h3>
@@ -2851,6 +2873,48 @@
     </div>
 
     <!-- Notification Toast -->
+    <!-- Vorlagen-Editor: Arbeitsplan Schritt fuer Schritt anlegen und als TXT speichern -->
+    <div id="templateEditorModal" class="fixed inset-0 bg-black/60 hidden z-50 backdrop-blur-sm" style="overflow-y:auto; padding:1.5rem;">
+        <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:48rem; margin:auto;">
+            <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
+                <i data-lucide="list-checks" class="w-5 h-5 text-indigo-500"></i> Vorlage anlegen
+                <button type="button" onclick="closeTemplateEditor()" title="Schließen (die Eingaben bleiben stehen)" aria-label="Schließen" class="ml-auto text-gray-400 hover:text-gray-700 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </h3>
+            <label for="tpl_name" class="block text-xs font-bold text-gray-700 mb-1">Name der Vorlage *</label>
+            <div class="flex gap-2">
+                <input type="text" id="tpl_name" maxlength="100" autocomplete="off" placeholder="z.B. Vorlage A" oninput="templateDirty = true" class="flex-1 border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" style="min-width:0;">
+                <button type="button" id="tpl_open_btn" onclick="openTemplateFile()" title="Vorhandene Vorlage öffnen und ändern" class="px-3 py-1.5 rounded flex items-center gap-2 text-sm flex-shrink-0 btn-line">
+                    <i data-lucide="folder-plus" class="w-4 h-4"></i> Datei öffnen
+                </button>
+            </div>
+            <p class="text-xs text-gray-400 mt-1 mb-3">Wird zum Dateinamen und beim Import in „<span data-field-label="feld6">Feld 6</span>“ übernommen.</p>
+            <ul id="tpl_list" class="border border-gray-200 rounded divide-y divide-gray-200 text-sm mb-3" style="max-height:14rem; overflow-y:auto;"></ul>
+            <div id="tpl_form" class="border border-gray-200 rounded p-3 bg-gray-50" onkeydown="if(event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); saveTemplateStep(); }">
+                <label for="tpl_title" class="block text-xs font-bold text-gray-700 mb-1">Titel / Kurzbeschreibung *</label>
+                <input type="text" id="tpl_title" maxlength="200" autocomplete="off" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+                <label for="tpl_text" class="block text-xs font-bold text-gray-700 mb-1 mt-2">Detailtext</label>
+                <textarea id="tpl_text" rows="4" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                <div class="grid gap-3 mt-2" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+                    <div><label for="tpl_status" class="block text-xs font-bold text-gray-700 mb-1">Status</label><select id="tpl_status" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></select></div>
+                    <div><label for="tpl_minutes" class="block text-xs font-bold text-gray-700 mb-1">Sollzeit (Minuten)</label><input type="number" id="tpl_minutes" min="0" step="1" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></div>
+                    <div><label for="tpl_role" class="block text-xs font-bold text-gray-700 mb-1">Master/Slave</label><select id="tpl_role" onchange="fillTemplateStatusSelect()" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"><option value="">Normal</option><option value="master">Master</option><option value="slave">Slave</option></select></div>
+                </div>
+                <div class="flex justify-end gap-2 mt-3">
+                    <button type="button" id="tpl_cancel_btn" onclick="resetTemplateForm()" class="hidden px-3 py-1.5 rounded text-sm btn-line">Abbrechen</button>
+                    <button type="button" id="tpl_add_btn" onclick="saveTemplateStep()" class="px-4 py-1.5 rounded text-sm btn-main">Schritt hinzufügen</button>
+                </div>
+            </div>
+            <div class="flex justify-between items-center gap-2 mt-4">
+                <button type="button" id="tpl_clear_btn" onclick="clearTemplateEditor()" class="px-3 py-1.5 rounded text-sm btn-line btn-danger">Alles leeren</button>
+                <button type="button" id="tpl_export_btn" onclick="exportTemplate()" class="px-4 py-2 rounded flex items-center gap-2 text-sm btn-main">
+                    <i data-lucide="file-down" class="w-4 h-4"></i> Als Datei speichern
+                </button>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" style="z-index:110" class="fixed bottom-4 right-4 bg-gray-800 text-white px-4 py-3 rounded shadow-lg transform transition-transform duration-300 translate-y-20 opacity-0 flex items-center gap-3 z-50">
         <i data-lucide="check-circle" class="w-5 h-5 text-green-400"></i>
         <span id="toastMsg" class="font-medium">Aktion erfolgreich!</span>
@@ -6111,6 +6175,7 @@
         }
 
         function closeImportModal() {
+            closeTemplateEditor();
             document.getElementById('importModal').classList.add('hidden');
         }
 
@@ -11221,10 +11286,11 @@
                             <span class="font-bold text-purple-700 text-xs break-words min-w-0">${escapeForDisplay(msg.kuerzel)}</span>
                             <span class="text-[10px] text-gray-400 flex-shrink-0">${zeit}</span>
                         </div>
-                        <div class="text-gray-700 break-words">${escapeForDisplay(msg.message)}</div>
+                        <div class="text-gray-700 break-words">${chatMessageHtml(msg.message)}</div>
                     </div>
                 `;
             }).join('');
+            if (list.querySelector('.chat-ref')) lucide.createIcons();
 
             if (wasNearBottom) {
                 list.scrollTop = list.scrollHeight;
@@ -11247,6 +11313,7 @@
             if (result.data.enabled !== lastChatEnabledState) {
                 lastChatEnabledState = result.data.enabled;
                 document.getElementById('chatHeaderBtn').classList.toggle('hidden', !result.data.enabled);
+                document.getElementById('shareDatasetBtn').classList.toggle('hidden', !result.data.enabled);
                 if (!result.data.enabled && !chatCollapsed) toggleChatCollapse();
             }
             if (!result.data.enabled) {
@@ -11406,6 +11473,7 @@
             activeChatTab = name;
             reportChatView();
             input.value = chatDrafts[name] || '';
+            closeChatRefPanel();
             document.getElementById('chatUserPicker').classList.add('hidden');
             const list = document.getElementById('chatMessagesList');
             list.textContent = '';
@@ -11435,9 +11503,19 @@
             event.stopPropagation();
             const picker = document.getElementById('chatUserPicker');
             if (!picker.classList.contains('hidden')) { picker.classList.add('hidden'); return; }
+            await openChatUserPicker();
+        }
+
+        // shareBarcode: Empfaenger fuer einen geteilten Datensatz waehlen (auch "Team").
+        async function openChatUserPicker(shareBarcode = null) {
+            const picker = document.getElementById('chatUserPicker');
             const result = await window.electronAPI.chat.users();
             if (!result.success) { showToast(result.error); return; }
             chatUserNames = result.data;
+            chatShareBarcode = shareBarcode;
+            const hint = document.getElementById('chatShareHint');
+            hint.classList.toggle('hidden', shareBarcode === null);
+            hint.textContent = shareBarcode === null ? '' : `Datensatz ${shareBarcode} teilen mit:`;
             const search = document.getElementById('chatUserSearch');
             search.value = '';
             renderChatUserList();
@@ -11446,6 +11524,7 @@
         }
 
         let chatUserNames = [];
+        let chatShareBarcode = null;
 
         // Gross-/Kleinschreibung egal, Treffer am Namensanfang zuerst.
         function renderChatUserList() {
@@ -11453,6 +11532,8 @@
             const startsWith = name => name.toLowerCase().startsWith(term);
             const names = chatUserNames.filter(name => name.toLowerCase().includes(term));
             const sorted = [...names.filter(startsWith), ...names.filter(name => !startsWith(name))];
+            // '' = Team-Chat, nur beim Teilen waehlbar
+            if (chatShareBarcode !== null && 'team'.startsWith(term)) sorted.unshift('');
             const list = document.getElementById('chatUserList');
             list.textContent = '';
             list.scrollTop = 0;
@@ -11465,11 +11546,13 @@
             sorted.forEach((name, index) => {
                 const b = document.createElement('button');
                 b.type = 'button';
-                b.textContent = name;
+                b.textContent = name || 'Team (alle)';
                 if (term && index === 0) b.className = 'enter-target'; // diesen oeffnet Enter
                 b.onclick = () => {
-                    if (!chatOpenTabs.includes(name)) { chatOpenTabs.push(name); saveChatTabs(); }
-                    switchChatTab(name);
+                    const barcode = chatShareBarcode;
+                    if (name && !chatOpenTabs.includes(name)) { chatOpenTabs.push(name); saveChatTabs(); }
+                    const switched = switchChatTab(name);
+                    if (barcode !== null) switched.then(() => { if (activeChatTab === name) appendChatRef(barcode); });
                 };
                 list.appendChild(b);
             });
@@ -11482,6 +11565,154 @@
             } else if (event.key === 'Enter') {
                 document.querySelector('#chatUserList .enter-target')?.click();
             }
+        }
+
+        // ---------- Datensaetze teilen ----------
+        // Im Text steht #[Kennung], angezeigt wird ein Knopf. Aeltere Versionen
+        // zeigen den Text. "]" und "\\" in einer Kennung werden mit "\\" geschuetzt.
+        const CHAT_REF_PATTERN = /#\[((?:\\.|[^\]\\])+)\]/g;
+
+        function chatRefToken(barcode) {
+            return `#[${String(barcode).replace(/[\\\]]/g, '\\$&')}]`;
+        }
+
+        function chatMessageHtml(message) {
+            const text = String(message ?? '');
+            let html = '', end = 0;
+            for (const match of text.matchAll(CHAT_REF_PATTERN)) {
+                const barcode = match[1].replace(/\\(.)/g, '$1');
+                html += escapeForDisplay(text.slice(end, match.index))
+                    + `<button type="button" class="chat-ref" data-barcode="${escapeForAttribute(barcode)}" title="Datensatz öffnen" onclick="openChatRef(this.dataset.barcode)"><i data-lucide="file-text"></i><span>${escapeForDisplay(barcode)}</span></button>`;
+                end = match.index + match[0].length;
+            }
+            return html + escapeForDisplay(text.slice(end));
+        }
+
+        // Erst der Empfaenger, dann der Text: Jeder Chat hat seinen eigenen Entwurf.
+        // Gesendet wird nichts von selbst.
+        async function shareDatasetInChat(event) {
+            event.stopPropagation();
+            if (!currentDataset || !currentBarcode) return;
+            if (chatCollapsed) toggleChatCollapse();
+            await openChatUserPicker(currentBarcode);
+        }
+
+        function appendChatRef(barcode) {
+            const input = document.getElementById('chatMessageInput');
+            const text = `${input.value.trim() ? `${input.value.trimEnd()} ` : ''}${chatRefToken(barcode)} `;
+            if (text.length > input.maxLength) { showToast('Die Nachricht wäre zu lang.'); return; }
+            input.value = text;
+            input.setSelectionRange(text.length, text.length);
+            input.focus();
+        }
+
+        async function openChatRef(barcode) {
+            // Ueber einem offenen Fenster nicht im Hintergrund umschalten
+            if (document.querySelector('.fixed.inset-0[id$="Modal"]:not(.hidden)')) {
+                showToast('Bitte zuerst das offene Fenster schließen.');
+                return;
+            }
+            const inMain = !document.getElementById('view-main').classList.contains('hidden');
+            const loaded = currentBarcode === barcode && !document.getElementById('dataWorkspace').classList.contains('hidden');
+            if (inMain && loaded) { showToast('Dieser Datensatz ist schon geöffnet.'); return; }
+            // Vor der Frage nach ungespeicherten Aenderungen pruefen, ob es ihn noch gibt
+            const result = await window.electronAPI.db.getAllBarcodes();
+            if (!result.success) { showToast(result.error); return; }
+            if (!result.data.includes(barcode)) {
+                showToast(`Datensatz „${barcode}“ gibt es nicht. Er wurde vielleicht gelöscht oder umbenannt.`, 6000);
+                return;
+            }
+            const open = () => {
+                if (!inMain) switchView('main');
+                if (loaded) return;
+                guardUnsavedDataset(() => {
+                    document.getElementById('barcodeInput').value = barcode;
+                    return performLoadDataset(barcode);
+                });
+            };
+            if (inMain) open(); else guardUnsavedSettings(open);
+        }
+
+        // Vorschlaege, sobald vor der Schreibmarke "#" und mindestens ein Zeichen steht
+        let chatRefBarcodes = [];
+        let chatRefLoadedAt = 0;
+        let chatRefIndex = -1;
+
+        function chatRefQuery() {
+            const input = document.getElementById('chatMessageInput');
+            const match = input.value.slice(0, input.selectionStart).match(/(?:^|\s)#([^\s#[\]][^#[\]]{0,59})$/);
+            return match ? match[1] : null;
+        }
+
+        function closeChatRefPanel() {
+            document.getElementById('chatRefPanel').classList.add('hidden');
+            chatRefIndex = -1;
+        }
+
+        async function updateChatRefPanel() {
+            if (chatRefQuery() === null) return closeChatRefPanel();
+            if (Date.now() - chatRefLoadedAt > 30000) {
+                const result = await window.electronAPI.db.getAllBarcodes({ activeOnly: true });
+                if (!result.success) return closeChatRefPanel();
+                chatRefBarcodes = sortBarcodes(result.data || []);
+                chatRefLoadedAt = Date.now();
+            }
+            const query = chatRefQuery(); // inzwischen weitergetippt?
+            if (query === null || document.activeElement !== document.getElementById('chatMessageInput')) return closeChatRefPanel();
+            const term = query.toLowerCase();
+            const startsWith = barcode => barcode.toLowerCase().startsWith(term);
+            const found = chatRefBarcodes.filter(barcode => barcode.toLowerCase().includes(term));
+            const shown = [...found.filter(startsWith), ...found.filter(barcode => !startsWith(barcode))].slice(0, 8);
+            if (!shown.length) return closeChatRefPanel();
+            setChatEmojiPanel(false);
+            const panel = document.getElementById('chatRefPanel');
+            panel.textContent = '';
+            shown.forEach(barcode => {
+                const b = document.createElement('button');
+                b.type = 'button';
+                b.tabIndex = -1;
+                b.textContent = barcode;
+                b.onmousedown = event => event.preventDefault(); // Schreibmarke bleibt im Feld
+                b.onclick = () => pickChatRef(barcode);
+                panel.appendChild(b);
+            });
+            panel.classList.remove('hidden');
+            // Nur eine genaue Kennung ist vorgewaehlt - sonst wuerde Enter bei
+            // "Platz #1" einen fremden Datensatz einsetzen statt zu senden.
+            markChatRef(shown.findIndex(barcode => barcode.toLowerCase() === term));
+        }
+
+        function markChatRef(index) {
+            chatRefIndex = index;
+            [...document.getElementById('chatRefPanel').children].forEach((b, i) => b.classList.toggle('active', i === index));
+        }
+
+        function pickChatRef(barcode) {
+            const input = document.getElementById('chatMessageInput');
+            const query = chatRefQuery();
+            closeChatRefPanel();
+            if (query === null) return;
+            const end = input.selectionStart, start = end - query.length - 1;
+            const token = `${chatRefToken(barcode)} `;
+            if (input.value.length - (end - start) + token.length > input.maxLength) { showToast('Die Nachricht wäre zu lang.'); return; }
+            input.setRangeText(token, start, end, 'end');
+            input.focus();
+        }
+
+        // Pfeile waehlen, Tab nimmt den ersten bzw. gewaehlten Vorschlag, Enter nur
+        // einen gewaehlten (sonst sendet Enter wie immer), Escape schliesst.
+        function handleChatRefKey(event) {
+            const panel = document.getElementById('chatRefPanel');
+            if (panel.classList.contains('hidden')) return false;
+            const items = panel.children;
+            if (event.key === 'ArrowDown') markChatRef((chatRefIndex + 1) % items.length);
+            else if (event.key === 'ArrowUp') markChatRef(chatRefIndex <= 0 ? items.length - 1 : chatRefIndex - 1);
+            else if (event.key === 'Escape') closeChatRefPanel();
+            else if (event.key === 'Tab' && !event.shiftKey) items[Math.max(chatRefIndex, 0)].click();
+            else if (event.key === 'Enter' && chatRefIndex >= 0) items[chatRefIndex].click();
+            else return false;
+            event.preventDefault();
+            return true;
         }
 
         // ---------- Smileys ----------
@@ -11571,6 +11802,7 @@
             // eingeloggte Kontoname (siehe resolveIdentity).
             const username = resolveIdentity();
             setChatEmojiPanel(false);
+            closeChatRefPanel();
 
             const partner = activeChatTab;
             const result = await window.electronAPI.chat.send({ kuerzel: username, message, partner });
@@ -12344,6 +12576,225 @@
             startImportFromText(result.data.content, result.data.name);
         }
 
+        // ---------- Vorlagen-Editor ----------
+        // Steht diese Zeile in einer Datei, sind im Detailtext "\n" Zeilenumbrueche und
+        // "\\" ein Backslash. Dateien ohne sie werden unveraendert gelesen.
+        const TEMPLATE_MULTILINE_MARK = '# Mehrzeilig: \\n im Detailtext ist ein Zeilenumbruch';
+        // Der Entwurf bleibt beim Schliessen des Fensters stehen, nach dem Speichern wird geleert.
+        let templateSteps = [];
+        let templateEditIndex = -1;
+        let templateDirty = false; // ungespeicherter Entwurf
+
+        function openTemplateEditor() {
+            if (!isAdminLevelActive) return;
+            document.getElementById('templateEditorModal').classList.remove('hidden');
+            fillTemplateStatusSelect();
+            renderTemplateSteps();
+            setTimeout(() => document.getElementById(document.getElementById('tpl_name').value ? 'tpl_title' : 'tpl_name').focus(), 50);
+        }
+
+        function closeTemplateEditor() {
+            document.getElementById('templateEditorModal').classList.add('hidden');
+        }
+
+        // Nur Status, die fuer die gewaehlte Art (Master/Slave/Normal) freigegeben sind
+        function fillTemplateStatusSelect(keep) {
+            const select = document.getElementById('tpl_status');
+            const previous = select.value;
+            const names = statusOptionsForRole(document.getElementById('tpl_role').value || null, [keep]).map(s => s.name);
+            select.textContent = '';
+            names.forEach(name => select.appendChild(new Option(name, name)));
+            select.value = names.includes(previous) ? previous : (names.includes('Offen') ? 'Offen' : (names[0] || ''));
+        }
+
+        function resetTemplateForm() {
+            templateEditIndex = -1;
+            ['tpl_title', 'tpl_text', 'tpl_minutes', 'tpl_role', 'tpl_status'].forEach(id => { document.getElementById(id).value = ''; });
+            fillTemplateStatusSelect();
+            document.getElementById('tpl_add_btn').textContent = 'Schritt hinzufügen';
+            document.getElementById('tpl_cancel_btn').classList.add('hidden');
+            renderTemplateSteps();
+        }
+
+        function saveTemplateStep() {
+            const byId = id => document.getElementById(id);
+            // ";" trennt in der Datei die Felder, "#" und "//" beginnen Kommentarzeilen
+            const title = byId('tpl_title').value.replace(/;/g, ',').trim();
+            if (!title || title.startsWith('#') || title.startsWith('//')) {
+                showToast(title ? 'Der Titel darf nicht mit „#“ oder „//“ beginnen.' : 'Bitte einen Titel eingeben.');
+                byId('tpl_title').focus();
+                return;
+            }
+            const step = {
+                title,
+                text: byId('tpl_text').value.replace(/\r\n?/g, '\n').trim(),
+                status: byId('tpl_status').value,
+                minutes: Math.max(0, Math.round(Number(byId('tpl_minutes').value) || 0)),
+                role: byId('tpl_role').value
+            };
+            if (templateEditIndex < 0) templateSteps.push(step);
+            else templateSteps[templateEditIndex] = step;
+            templateDirty = true;
+            resetTemplateForm();
+            byId('tpl_list').scrollTop = byId('tpl_list').scrollHeight;
+            byId('tpl_title').focus();
+        }
+
+        function editTemplateStep(index) {
+            const step = templateSteps[index];
+            const byId = id => document.getElementById(id);
+            setTemplateEditIndex(index);
+            byId('tpl_title').value = step.title;
+            byId('tpl_text').value = step.text;
+            byId('tpl_minutes').value = step.minutes || '';
+            byId('tpl_role').value = step.role;
+            fillTemplateStatusSelect(step.status); // vorhandenen Status nicht verlieren
+            byId('tpl_status').value = step.status;
+            byId('tpl_cancel_btn').classList.remove('hidden');
+            renderTemplateSteps();
+            byId('tpl_title').focus();
+        }
+
+        function moveTemplateStep(index, offset) {
+            const target = index + offset;
+            if (target < 0 || target >= templateSteps.length) return;
+            [templateSteps[index], templateSteps[target]] = [templateSteps[target], templateSteps[index]];
+            templateDirty = true;
+            // Eingaben im Formular bleiben stehen, ein bearbeiteter Schritt wandert mit
+            if (templateEditIndex === index) setTemplateEditIndex(target);
+            else if (templateEditIndex === target) setTemplateEditIndex(index);
+            renderTemplateSteps();
+        }
+
+        function removeTemplateStep(index) {
+            templateSteps.splice(index, 1);
+            templateDirty = true;
+            if (templateEditIndex === index) { resetTemplateForm(); return; }
+            if (templateEditIndex > index) setTemplateEditIndex(templateEditIndex - 1);
+            renderTemplateSteps();
+        }
+
+        function setTemplateEditIndex(index) {
+            templateEditIndex = index;
+            document.getElementById('tpl_add_btn').textContent = `Schritt ${index + 1} übernehmen`;
+        }
+
+        // Steht im Formular etwas, das noch nicht in der Liste ist?
+        function hasPendingTemplateInput() {
+            const value = id => document.getElementById(id).value;
+            const step = templateSteps[templateEditIndex];
+            if (!step) return ['tpl_title', 'tpl_text', 'tpl_minutes'].some(id => value(id).trim() !== '');
+            return value('tpl_title') !== step.title || value('tpl_text') !== step.text || value('tpl_minutes') !== String(step.minutes || '')
+                || value('tpl_role') !== step.role || value('tpl_status') !== step.status;
+        }
+
+        function renderTemplateSteps() {
+            const list = document.getElementById('tpl_list');
+            list.textContent = '';
+            if (!templateSteps.length) {
+                const empty = document.createElement('li');
+                empty.className = 'p-3 text-gray-400 italic';
+                empty.textContent = 'Noch keine Arbeitsschritte.';
+                list.appendChild(empty);
+            }
+            templateSteps.forEach((step, index) => {
+                const li = document.createElement('li');
+                li.className = 'flex items-center gap-1 px-2 py-1' + (index === templateEditIndex ? ' bg-indigo-50' : '');
+                const button = (text, title, onclick, className) => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = text;
+                    b.title = title;
+                    b.onclick = onclick;
+                    b.className = className || 'px-2 py-1 text-gray-400 hover:text-gray-700';
+                    li.appendChild(b);
+                    return b;
+                };
+                const main = button(`${index + 1}. ${step.title}`, 'Bearbeiten', () => editTemplateStep(index), 'flex-1 min-w-0 text-left truncate text-gray-700 py-1');
+                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : '')].filter(Boolean).join(' · ');
+                const meta = document.createElement('span');
+                meta.className = 'ml-2 text-xs text-gray-400';
+                meta.textContent = info;
+                main.appendChild(meta);
+                button('↑', 'Nach oben', () => moveTemplateStep(index, -1));
+                button('↓', 'Nach unten', () => moveTemplateStep(index, 1));
+                button('✕', 'Schritt entfernen', () => removeTemplateStep(index));
+                list.appendChild(li);
+            });
+        }
+
+        // Ein ungespeicherter Entwurf wird erst beim zweiten Klick ersetzt
+        let templateOpenTimer = null;
+        async function openTemplateFile() {
+            const button = document.getElementById('tpl_open_btn');
+            const confirmed = templateOpenTimer !== null;
+            clearTimeout(templateOpenTimer);
+            templateOpenTimer = null;
+            const label = text => { button.lastChild.textContent = ` ${text}`; };
+            label('Datei öffnen');
+            if ((templateDirty || hasPendingTemplateInput()) && !confirmed) {
+                label('Entwurf verwerfen?');
+                templateOpenTimer = setTimeout(() => { templateOpenTimer = null; label('Datei öffnen'); }, 4000);
+                return;
+            }
+            const result = await window.electronAPI.templates.open();
+            if (result.canceled) return;
+            if (!result.success) { showToast(result.error); return; }
+            const entries = parseTemplateText(result.data.content);
+            if (!entries.length) { showToast('In der Datei stehen keine Arbeitsschritte.'); return; }
+            const statusName = value => (statusOptions.find(s => s.name.toLowerCase() === value.toLowerCase()) || { name: value }).name;
+            templateSteps = entries.map(e => ({ title: e.title.replace(/;/g, ','), text: e.text, status: statusName(e.status), minutes: e.target_minutes, role: e.role || '' }));
+            document.getElementById('tpl_name').value = result.data.name.replace(/\.[^/.]+$/, '');
+            templateDirty = false;
+            resetTemplateForm();
+            document.getElementById('tpl_list').scrollTop = 0;
+        }
+
+        // Zweiter Klick bestaetigt
+        let templateClearTimer = null;
+        function clearTemplateEditor() {
+            const button = document.getElementById('tpl_clear_btn');
+            const confirmed = templateClearTimer !== null;
+            clearTimeout(templateClearTimer);
+            templateClearTimer = null;
+            button.textContent = 'Alles leeren';
+            if (!confirmed) {
+                button.textContent = 'Wirklich leeren?';
+                templateClearTimer = setTimeout(() => { templateClearTimer = null; button.textContent = 'Alles leeren'; }, 4000);
+                return;
+            }
+            emptyTemplateEditor();
+        }
+
+        function emptyTemplateEditor() {
+            templateSteps = [];
+            templateDirty = false;
+            document.getElementById('tpl_name').value = '';
+            resetTemplateForm();
+        }
+
+        async function exportTemplate() {
+            const name = document.getElementById('tpl_name').value.trim();
+            if (!name) { showToast('Bitte einen Namen für die Vorlage eingeben.'); document.getElementById('tpl_name').focus(); return; }
+            // Angefangenen oder geaenderten Schritt nicht stillschweigend weglassen
+            if (templateEditIndex >= 0) { showToast('Bitte den Schritt zuerst übernehmen oder abbrechen.'); return; }
+            if (hasPendingTemplateInput()) {
+                showToast('Der Schritt im Formular ist noch nicht hinzugefügt.');
+                return;
+            }
+            if (!templateSteps.length) { showToast('Bitte mindestens einen Arbeitsschritt hinzufügen.'); return; }
+            const encode = text => text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
+            const lines = [TEMPLATE_MULTILINE_MARK, '# Titel;Detailtext;Status;Sollzeit;Master/Slave',
+                ...templateSteps.map(s => [s.title, encode(s.text), s.status, s.minutes || '', s.role].join(';'))];
+            const result = await window.electronAPI.templates.save({ name, content: `\uFEFF${lines.join('\r\n')}\r\n` });
+            if (result.canceled) return;
+            if (!result.success) { showToast(result.error); return; }
+            emptyTemplateEditor();
+            showToast('Vorlage gespeichert.');
+            closeTemplateEditor();
+            await loadImportTemplates();
+        }
+
         async function exportDatabaseCsv() {
             const includeAttachments = document.getElementById('exportDbIncludeAttachments').checked;
             showToast('Export wird erstellt...');
@@ -12383,38 +12834,12 @@
             await loadImportTemplates();
         }
 
-        // Vorlage importieren: Pflichtfelder pruefen, feld6 aus dem Namen
-        // setzen, Zeilen auswerten und Hinweis-Fenster anzeigen.
-        function startImportFromText(content, fileName) {
-
-            const targetBc = document.getElementById('admin_barcode').value.trim();
-            const feld1 = document.getElementById('admin_feld1').value.trim();
-            const feld2 = document.getElementById('admin_feld2').value.trim();
-            const feld3 = document.getElementById('admin_feld3').value.trim();
-            const feld4 = document.getElementById('admin_feld4').value.trim();
-            const feld5 = document.getElementById('admin_feld5').value.trim();
-            const feld7 = document.getElementById('admin_feld7').value.trim();
-            const feld8 = document.getElementById('admin_feld8').value.trim();
-            const feld9 = document.getElementById('admin_feld9').value.trim();
-            const feld10 = document.getElementById('admin_feld10').value.trim();
-
-            const missingRequired = getMissingRequiredFieldLabels({ feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld10 }, ['feld6']);
-            if (!targetBc || missingRequired.length) {
-                showToast("Bitte alle Pflichtfelder (mit * gekennzeichnet) ausfüllen, bevor Arbeitsschritte importiert werden."
-                    + (missingRequired.length ? ` Es fehlt: ${missingRequired.join(', ')}` : ''));
-                return;
-            }
-
-            // feld6 wird aus dem Dateinamen übernommen (ohne Dateiendung),
-            // z.B. "Vorlage A.txt" -> "Vorlage A".
-            const feld6 = fileName.replace(/\.[^/.]+$/, '');
-            document.getElementById('admin_feld6').value = feld6; // zur Kontrolle sichtbar machen
-
-            {
+        // Zeilen einer Vorlage auswerten (Import und Vorlagen-Editor)
+        function parseTemplateText(content) {
                 const lines = String(content || '').replace(/^﻿/, '').split(/\r?\n/);
                 const parsedEntries = [];
                 
-                if (lines.length === 0) return;
+                if (lines.length === 0) return parsedEntries;
 
                 // Format seit 3.26.0: Titel;Detailtext;Status;Sollzeit - die
                 // letzten beiden Felder sind optional (Status leer -> "Offen",
@@ -12444,6 +12869,8 @@
                     if (!candidate) return false;
                     return statusOptions.some(s => String(s.name).toLowerCase() === candidate);
                 };
+
+                const multiline = lines.some(l => l.trim() === TEMPLATE_MULTILINE_MARK);
 
                 lines.forEach((line) => {
                     let trimmedLine = line.trim();
@@ -12517,6 +12944,10 @@
                         title = trimmedLine;
                     }
 
+                    if (multiline) {
+                        detailText = detailText.replace(/\\([n\\])/g, (all, c) => (c === 'n' ? '\n' : '\\'));
+                    }
+
                     const status = statusRaw || 'Offen';
                     let targetMinutes = parseInt(sollzeitRaw, 10);
                     if (isNaN(targetMinutes) || targetMinutes < 0) targetMinutes = 0;
@@ -12525,6 +12956,39 @@
                         parsedEntries.push({ title: title, text: detailText, status: status, target_minutes: targetMinutes, role: roleRaw || null });
                     }
                 });
+
+            return parsedEntries;
+        }
+
+        // Vorlage importieren: Pflichtfelder pruefen, feld6 aus dem Namen
+        // setzen, Zeilen auswerten und Hinweis-Fenster anzeigen.
+        function startImportFromText(content, fileName) {
+
+            const targetBc = document.getElementById('admin_barcode').value.trim();
+            const feld1 = document.getElementById('admin_feld1').value.trim();
+            const feld2 = document.getElementById('admin_feld2').value.trim();
+            const feld3 = document.getElementById('admin_feld3').value.trim();
+            const feld4 = document.getElementById('admin_feld4').value.trim();
+            const feld5 = document.getElementById('admin_feld5').value.trim();
+            const feld7 = document.getElementById('admin_feld7').value.trim();
+            const feld8 = document.getElementById('admin_feld8').value.trim();
+            const feld9 = document.getElementById('admin_feld9').value.trim();
+            const feld10 = document.getElementById('admin_feld10').value.trim();
+
+            const missingRequired = getMissingRequiredFieldLabels({ feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld10 }, ['feld6']);
+            if (!targetBc || missingRequired.length) {
+                showToast("Bitte alle Pflichtfelder (mit * gekennzeichnet) ausfüllen, bevor Arbeitsschritte importiert werden."
+                    + (missingRequired.length ? ` Es fehlt: ${missingRequired.join(', ')}` : ''));
+                return;
+            }
+
+            // feld6 wird aus dem Dateinamen übernommen (ohne Dateiendung),
+            // z.B. "Vorlage A.txt" -> "Vorlage A".
+            const feld6 = fileName.replace(/\.[^/.]+$/, '');
+            document.getElementById('admin_feld6').value = feld6; // zur Kontrolle sichtbar machen
+
+            {
+                const parsedEntries = parseTemplateText(content);
 
                 if (parsedEntries.length === 0) {
                     showToast("Keine neuen Arbeitsschritte importiert.");

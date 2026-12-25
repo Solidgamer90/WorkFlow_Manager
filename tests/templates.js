@@ -96,6 +96,39 @@ vm.runInContext(section, context);
         assert.deepEqual((await handlers['templates:list']()).data.templates, []);
         console.log('PASS: Ordnerwahl wird gespeichert');
 
+        // Speichern aus dem Vorlagen-Editor: Ort kommt aus dem Dialog
+        const target = path.join(tmp, 'neu.txt');
+        let suggested;
+        context.dialog.showSaveDialog = async (win, options) => { suggested = options.defaultPath; return { canceled: false, filePath: target }; };
+        context.Buffer = Buffer;
+        assert.equal((await handlers['templates:save']({}, { name: '..\\a/b: c. ', content: 'X;;Offen;;' })).success, true);
+        assert.equal(fs.readFileSync(target, 'utf8'), 'X;;Offen;;');
+        assert.equal(path.dirname(suggested), other);
+        assert.equal(path.basename(suggested), '.._a_b_ c.txt');
+        context.dialog.showSaveDialog = async () => ({ canceled: true });
+        assert.equal((await handlers['templates:save']({}, { name: 'x', content: 'y' })).canceled, true);
+        adminUnlocked = false;
+        assert.equal((await handlers['templates:save']({}, { name: 'x', content: 'y' })).success, false);
+        adminUnlocked = true;
+        console.log('PASS: Vorlage speichern');
+
+        // Oeffnen fuer den Editor: Dialog startet im Vorlagen-Ordner, alte Windows-Umlaute bleiben
+        fs.writeFileSync(target, Buffer.from('Prüfen;Öl', 'latin1'));
+        context.dialog.showOpenDialog = async (win, options) => { suggested = options.defaultPath; return { canceled: false, filePaths: [target] }; };
+        const opened = await handlers['templates:open']();
+        assert.equal(suggested, other);
+        assert.deepEqual({ ...opened.data }, { name: 'neu.txt', content: 'Prüfen;Öl' });
+        context.dialog.showOpenDialog = async () => ({ canceled: true, filePaths: [] });
+        assert.equal((await handlers['templates:open']()).canceled, true);
+        adminUnlocked = false;
+        assert.equal((await handlers['templates:open']()).success, false);
+        adminUnlocked = true;
+        // Der direkte Import liest solche Dateien genauso
+        fs.writeFileSync(path.join(other, 'Alt.txt'), Buffer.from('Prüfen;Öl', 'latin1'));
+        assert.equal((await handlers['templates:read']({}, 'Alt.txt')).data.content, 'Prüfen;Öl');
+        fs.unlinkSync(path.join(other, 'Alt.txt'));
+        console.log('PASS: Vorlage oeffnen');
+
         // 6. Ordner entfernen / nicht erreichbar.
         assert.equal((await handlers['templates:clearDir']()).success, true);
         const empty = await handlers['templates:list']();

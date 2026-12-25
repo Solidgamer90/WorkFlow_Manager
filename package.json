@@ -32,6 +32,7 @@
     "test:close-guard": "node tests/run-electron-test.js close-guard.js",
     "test:direct-chat": "node tests/run-electron-test.js direct-chat.js",
     "test:templates": "node tests/templates.js",
+    "test:template-editor": "node tests/run-electron-test.js template-editor.js",
     "postinstall": "electron-rebuild",
     "build": "node write-build-info.js && npm run rebuild && electron-builder",
     "publish-update": "node publish-update.js",

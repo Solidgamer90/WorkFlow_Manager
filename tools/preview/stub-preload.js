@@ -174,7 +174,9 @@ const overrides = {
     },
     'templates.list': () => ({ success: true, data: { dir: 'X:\\Workflow\\Vorlagen', templates: [
         { name: 'Vorlage A.txt', size: 120 }, { name: 'Vorlage B.txt', size: 300 }, { name: 'Vorlage C.txt', size: 800 }, { name: 'Vorlage D.csv', size: 410 }] } }),
-    'templates.read': (name) => ({ success: true, data: { name, content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } })
+    'templates.read': (name) => ({ success: true, data: { name, content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } }),
+    'templates.open': () => ({ success: true, data: { name: 'Vorlage A.txt', content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } }),
+    'templates.save': ({ name }) => ({ success: true, data: { filePath: `X:\\Workflow\\Vorlagen\\${name}.txt` } })
 };
 const staticValues = { versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, platform: process.platform, arch: process.arch } };
 
