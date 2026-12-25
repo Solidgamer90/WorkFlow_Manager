@@ -17,6 +17,7 @@ Geändert:
 Behoben:
 - Hinweise wie „Konto existiert bereits“ erscheinen nicht mehr als „Datenbankfehler“.
 - Anmeldung: Die Tab-Taste springt vom Nutzernamen wieder direkt zum Passwort.
+- Anmeldung: Wer sein Passwort ändert, wird danach weiterhin automatisch angemeldet.
 
 ----------------------------------------
 

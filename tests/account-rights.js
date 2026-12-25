@@ -37,6 +37,7 @@ const source = [
         'recoverConfigSwapIfNeeded', 'readConfigStrict', 'loadConfig', 'saveConfig', 'loadConfigReadOnly',
         'acquireConfigWriteLock', 'releaseConfigWriteLock', 'getLegacyAdminHash', 'grantFirstAccountRights',
         'initializeAccountRights', 'removeAdminPasswordFromConfig', 'getOwnAccountRights', 'requireAccount',
+        'getRememberedUsername', 'setRememberedUsername', 'getRememberedPassword', 'setRememberedPassword', 'updateRememberedPassword',
         'assertPasswordLength', 'saveAccountRights', 'assertNotLastAdmin', 'changeAccountPassword',
         'tryLoginWithCredentials', 'createUserError', 'clearAdminSession', 'refreshLoggedInAdminAccountStatus',
         'requireAdminSession', 'requireWriteAccess', 'getUpdateSource'].map(sliceFunction),
@@ -56,11 +57,16 @@ const opened = [];
 // Eine laufende App-Instanz mit eigenen Verbindungen und eigener Sitzung.
 function createInstance() {
     const handlers = {};
+    // Auf diesem PC gespeicherter Nutzer (local-settings.json), "verschluesselt" als Klartext
+    let localSettings = {};
     const context = vm.createContext({
         console: { error() {}, warn() {}, log() {} },
         fs, os, crypto, Buffer, process, Date, CONFIG_PATH, DB_PATH, dbFunctions, userRights,
         lastUpdateSourceRead: 0, cachedUpdateSource: userRights.DEFAULT_UPDATE_SOURCE, UPDATE_SOURCE_REREAD_MS: 0,
         refreshGithubIfEnabled() {},
+        loadLocalSettings: () => localSettings,
+        saveLocalSettings: changes => { localSettings = { ...localSettings, ...changes }; },
+        safeStorage: { isEncryptionAvailable: () => true, encryptString: text => Buffer.from(text), decryptString: data => data.toString() },
         databaseKey: key, db: null, accountsDb: null, currentConfig: null,
         loggedInUsername: null, loggedInCanWrite: false, loginAccountRow: null, loginRightsConfirmed: false,
         loggedInIsAdminAccount: false, adminSessionUnlocked: false, adminSessionSource: null,
@@ -187,9 +193,25 @@ app.whenReady().then(async () => {
         assert.equal(await anna.canWrite(), false, 'wirkt in laufender Sitzung');
         await chef.ok('accounts:setIsAdmin', { username: 'anna', isAdmin: true });
         await anna.ok('admin:autoUnlock');
+        // Gespeichertes Passwort zieht mit: nur nach Erfolg und nur beim eigenen Konto
+        anna.context.setRememberedUsername('Anna');
+        anna.context.setRememberedPassword(PW);
+        await anna.fails(/ist falsch/, 'account:changeOwnPassword', { oldPassword: 'falsch-falsch', newPassword: 'passwort-3' });
+        assert.equal(anna.context.getRememberedPassword(), PW, 'Fehlversuch aendert nichts');
         await anna.ok('account:changeOwnPassword', { oldPassword: PW, newPassword: 'passwort-3' });
+        assert.equal(anna.context.getRememberedPassword(), 'passwort-3', 'gespeichertes Passwort zieht mit');
         await anna.ok('admin:autoUnlock');
+        chef.context.setRememberedUsername('anna');
+        chef.context.setRememberedPassword('passwort-3');
         await chef.ok('accounts:resetPassword', { username: 'anna', password: 'passwort-4' });
+        assert.equal(chef.context.getRememberedPassword(), 'passwort-3', 'fremdes Konto zuruecksetzen speichert nichts');
+        chef.context.setRememberedPassword('');
+        await chef.ok('accounts:resetPassword', { username: 'chef', password: PW });
+        assert.equal(chef.context.getRememberedPassword(), '', 'ohne gespeichertes Passwort wird keines angelegt');
+        chef.context.setRememberedUsername('chef');
+        chef.context.setRememberedPassword('veraltet-1');
+        await chef.ok('accounts:resetPassword', { username: 'chef', password: PW });
+        assert.equal(chef.context.getRememberedPassword(), PW, 'eigenes Konto ueber die Kontenliste');
         assert.equal((await start('anna', 'passwort-4')).context.adminSessionSource, 'account');
         await chef.fails(/mindestens 8/, 'accounts:create', { username: 'neu', password: 'kurz' });
         await chef.ok('accounts:create', { username: 'Neu', password: 'passwort-5' });
@@ -206,6 +228,7 @@ app.whenReady().then(async () => {
         const original = userRights.updateAccountFingerprint;
         userRights.updateAccountFingerprint = () => { throw new Error('Netzlaufwerk weg'); };
         await chef.fails(/Netzlaufwerk/, 'account:changeOwnPassword', { oldPassword: PW, newPassword: 'passwort-9' });
+        assert.equal(chef.context.getRememberedPassword(), PW, 'zurueckgenommene Aenderung laesst auch das gespeicherte Passwort');
         userRights.updateAccountFingerprint = original;
         assert.equal((await start('chef', PW)).context.adminSessionSource, 'account');
         console.log('PASS: account management keeps rights in sync');

@@ -846,6 +846,18 @@ function setRememberedPassword(password) {
     saveLocalSettings({ rememberedPasswordEncrypted: encrypted.toString('base64') });
 }
 
+// Nach dem Aendern des eigenen Passworts: ein auf diesem PC gespeichertes
+// mitziehen, sonst scheitert die naechste (automatische) Anmeldung.
+function updateRememberedPassword(username, password) {
+    try {
+        if (!getRememberedPassword() || getRememberedUsername().toLowerCase() !== username.toLowerCase()) return;
+        setRememberedPassword(password);
+    } catch (err) {
+        // Das Passwort ist bereits geaendert, nur das Speichern hier schlug fehl.
+        console.warn('[Login] Gespeichertes Passwort konnte nicht aktualisiert werden:', err.message || err);
+    }
+}
+
 // Prueft Nutzername+Passwort direkt gegen accounts.sqlite, ohne irgendein
 // Formular zu zeigen - genutzt sowohl fuer die stille automatische Anmeldung
 // (gespeichertes Passwort) als auch fuer die normale Formular-Eingabe in
@@ -1504,6 +1516,7 @@ async function changeAccountPassword(account, password, dbKeyBuffer) {
         await dbFunctions.restoreAccountPassword(accountsDb, account);
         throw err;
     }
+    if (account.username === loggedInUsername) updateRememberedPassword(account.username, String(password));
 }
 
 // Nach dem Anlegen des ersten Kontos (Ersteinrichtung oder Wiederherstellung).
