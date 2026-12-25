@@ -12,3 +12,9 @@ update/
 update-package/
 build-info.json
 .vscode/
+# Nur lokal: Bauen, Veroeffentlichen, Starten
+/build.bat
+/build-and-publish-runtime-update.bat
+/build-and-publish-update.bat
+/publish-update.bat
+/start.bat

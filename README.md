@@ -28,17 +28,9 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 ## Voraussetzungen
 
 - Windows 10 (1803) oder neuer
-- Node.js (LTS) und npm zum Bauen
-
-## Entwickeln und starten
-
-```
-npm install
-npm start
-```
-
-`npm install` baut das native Modul `better-sqlite3-multiple-ciphers` per
-`electron-rebuild` passend zur Electron-Version.
+- Der Programmordner liegt auf jedem PC **lokal**, nicht auf dem Netzlaufwerk
+- Schreibrechte auf den Programmordner, weil dort `local-settings.json` liegt und
+  Updates die `resources/app.asar` tauschen
 
 ## Erster Start
 
@@ -51,17 +43,6 @@ npm start
 3. Das erste Konto bekommt Adminlevel. Danach legst du ein Admin-Kennwort fest,
    mit dem sich die Einstellungen auch von anderen Konten aus öffnen lassen.
    Dort legst du auch weitere Nutzerkonten an und benennst die Stammdaten-Felder.
-
-## Bauen
-
-```
-npm run build
-```
-
-Ergebnis ist der Ordner `dist/win-unpacked/`. Er wird auf jedem PC **lokal**
-abgelegt, nicht auf dem Netzlaufwerk. Der Nutzer braucht Schreibrechte auf
-diesen Ordner, weil dort `local-settings.json` liegt und Updates die
-`resources/app.asar` tauschen.
 
 ## Updates
 
