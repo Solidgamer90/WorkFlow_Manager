@@ -18,6 +18,7 @@ Geändert:
 - Ausgeblendete Master-Arbeitsschritte erscheinen auch nicht im Verlauf.
 - Datensatz und Arbeitsschritt löschen ist ohne Admin Level oder Teamleitung ausgeblendet.
 - Datensatz löschen wird mit „OK“ bestätigt statt mit dem Admin-Kennwort.
+- Nutzungsvereinbarung: Um Chat, Anmeldeliste und Teamleitung ergänzt, jeder stimmt einmal neu zu.
 
 Behoben:
 - Hinweise wie „Konto existiert bereits“ erscheinen nicht mehr als „Datenbankfehler“.

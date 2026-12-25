@@ -4279,10 +4279,10 @@ ipcMain.handle('session:logout', () => {
 // Konto geprueft. Liegt in USERS.sqlite (usersDb), nicht in der
 // Haupt-Datenbank, da es sich um eine reine Pro-Nutzer-Angelegenheit handelt.
 // Zeitpunkt der letzten inhaltlichen Aenderung der Nutzungsvereinbarung
-// (3.44.7: Absatz "Haftung & Datensicherung"). Wer vorher zugestimmt hat,
+// (4.4.0: Chat, Anmeldeliste, Zeiten auch fuer die Teamleitung). Wer vorher zugestimmt hat,
 // bekommt die Vereinbarung einmal neu angezeigt. Bei einer kuenftigen
 // Textaenderung diesen Wert auf den neuen Zeitpunkt (UTC) setzen.
-const TERMS_CHANGED_AT = '2026-12-09T17:15:00.000Z';
+const TERMS_CHANGED_AT = '2026-12-25T22:45:00.000Z';
 
 ipcMain.handle('terms:check', async () => {
     return safeDbCall(async () => {
