@@ -154,6 +154,17 @@ npm run test:trash
 Weitere Tests stehen in `package.json` unter `scripts`. Die meisten laufen in
 Electron mit einer temporären Datenbank.
 
+## Datenschutz und Verantwortung
+
+Der Workflow Manager speichert personenbezogene Daten: Kontonamen, Änderungsverlauf,
+Zeitpunkt der letzten Aktivität, Chatnachrichten und, falls eingeschaltet, Arbeitszeiten.
+Alle Daten liegen im Datenordner des Betreibers, der Entwickler hat keinen Zugriff darauf.
+
+Wer das Programm einsetzt, besonders gewerblich, ist selbst dafür verantwortlich, die
+geltenden Vorschriften einzuhalten, z. B. Datenschutz und Mitbestimmung. Die
+Nutzungsvereinbarung im Programm ist eine Vorlage und keine Rechtsberatung.
+Zeiterfassung und Chat lassen sich abschalten.
+
 ## Lizenz
 
 MIT, siehe [LICENSE](LICENSE). Hinweise zu Komponenten Dritter (Electron,
