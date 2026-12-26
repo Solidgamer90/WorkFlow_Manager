@@ -4,8 +4,10 @@ Neu:
 - Teamleitung: Neue Kontorolle mit den Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort.
 - Alle Datensätze: Datensätze lassen sich markieren und archivieren, im Archiv auch wieder zurückholen (Admin Level oder Teamleitung).
 - Detailansicht: Titel und detaillierter Text lassen sich umbenennen, per Haken schützen oder zur Pflicht machen, dazu gibt es ein zusätzliches Textfeld, auch in den Vorlagen.
+- Alle Datensätze: Der rote Strich heißt jetzt „Stichwort-Markierung“, ist zunächst aus und lässt sich in den Einstellungen unter „Textfelder“ mit eigenem Stichwort einschalten.
 - Einstellungen: „Stammdaten Felder“ heißt jetzt „Textfelder“.
 - Messwerte: In Vorlagen lassen sich je Arbeitsschritt bis zu sechs Messwerte mit Einheit, Min und Max vorgeben, in der Detailansicht werden sie grün oder rot.
+- Alle Datensätze: Messwerte einer Vorlage lassen sich über die letzten Anlagen, einen Zeitraum oder alle auswerten und als CSV exportieren (Admin Level oder Teamleitung).
 - Druck/PDF: Für die beiden Zusatzfelder lässt sich festlegen, ob sie immer ausgegeben werden oder beim Drucken abwählbar sind; Messwert-Grenzen stehen mit Einheit dabei.
 - Textfelder: Die mehrzeiligen Felder heißen standardmäßig "Zusatzfeld 1" und "Zusatzfeld 2" und lassen sich beide ein- und ausschalten.
 - Beschriftungen und Meldungen nennen neben dem Admin Level jetzt auch die Teamleitung.
@@ -15,6 +17,7 @@ Neu:
 - Chat: Datensätze lassen sich teilen, ein Klick auf die Kennung in der Nachricht öffnet sie.
 - Chat: Smileys lassen sich über einen Knopf neben dem Eingabefeld einfügen.
 - Drucken und PDF: Eine Vorschau zeigt den Ausdruck mit den gewählten Optionen.
+- Benutzerhandbuch: Es ist auf GitHub einsehbar, der Link steht im Fenster „Über“ (Klick auf die Versionsnummer).
 
 Geändert:
 - Einstellungen: In der Kachel „Textfelder“ ist das Namensfeld breiter, die Haken stehen darunter.

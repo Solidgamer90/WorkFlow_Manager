@@ -62,11 +62,12 @@ app.whenReady().then(async () => {
         await assert.rejects(() => context.hasElevatedSession(), /disk I\/O/);
         const channel = name => main.match(new RegExp(`ipcMain\\.handle\\('${name}'[\\s\\S]*?\\n\\}\\)?;`))[0];
         for (const name of ['db:deleteDataset', 'db:deleteEntry', 'trash:restore', 'db:renameBarcode',
-            'db:saveStammdaten', 'db:importEntries', 'db:replaceEntriesWithImport', 'config:setBarcodeMirrorField',
+            'db:saveStammdaten', 'db:importEntries', 'db:replaceEntriesWithImport',
+            'db:getMeasurementTemplates', 'db:getMeasurementReport', 'db:exportMeasurementsCsv', 'config:setBarcodeMirrorField',
             'config:setTimeTrackingManualOnly', 'time:getSummary', 'time:closePeriod', 'time:deletePeriod', 'time:exportCsv']) {
             assert.ok(channel(name).includes('requireElevatedSession'), name);
         }
-        for (const name of ['db:updateStammdatenFieldSettings', 'accounts:setIsLead', 'config:setReportSettings', 'backup:runNow', 'config:setTimeTrackingMode', 'chat:clear']) {
+        for (const name of ['db:setTitleMarker', 'db:updateStammdatenFieldSettings', 'accounts:setIsLead', 'config:setReportSettings', 'backup:runNow', 'config:setTimeTrackingMode', 'chat:clear']) {
             assert.ok(!channel(name).includes('requireElevatedSession'), name + ' bleibt Admins vorbehalten');
         }
         console.log('PASS: Startseite erlaubt, Einstellungen gesperrt, Entzug wirkt sofort');

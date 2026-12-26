@@ -1175,6 +1175,20 @@
                 </h3>
 
                 <div id="stammdatenFieldSettingsCardBody" class="hidden">
+                <!-- Stichwort-Markierung in "Alle Datensätze" (seit 4.4.0 einstellbar) -->
+                <h4 class="font-medium text-gray-700 text-sm mb-2">Stichwort-Markierung in „Alle Datensätze“</h4>
+                <div class="flex flex-col gap-3 mb-4 max-w-2xl">
+                    <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
+                        <input type="checkbox" id="admin_title_marker_enabled" onchange="syncTitleMarkerInput()" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Stichwort-Markierung einschalten
+                    </label>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">Stichwort</label>
+                        <input type="text" id="admin_title_marker_word" maxlength="40" disabled placeholder="z.B. Reklamation" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
+                        <p class="text-xs text-gray-400 mt-1">Datensätze bekommen links einen roten Strich, solange ein Arbeitsschritt mit diesem Stichwort im Titel nicht erledigt ist. Es zählt nur das ganze Wort, Groß- und Kleinschreibung ist egal.</p>
+                    </div>
+                </div>
+
+                <h4 class="font-medium text-gray-700 text-sm border-t border-gray-100 pt-4 mb-1">Stammdaten Textfelder</h4>
                 <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Textfelder auf der Startseite aktives Admin Level oder Teamleitung zum Ändern nötig ist (Häkchen = nur damit änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen einer neuen Kennung in den Einstellungen ausgefüllt sein. Die Kennung ist immer erforderlich. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
 
                 <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
@@ -2144,13 +2158,18 @@
                         <button id="allDatasetsTabActive" onclick="setAllDatasetsArchiveView(false)" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Aktive</button>
                         <button id="allDatasetsTabArchive" onclick="setAllDatasetsArchiveView(true)" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Archiv</button>
                     </div>
-                    <button id="allDatasetsArchiveBtn" onclick="archiveSelectedDatasets()" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-main">
-                        <i data-lucide="archive" class="w-4 h-4"></i> <span id="allDatasetsArchiveBtnLabel">Archivieren</span>
-                    </button>
+                    <div class="flex gap-2">
+                        <button id="allDatasetsArchiveBtn" onclick="archiveSelectedDatasets()" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-main">
+                            <i data-lucide="archive" class="w-4 h-4"></i> <span id="allDatasetsArchiveBtnLabel">Archivieren</span>
+                        </button>
+                        <button id="measureExportBtn" onclick="openMeasureExportModal()" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition bg-gray-100 hover:bg-gray-200 text-gray-700">
+                            <i data-lucide="download" class="w-4 h-4"></i> Messwerte exportieren
+                        </button>
+                    </div>
                 </div>
-                <p class="text-xs text-gray-500 mt-2 flex items-center gap-1.5">
+                <p id="allDatasetsMarkerLegend" class="text-xs text-gray-500 mt-2 flex items-center gap-1.5">
                     <span class="inline-block w-1 h-4 flex-shrink-0" style="background-color: #ef4444;"></span>
-                    Roter Strich = enthält einen noch nicht erledigten Arbeitsschritt mit "Reklamation" im Titel
+                    <span id="allDatasetsMarkerText"></span>
                 </p>
             </div>
             <div class="p-4 overflow-y-auto flex-1">
@@ -2172,6 +2191,71 @@
                     </tbody>
                 </table>
                 <p id="allDatasetsEmptyMsg" class="text-center text-gray-400 text-sm py-6 hidden">Keine Datensätze vorhanden.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Messwerte einer Vorlage über mehrere Anlagen (liegt über "Alle Datensätze") -->
+    <div id="measureExportModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl w-full overflow-hidden transform transition-all scale-100 flex flex-col" style="max-height: 80vh; max-width: 60rem;">
+            <div class="bg-gray-50 p-4 border-b border-gray-200 flex-shrink-0">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+                        <i data-lucide="download" class="w-5 h-5 text-indigo-500"></i> Messwerte exportieren
+                    </h3>
+                    <button onclick="closeMeasureExportModal()" title="Schließen" class="text-gray-400 hover:text-gray-700 transition">
+                        <i data-lucide="x" class="w-5 h-5"></i>
+                    </button>
+                </div>
+                <div class="flex gap-4 items-center text-sm text-gray-600" style="min-height: 2.5rem;">
+                    <label class="flex items-center gap-2 flex-1 min-w-0">
+                        <span>Vorlage:</span>
+                        <select id="measureExportTemplate" onchange="refreshMeasureExport()"
+                                class="flex-1 min-w-0 px-3 py-2 border border-gray-300 rounded bg-white focus:ring-2 focus:ring-indigo-500 outline-none text-sm"></select>
+                    </label>
+                    <label class="flex items-center gap-2 flex-shrink-0">
+                        <span>Umfang:</span>
+                        <select id="measureExportMode" onchange="refreshMeasureExport()"
+                                class="px-3 py-2 border border-gray-300 rounded bg-white focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                            <option value="last" selected>Letzte Anlagen</option>
+                            <option value="range">Zeitraum</option>
+                            <option value="all">Alle Anlagen</option>
+                        </select>
+                    </label>
+                    <input type="number" id="measureExportCount" value="100" min="1" step="1" oninput="refreshMeasureExport(300)" title="Anzahl der zuletzt angelegten Anlagen" aria-label="Anzahl Anlagen"
+                           class="px-3 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-sm flex-shrink-0" style="width: 6rem;">
+                    <div id="measureExportRange" class="hidden flex items-center gap-2 flex-shrink-0" title="Zählt nach dem Tag, an dem die Anlage angelegt wurde">
+                        <input type="date" id="measureExportFrom" onchange="refreshMeasureExport()" aria-label="Von" class="px-2 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                        <span>–</span>
+                        <input type="date" id="measureExportTo" onchange="refreshMeasureExport()" aria-label="Bis" class="px-2 py-2 border border-gray-300 rounded focus:ring-2 focus:ring-indigo-500 outline-none text-sm">
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 overflow-y-auto flex-1" style="min-height: 14rem;">
+                <table id="measureExportTable" class="w-full text-left text-sm border-collapse">
+                    <thead>
+                        <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                            <th class="p-2">Maß</th>
+                            <th class="p-2">Grenzen</th>
+                            <th class="p-2 text-right">Anzahl</th>
+                            <th class="p-2 text-right">Mittelwert</th>
+                            <th class="p-2 text-right">Kleinster</th>
+                            <th class="p-2 text-right">Größter</th>
+                            <th class="p-2 text-right" title="Standardabweichung: So weit liegen die Werte üblicherweise vom Mittelwert entfernt.">Streuung</th>
+                            <th class="p-2 text-right" title="Werte außerhalb der Grenzen, die beim jeweiligen Wert stehen">Außerhalb</th>
+                        </tr>
+                    </thead>
+                    <tbody id="measureExportBody"></tbody>
+                </table>
+                <p id="measureExportMessage" class="text-center text-gray-400 text-sm py-6 hidden"></p>
+                <p id="measureExportHint" class="text-xs text-gray-500 mt-3" style="white-space: pre-line;"></p>
+            </div>
+            <div class="bg-gray-50 p-4 border-t border-gray-200 flex-shrink-0 flex justify-between items-center gap-4">
+                <span class="text-xs text-gray-500">CSV für Excel: eine Zeile je Anlage, eine Spalte je Maß.</span>
+                <div class="flex gap-2 flex-shrink-0">
+                    <button onclick="closeMeasureExportModal()" class="px-4 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition text-sm">Schließen</button>
+                    <button id="measureExportSaveBtn" onclick="saveMeasureExport()" class="px-4 py-2 rounded text-sm transition btn-main">Als CSV speichern</button>
+                </div>
             </div>
         </div>
     </div>
@@ -2796,9 +2880,13 @@
                         <!-- Quellcode (seit 3.48.0): oeffnet die feste Adresse im Standardbrowser
                              (app:openSourceRepository). Die Adresse steht auch als Text da, falls
                              kein Internet verfuegbar ist. -->
-                        <p class="text-xs text-center text-gray-500 mb-3">
+                        <p class="text-xs text-center text-gray-500 mb-1">
                             Quellcode:
                             <button id="aboutSourceLink" onclick="openSourceRepository()" title="Im Browser öffnen" class="text-indigo-600 hover:underline">github.com/Solidgamer90/WorkFlow_Manager</button>
+                        </p>
+                        <p class="text-xs text-center text-gray-500 mb-3">
+                            Benutzerhandbuch:
+                            <button id="aboutManualLink" onclick="openManual()" title="Im Browser öffnen" class="text-indigo-600 hover:underline">auf GitHub ansehen (PDF)</button>
                         </p>
                         <button onclick="closeAboutModal()" class="w-full py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Schließen</button>
                         <button onclick="openTermsFromAbout()" class="w-full py-2 mt-2 rounded bg-white border border-gray-300 text-gray-700 hover:bg-gray-50 transition font-medium">Nutzungsvereinbarung anzeigen</button>
@@ -5672,12 +5760,15 @@
         }
 
         // Fenster "Lizenzen" ueber dem "Über"-Fenster (siehe licenseModal).
-        async function openSourceRepository() {
+        const openSourceRepository = () => openAboutPage('openSourceRepository');
+        const openManual = () => openAboutPage('openManual');
+
+        async function openAboutPage(apiName) {
             let result = null;
             try {
-                result = await window.electronAPI.openSourceRepository();
+                result = await window.electronAPI[apiName]();
             } catch (err) {
-                console.warn('Quellcode-Seite nicht geoeffnet:', err);
+                console.warn('Seite nicht geoeffnet:', err);
             }
             if (!result || !result.success) {
                 showToast((result && result.error) || 'Die Seite konnte nicht geöffnet werden.');
@@ -6206,6 +6297,65 @@
             showToast('Einstellungen für den Ausdruck gespeichert!');
         }
 
+        // Stichwort-Markierung in "Alle Datensaetze": gespeicherter Stand, null = noch nicht geladen
+        let savedTitleMarker = null;
+
+        function readTitleMarkerForm() {
+            return {
+                enabled: document.getElementById('admin_title_marker_enabled').checked,
+                word: document.getElementById('admin_title_marker_word').value.replace(/\s+/g, ' ').trim()
+            };
+        }
+
+        function isTitleMarkerChanged(key) {
+            return !!savedTitleMarker && readTitleMarkerForm()[key] !== savedTitleMarker[key];
+        }
+
+        function syncTitleMarkerInput() {
+            document.getElementById('admin_title_marker_word').disabled = !document.getElementById('admin_title_marker_enabled').checked;
+        }
+
+        function applyTitleMarkerForm({ enabled, word }) {
+            document.getElementById('admin_title_marker_enabled').checked = enabled;
+            document.getElementById('admin_title_marker_word').value = word;
+            syncTitleMarkerInput();
+        }
+
+        // Neuer Stand aus der Datenbank, ungespeicherte Eingaben bleiben stehen
+        async function refreshTitleMarker() {
+            const result = await window.electronAPI.db.getTitleMarker();
+            if (!result.success) return;
+            const form = readTitleMarkerForm();
+            const kept = ['enabled', 'word'].filter(isTitleMarkerChanged);
+            savedTitleMarker = result.data;
+            applyTitleMarkerForm({ ...result.data, ...Object.fromEntries(kept.map(key => [key, form[key]])) });
+            refreshDirtyIndicators();
+        }
+
+        const isTitleMarkerDirty = () => isTitleMarkerChanged('enabled') || isTitleMarkerChanged('word');
+
+        // Teil von saveStammdatenFieldSettings (ein Knopf fuer die ganze Kachel).
+        // true = gespeichert oder nichts zu speichern
+        async function saveTitleMarker() {
+            if (!isTitleMarkerDirty()) return true;
+            const form = readTitleMarkerForm();
+            if (form.enabled && !form.word) {
+                showToast('Bitte ein Stichwort für die Markierung eingeben.');
+                document.getElementById('admin_title_marker_word').focus();
+                return false;
+            }
+            const result = await window.electronAPI.db.setTitleMarker(form);
+            if (!result.success) {
+                showToast(result.error);
+                return false;
+            }
+            savedTitleMarker = result.data;
+            applyTitleMarkerForm(savedTitleMarker);
+            return true;
+        }
+
+        const titleMarkerText = () => `Stichwort-Markierung = enthält einen noch nicht erledigten Arbeitsschritt mit „${savedTitleMarker ? savedTitleMarker.word : ''}“ im Titel`;
+
         async function saveHeaderInfo() {
             const text = document.getElementById('admin_header_info').value.trim();
             const result = await window.electronAPI.setHeaderInfo(text);
@@ -6249,6 +6399,7 @@
                 // zwischenzeitlich geändert hat.
                 loadStammdatenFieldSettings();
                 refreshReportSettings();
+                refreshTitleMarker();
                 // Anzahl der Konten steht auch bei zugeklappter Karte im Kopf.
                 if (isAdminLevelActive) loadUserAccounts();
                 // Aufgeklappte Karten laden wieder live nach (Timer wurden beim Verlassen gestoppt).
@@ -6491,6 +6642,8 @@
             isAdminLoggedIn = false;
             stopAdminAreaPolling();
             closeAdminTimeEntryModal();
+            closeMeasureExportModal();
+            document.getElementById('measureExportBtn').classList.add('hidden');
             updateAdminLevelUI();
             applyWriteAccessUI();
             loadLatestActivity();
@@ -7523,6 +7676,10 @@
                 return;
             }
 
+            await refreshTitleMarker();
+            document.getElementById('allDatasetsMarkerLegend').classList.toggle('hidden', !savedTitleMarker || !savedTitleMarker.enabled);
+            document.getElementById('allDatasetsMarkerText').textContent = titleMarkerText();
+
             allDatasetsCache = result.data;
             const searchInput = document.getElementById('allDatasetsSearchInput');
             searchInput.value = '';
@@ -7573,6 +7730,7 @@
             const allowed = canArchiveDatasets();
             const count = selectedDatasetBarcodes.size;
             document.getElementById('allDatasetsSelectHeader').classList.toggle('hidden', !allowed);
+            document.getElementById('measureExportBtn').classList.toggle('hidden', !isAdminLevelActive);
             // Ohne Markierung nur unsichtbar: Der Platz bleibt, die Liste rutscht nicht.
             const archiveBtn = document.getElementById('allDatasetsArchiveBtn');
             archiveBtn.classList.toggle('hidden', !allowed);
@@ -7803,24 +7961,24 @@
                 emptyMsg.classList.add('hidden');
                 list.forEach(ds => {
                     const tr = document.createElement('tr');
-                    const hasMarkedStep = !!ds.has_marked_step;
+                    const marked = !!ds.has_marked_step;
                     // Dicker roter Strich links an der Zeile, wenn mind. ein
-                    // Arbeitsschritt-Titel "Reklamation" enthaelt und noch nicht als
-                    // erledigt gilt (siehe has_marked_step in getAllDatasets,
+                    // Arbeitsschritt-Titel das eingestellte Wort enthaelt und noch
+                    // nicht als erledigt gilt (siehe has_marked_step in getAllDatasets,
                     // db.js). Wird auf die ERSTE Zelle (Barcode) gesetzt statt
                     // auf die <tr> selbst - ein Border auf einzelnen <tr> wird
                     // bei Tabellen mit border-collapse unzuverlaessig
                     // gerendert, waehrend ein Border auf der ersten Zelle
                     // (kein Nachbar links) zuverlaessig ueber die volle
                     // Zeilenhoehe erscheint.
-                    tr.className = hasMarkedStep
+                    tr.className = marked
                         ? "hover:bg-red-50 cursor-pointer transition-colors border-b border-gray-100 last:border-0"
                         : "hover:bg-blue-50 cursor-pointer transition-colors border-b border-gray-100 last:border-0";
-                    if (hasMarkedStep) {
-                        tr.title = 'Enthält einen noch nicht erledigten Arbeitsschritt mit "Reklamation" im Titel';
+                    if (marked) {
+                        tr.title = titleMarkerText();
                     }
                     tr.onclick = () => selectDatasetFromList(ds.barcode);
-                    const barcodeCellStyle = hasMarkedStep ? 'border-left: 4px solid #ef4444;' : '';
+                    const barcodeCellStyle = marked ? 'border-left: 4px solid #ef4444;' : '';
                     let timeColumnsHtml = '';
                     if (showTimeColumn) {
                         const ist = ds.total_minutes || 0;
@@ -8055,6 +8213,131 @@
 
         function closeAllDatasetsModal() {
             document.getElementById('allDatasetsModal').classList.add('hidden');
+        }
+
+        // ---------- Messwerte exportieren (seit 4.4.0) ----------
+        // Uebersicht und CSV kommen aus derselben Auswertung (measurementExport.js).
+        let measureExportRequest = 0; // verwirft verspaetete Antworten
+        let measureExportTimer = null;
+
+        async function openMeasureExportModal() {
+            const result = await window.electronAPI.db.getMeasurementTemplates();
+            if (!result.success) {
+                showToast(result.error);
+                return;
+            }
+            const select = document.getElementById('measureExportTemplate');
+            const previous = select.value;
+            select.textContent = '';
+            result.data.forEach(({ template, count }) => {
+                const option = new Option(`${template || '(ohne Vorlage)'} – ${count} ${count === 1 ? 'Anlage' : 'Anlagen'}`, template);
+                select.add(option);
+            });
+            if (result.data.some(t => t.template === previous)) select.value = previous;
+            select.disabled = result.data.length === 0;
+            document.getElementById('measureExportModal').classList.remove('hidden');
+            await refreshMeasureExport();
+        }
+
+        function closeMeasureExportModal() {
+            clearTimeout(measureExportTimer);
+            measureExportRequest++;
+            document.getElementById('measureExportModal').classList.add('hidden');
+        }
+
+        function measureExportFilter() {
+            const value = id => document.getElementById(id).value;
+            return {
+                template: value('measureExportTemplate'), mode: value('measureExportMode'),
+                count: Number(value('measureExportCount')), from: value('measureExportFrom'), to: value('measureExportTo')
+            };
+        }
+
+        async function refreshMeasureExport(delay = 0) {
+            clearTimeout(measureExportTimer);
+            const request = ++measureExportRequest;
+            const filter = measureExportFilter();
+            document.getElementById('measureExportCount').classList.toggle('hidden', filter.mode !== 'last');
+            document.getElementById('measureExportRange').classList.toggle('hidden', filter.mode !== 'range');
+            // Bis die Uebersicht zur Auswahl passt, laesst sich nichts speichern.
+            document.getElementById('measureExportSaveBtn').disabled = true;
+            if (delay) {
+                measureExportTimer = setTimeout(() => refreshMeasureExport(), delay);
+                return;
+            }
+            if (document.getElementById('measureExportTemplate').disabled) {
+                renderMeasureExport(null, 'Es sind noch keine Messwerte eingetragen.');
+                return;
+            }
+            if (filter.mode === 'range' && !filter.from && !filter.to) {
+                renderMeasureExport(null, 'Bitte ein Start- oder Enddatum auswählen.');
+                return;
+            }
+            const result = await window.electronAPI.db.getMeasurementReport(filter);
+            if (request !== measureExportRequest) return;
+            renderMeasureExport(result.success ? result.data : null, result.success ? '' : result.error);
+        }
+
+        function renderMeasureExport(report, message) {
+            const empty = !report || report.unitCount === 0;
+            const body = document.getElementById('measureExportBody');
+            body.textContent = '';
+            document.getElementById('measureExportTable').classList.toggle('hidden', empty);
+            const messageEl = document.getElementById('measureExportMessage');
+            messageEl.classList.toggle('hidden', !empty);
+            messageEl.textContent = message || 'Für diese Auswahl gibt es keine Messwerte.';
+            document.getElementById('measureExportSaveBtn').disabled = empty;
+
+            const hints = [];
+            if (report && report.withoutDate) {
+                hints.push(`${report.withoutDate} ${report.withoutDate === 1 ? 'Anlage ist' : 'Anlagen sind'} ohne Anlegedatum (vor Version 4.4.0 angelegt) und im Zeitraum nicht enthalten.`);
+            }
+            if (!empty) {
+                const format = (number, decimals) => (number === null ? '–'
+                    : number.toLocaleString('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }));
+                report.columns.forEach(c => {
+                    const digits = Math.min(c.decimals, 8);
+                    const row = document.createElement('tr');
+                    row.className = 'border-b border-gray-100 text-gray-700';
+                    const cells = [
+                        c.header, (measureRange(c) || '–') + (c.limitsChanged ? ' *' : ''), String(c.count),
+                        format(c.mean, digits + 1), format(c.lowest, digits), format(c.highest, digits),
+                        format(c.deviation, digits + 2), c.hasLimits ? String(c.outside) : '–'
+                    ];
+                    cells.forEach((text, i) => {
+                        const cell = document.createElement('td');
+                        cell.className = i < 2 ? 'p-2' : 'p-2 text-right font-mono';
+                        cell.textContent = text;
+                        if (i === 0) cell.classList.add('font-medium', 'break-words');
+                        if (i === 7 && c.outside > 0) cell.classList.add('text-red-600', 'font-bold');
+                        row.appendChild(cell);
+                    });
+                    body.appendChild(row);
+                });
+                hints.unshift(`${report.unitCount} ${report.unitCount === 1 ? 'Anlage' : 'Anlagen'} mit Messwerten, archivierte zählen mit.`);
+                if (report.columns.some(c => c.limitsChanged)) {
+                    hints.push('* Die Grenzen wurden zwischendurch geändert. Angezeigt sind die neuesten, „Außerhalb“ zählt nach den Grenzen beim jeweiligen Wert.');
+                }
+                if (report.columns.some(c => c.count > 0 && c.count < 20)) {
+                    hints.push('Bei weniger als etwa 20 Werten sagt die Streuung noch wenig aus.');
+                }
+            }
+            document.getElementById('measureExportHint').textContent = hints.join('\n');
+        }
+
+        async function saveMeasureExport() {
+            const button = document.getElementById('measureExportSaveBtn');
+            if (button.disabled) return;
+            button.disabled = true;
+            const result = await window.electronAPI.db.exportMeasurementsCsv(measureExportFilter());
+            button.disabled = false;
+            if (!result.success) {
+                showToast(result.error);
+                return;
+            }
+            if (result.data.canceled) return;
+            const n = result.data.unitCount;
+            showToast(`Export gespeichert (${n} ${n === 1 ? 'Anlage' : 'Anlagen'}).`);
         }
 
         function selectDatasetFromList(barcode) {
@@ -9222,6 +9505,9 @@
             const header = byId('admin_header_info'), savedHeader = byId('headerInfoText');
             if (header && savedHeader) setDirtyPill(header, writable && header.value.trim() !== savedHeader.textContent.trim());
 
+            setDirtyPill(byId('admin_title_marker_enabled'), writable && isTitleMarkerChanged('enabled'));
+            setDirtyPill(byId('admin_title_marker_word'), writable && isTitleMarkerChanged('word'));
+
             Object.entries(REPORT_INPUTS).forEach(([key, id]) => setDirtyPill(byId(key === 'fileName' ? 'admin_report_filename_slots' : id), writable && isReportSettingChanged(key)));
 
             if (stammdatenFieldSettingsFormBaseline !== null) {
@@ -9272,7 +9558,7 @@
             const fieldsCard = document.getElementById('stammdatenFieldSettingsCard');
             if (fieldsCard && stammdatenFieldSettingsFormBaseline !== null) {
                 fieldsCard.classList.toggle('settings-dirty', writable
-                    && (getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline || isDetailFieldsFormDirty()));
+                    && (getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline || isDetailFieldsFormDirty() || isTitleMarkerDirty()));
             }
 
             const stammdatenDirty = writable && hasUnsavedStammdaten();
@@ -9333,6 +9619,7 @@
             const proceedFn = pendingSettingsProceed;
             closeSettingsUnsavedModal();
             document.getElementById('admin_header_info').value = document.getElementById('headerInfoText').textContent;
+            if (savedTitleMarker) applyTitleMarkerForm(savedTitleMarker);
             applyReportSettings();
             renderStammdatenFieldSettingsList(); // setzt auf den gespeicherten Stand zurueck
             renderDetailFieldsForm();
@@ -9355,6 +9642,9 @@
         }
 
         async function saveStammdatenFieldSettings() {
+            // Zuerst: Fehlt das Wort, soll noch nichts gespeichert sein
+            if (!await saveTitleMarker()) return;
+
             const checkboxes = document.querySelectorAll('.stammdaten-field-admin-checkbox');
             const settings = Array.from(checkboxes).map(cb => {
                 const key = cb.getAttribute('data-field-key');
@@ -13833,7 +14123,7 @@
             let importResult;
             if (replace) {
                 importResult = await window.electronAPI.db.replaceEntriesWithImport({
-                    barcode: targetBc, stammdaten, entries: parsedEntries
+                    barcode: targetBc, stammdaten, entries: parsedEntries, templateName: feld6
                 });
                 if (!importResult.success) {
                     showToast(importResult.error);
@@ -13851,7 +14141,7 @@
                     return;
                 }
                 importResult = await window.electronAPI.db.importEntries({
-                    barcode: targetBc, entries: parsedEntries
+                    barcode: targetBc, entries: parsedEntries, templateName: feld6
                 });
                 if (!importResult.success) {
                     showToast(importResult.error);

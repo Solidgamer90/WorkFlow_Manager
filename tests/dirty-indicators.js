@@ -160,6 +160,7 @@ app.whenReady().then(async () => {
             const text = (name, el) => { const old = el.value; check(name, el, e => e.value = old + 'x', e => e.value = old); };
             const box = (name, el) => { const old = el.checked; check(name, el, e => e.checked = !old, e => e.checked = old); };
             text('header', $('admin_header_info'));
+            text('strich wort', $('admin_title_marker_word')); box('strich an', $('admin_title_marker_enabled'));
             text('titel', $('admin_report_title'));
             text('fusszeile', $('admin_report_footer'));
             { const el = $('admin_report_filename'), old = el.value;
@@ -174,7 +175,7 @@ app.whenReady().then(async () => {
             return result;`);
         const { start, ...frames } = r;
         assert.equal(start, 0);
-        assert.equal(Object.keys(frames).length, 10);
+        assert.equal(Object.keys(frames).length, 12);
         for (const [name, res] of Object.entries(frames)) assert.deepEqual(res, [true, 'solid', 'rgb(249, 115, 22)', 0, 0], name);
         pass('Einstellungen: oranger Rahmen an Feldern und Haken statt Pille, nach Zuruecksetzen wieder weg');
 

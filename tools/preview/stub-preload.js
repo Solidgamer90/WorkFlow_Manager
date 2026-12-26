@@ -82,6 +82,7 @@ function writePrefs(prefs) {
 const forcedTheme = process.argv.find(a => a === '--preview-dark' || a === '--preview-light');
 if (forcedTheme) writePrefs({ ...readPrefs(), darkMode: forcedTheme === '--preview-dark' });
 
+let titleMarker = { enabled: true, word: 'Reklamation' };
 const overrides = {
     getConfig: () => ({
         dbPath: 'X:\\Workflow\\Workflow Manager.sqlite', dataDir: 'X:\\Workflow', headerInfoText: 'Vorschau – keine echten Daten',
@@ -97,6 +98,7 @@ const overrides = {
     getReleaseInfo: () => ({ builtAt: now, notes: readUpdateNotes() }),
     getThirdPartyNotices: () => readRootFile('THIRD-PARTY-NOTICES.txt'),
     openSourceRepository: () => ({ success: true }),
+    openManual: () => ({ success: true }),
     getLastUpdateFailure: () => '',
     checkUpdateStatus: () => ({ success: true, data: { available: false } }),
     'db.ping': () => ({ success: true }),
@@ -108,6 +110,19 @@ const overrides = {
         : { success: true, data: null },
     'db.getEntryById': (id) => ({ success: true, data: entries.find(e => e.id === id) || entries[0] }),
     'db.getAllDatasets': () => ({ success: true, data: allDatasets.map(d => ({ ...d })) }),
+    // Fenster "Messwerte exportieren" (Beispielzahlen)
+    'db.getMeasurementTemplates': () => ({ success: true, data: [{ template: 'Vorlage A', count: 128 }, { template: 'Vorlage B', count: 12 }] }),
+    'db.getMeasurementReport': (filter) => {
+        const n = filter.template === 'Vorlage B' ? 12 : (filter.mode === 'last' ? Math.min(filter.count, 128) : 128);
+        const column = c => ({ unit: 'mm', min: '', max: '', limitsChanged: false, count: n, outside: 0, hasLimits: !!(c.min || c.max), decimals: 2, ...c });
+        return { success: true, data: { unitCount: n, withoutDate: filter.mode === 'range' ? 3 : 0, columns: [
+            column({ header: 'Durchmesser [mm]', min: '19,95', max: '20,05', mean: 20.0034, lowest: 19.94, highest: 20.06, deviation: 0.0213, outside: 3, limitsChanged: true }),
+            column({ header: 'Vormontage – Länge [mm]', min: '149,5', max: '150,5', mean: 150.0212, lowest: 149.7, highest: 150.4, deviation: 0.1534, decimals: 1 }),
+            column({ header: 'Endprüfung – Länge [mm]', min: '149,5', max: '150,5', mean: 150.0187, lowest: 149.6, highest: 150.3, deviation: 0.1491, decimals: 1, count: n - 2 }),
+            column({ header: 'Drehzahl [U/min]', unit: 'U/min', mean: 1498.2, lowest: 1480, highest: 1512, deviation: 6.8812, decimals: 0 })
+        ] } };
+    },
+    'db.exportMeasurementsCsv': () => ({ success: true, data: { canceled: false, filePath: 'X:\\Messwerte.csv', unitCount: 100 } }),
     'db.setDatasetsArchived': (barcodes, archived) => {
         const changed = allDatasets.filter(d => barcodes.includes(d.barcode) && !!d.archived !== archived);
         changed.forEach(d => { d.archived = archived ? 1 : 0; });
@@ -172,6 +187,8 @@ const overrides = {
         const rows = ownTimeRows.filter(r => r.period_open === 1).slice(0, 2).map(r => ({ ...r, source: 'booking' }));
         return { success: true, data: { editable: true, totalMinutes: rows.reduce((s, r) => s + r.minutes, 0), rows } };
     },
+    'db.getTitleMarker': () => ({ success: true, data: { ...titleMarker } }),
+    'db.setTitleMarker': (marker) => { titleMarker = { ...marker }; return { success: true, data: { ...marker } }; },
     'db.getDetailFields': () => ({ success: true, data: { title: { label: '', admin: true, required: false }, text: { label: '', admin: false, required: false }, extra: { label: 'Hinweise', admin: false, required: true, enabled: true } } }),
     'templates.list': () => ({ success: true, data: ['Vorlage A', 'Vorlage B', 'Vorlage C', 'Vorlage D'].map((name, i) => ({ id: i + 1, name })) }),
     'templates.read': (id) => ({ success: true, data: { id, name: `Vorlage ${'ABCD'[id - 1]}`, content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } }),

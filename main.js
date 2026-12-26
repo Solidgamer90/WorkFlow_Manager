@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net, scre
 const path = require('path');
 const { createChatNotice } = require('./chatNotice.js');
 const { attachCloseGuard } = require('./closeGuard.js');
+const { toCsv: measurementsToCsv, csvCell } = require('./measurementExport.js');
 const fs = require('fs');
 const os = require('os');
 const crypto = require('crypto');
@@ -2540,6 +2541,55 @@ ipcMain.handle('time:exportCsv', async (event, { periodId, mode }) => {
 });
 
 
+// Schreibfehler (z. B. Datei noch in Excel geoeffnet, kein Schreibrecht)
+// verstaendlich melden statt als "Datenbankfehler: EBUSY ...".
+function writeCsvFile(filePath, text) {
+    try {
+        fs.writeFileSync(filePath, '\uFEFF' + text, 'utf-8');
+    } catch (err) {
+        console.error('[Export] CSV konnte nicht gespeichert werden:', filePath, err);
+        const hint = (err && (err.code === 'EBUSY' || err.code === 'EPERM'))
+            ? ' Ist sie noch in Excel oder einem anderen Programm geöffnet?'
+            : ' Bitte einen anderen Speicherort wählen.';
+        throw createUserError(`Die Datei konnte nicht gespeichert werden.${hint}`);
+    }
+}
+
+// Messwerte einer Vorlage ueber mehrere Anlagen (seit 4.4.0): Auswahl der
+// Vorlagen, Uebersicht und CSV. filter: { template, mode: 'last'|'range'|'all',
+// count, from, to }. Nutzernamen kommen bewusst nicht vor.
+ipcMain.handle('db:getMeasurementTemplates', () => {
+    return safeDbCall(async () => {
+        await requireElevatedSession();
+        return dbFunctions.getMeasurementTemplates(db);
+    });
+});
+
+ipcMain.handle('db:getMeasurementReport', (event, filter) => {
+    return safeDbCall(async () => {
+        await requireElevatedSession();
+        const { units, columns, withoutDate } = await dbFunctions.getMeasurementReport(db, filter || {});
+        return { unitCount: units.length, columns, withoutDate };
+    });
+});
+
+ipcMain.handle('db:exportMeasurementsCsv', (event, filter) => {
+    return safeDbCall(async () => {
+        await requireElevatedSession();
+        const report = await dbFunctions.getMeasurementReport(db, filter || {});
+        if (!report.units.length) throw createUserError('Für diese Auswahl gibt es keine Messwerte.');
+        const name = String(filter.template || '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').slice(0, 80).trim();
+        const { canceled, filePath } = await dialog.showSaveDialog({
+            title: 'Messwerte exportieren',
+            defaultPath: `Messwerte_${name ? `${name}_` : ''}${new Date().toISOString().slice(0, 10)}.csv`,
+            filters: [{ name: 'CSV-Datei', extensions: ['csv'] }]
+        });
+        if (canceled || !filePath) return { canceled: true };
+        writeCsvFile(filePath, measurementsToCsv(report));
+        return { canceled: false, filePath, unitCount: report.units.length };
+    });
+});
+
 // Gesamtexport der Datenbank als CSV (Semikolon, UTF-8 mit BOM fuer Excel):
 // eine Zeile pro Arbeitsschritt mit den Stammdaten des Datensatzes, Status,
 // Master/Slave-Rolle, Detailtext (Semikolons im Text werden durch Kommas
@@ -2553,14 +2603,6 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         const labels = await loadStammdatenFieldLabels();
         const data = await dbFunctions.getAllDataForExport(db);
 
-        const csvCell = (v) => {
-            let s = String(v === null || v === undefined ? '' : v);
-            // Schutz vor Formel-Ausfuehrung in Excel: Werte, die mit = + - @ oder
-            // Tab/Wagenruecklauf beginnen, bekommen ein vorangestelltes ' und
-            // werden so als Text statt als Formel gelesen.
-            if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
-            return /[";\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-        };
         const fieldKeys = ['feld1', 'feld2', 'feld3', 'feld4', 'feld5', 'feld6', 'feld7', 'feld8', 'feld9', 'feld10'];
         const roleText = (r) => (r === 'master' ? 'Master' : r === 'slave' ? 'Slave' : '');
 
@@ -2621,17 +2663,7 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         });
         if (canceled || !filePath) return { canceled: true };
 
-        // Schreibfehler (z. B. Datei noch in Excel geoeffnet, kein Schreibrecht)
-        // verstaendlich melden statt als "Datenbankfehler: EBUSY ...".
-        try {
-            fs.writeFileSync(filePath, '\uFEFF' + lines.join('\r\n'), 'utf-8');
-        } catch (err) {
-            console.error('[Export] CSV konnte nicht gespeichert werden:', filePath, err);
-            const hint = (err && (err.code === 'EBUSY' || err.code === 'EPERM'))
-                ? ' Ist sie noch in Excel oder einem anderen Programm geöffnet?'
-                : ' Bitte einen anderen Speicherort wählen.';
-            throw createUserError(`Die Datei konnte nicht gespeichert werden.${hint}`);
-        }
+        writeCsvFile(filePath, lines.join('\r\n'));
 
         let attachmentsCopied = 0;
         const attachmentsMissing = [];
@@ -3284,11 +3316,11 @@ ipcMain.handle('db:deleteAllEntriesForBarcode', async (event, barcode) => {
 // Ersetzt den Arbeitsplan eines Barcodes atomar (Loeschen + Stammdaten + Import
 // in EINER Transaktion). Die alten Schritte wandern in den Papierkorb, ihre
 // Anhangdateien bleiben dafuer liegen.
-ipcMain.handle('db:replaceEntriesWithImport', (event, { barcode, stammdaten, entries } = {}) => {
+ipcMain.handle('db:replaceEntriesWithImport', (event, { barcode, stammdaten, entries, templateName } = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireElevatedSession();
-        return dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || [], loggedInUsername);
+        return dbFunctions.replaceEntriesWithImport(db, barcode, stammdaten || {}, entries || [], loggedInUsername, templateName);
     });
 });
 
@@ -3332,6 +3364,18 @@ ipcMain.handle('db:updateDetailFields', (event, fields) => {
     return safeDbCall(async () => {
         await requireAdminSession();
         return dbFunctions.setDetailFields(db, normalizeDetailFields(fields));
+    });
+});
+
+// Stichwort-Markierung in "Alle Datensaetze": Wort im Titel offener Arbeitsschritte
+ipcMain.handle('db:getTitleMarker', () => {
+    return safeDbCall(() => dbFunctions.getTitleMarker(db));
+});
+
+ipcMain.handle('db:setTitleMarker', (event, marker) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        return dbFunctions.setTitleMarker(db, marker || {});
     });
 });
 
@@ -3561,11 +3605,11 @@ ipcMain.handle('db:reorderEntries', (event, orderedIds) => {
     return safeDbCall(async () => { await requireWriteAccess(); await requireElevatedSession(); return dbFunctions.reorderEntries(db, orderedIds); });
 });
 
-ipcMain.handle('db:importEntries', (event, { barcode, entries }) => {
+ipcMain.handle('db:importEntries', (event, { barcode, entries, templateName }) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
         await requireElevatedSession();
-        return dbFunctions.importEntries(db, barcode, entries);
+        return dbFunctions.importEntries(db, barcode, entries, templateName);
     });
 });
 
@@ -5657,18 +5701,21 @@ ipcMain.handle('app:getReleaseInfo', () => {
 // Beide Dateien liegen mit in der app.asar (siehe build.files), fs liest
 // daraus direkt. Fehlt eine Datei, wird sie ausgelassen; fehlen beide,
 // zeigt das Fenster einen Hinweis.
-// Fenster "Über": Link zum oeffentlichen Quellcode. Bewusst eine FESTE
-// Adresse im Main-Prozess - der Renderer kann so keine beliebigen Adressen
+// Fenster "Über": Links zum oeffentlichen Quellcode und zum Handbuch (dort immer
+// der neueste Stand). Bewusst FESTE Adressen im Main-Prozess - der Renderer kann so keine beliebigen Adressen
 // oder Programme oeffnen lassen. Geoeffnet wird im Standardbrowser.
 const SOURCE_REPOSITORY_URL = 'https://github.com/Solidgamer90/WorkFlow_Manager';
-ipcMain.handle('app:openSourceRepository', async () => {
+const MANUAL_URL = SOURCE_REPOSITORY_URL + '/blob/main/Benutzerhandbuch.pdf';
+async function openFixedPage(url) {
     try {
-        await shell.openExternal(SOURCE_REPOSITORY_URL);
+        await shell.openExternal(url);
         return { success: true };
     } catch (err) {
         return { success: false, error: 'Die Seite konnte nicht geöffnet werden.' };
     }
-});
+}
+ipcMain.handle('app:openSourceRepository', () => openFixedPage(SOURCE_REPOSITORY_URL));
+ipcMain.handle('app:openManual', () => openFixedPage(MANUAL_URL));
 
 ipcMain.handle('app:getThirdPartyNotices', () => {
     const readText = (name) => {

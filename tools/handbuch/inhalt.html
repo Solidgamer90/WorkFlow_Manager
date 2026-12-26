@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>WorkFlow Manager – Benutzerhandbuch</title>
+<style>
+@page { size: A4; margin: 18mm 18mm 20mm; }
+* { box-sizing: border-box; }
+body { font: 10.5pt/1.5 "Segoe UI", Arial, sans-serif; color: #1e293b; margin: 0 auto; max-width: 174mm; }
+h1, h2, h3 { color: #0f172a; line-height: 1.25; break-after: avoid; }
+h1 { font-size: 20pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid #2563eb; }
+h2 { font-size: 13.5pt; margin: 7mm 0 2mm; }
+section { margin-bottom: 12mm; }
+p { margin: 0 0 2.5mm; } ul, ol { margin: 0 0 3mm; padding-left: 6mm; } li { margin-bottom: 1mm; }
+p, li { orphans: 3; widows: 3; }
+b { color: #0f172a; }
+figure { margin: 3mm 0 5mm; break-inside: avoid; } figure img { display: block; max-width: 100%; max-height: 118mm; margin: 0 auto; border: 1px solid #cbd5e1; border-radius: 6px; }
+figure.k img { max-height: 82mm; } figcaption { font-size: 9pt; color: #64748b; text-align: center; margin-top: 1.5mm; }
+table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 9.5pt; } tr { break-inside: avoid; } thead { display: table-header-group; }
+th, td { border: 1px solid #cbd5e1; padding: 1.6mm 2.2mm; text-align: left; vertical-align: top; } th { background: #eff6ff; } td.c, th.c { text-align: center; }
+.hint, .warn { break-inside: avoid; border-left: 4px solid #2563eb; background: #eff6ff; padding: 2.5mm 3.5mm; margin: 3mm 0 4mm; border-radius: 0 4px 4px 0; } .warn { border-color: #c2410c; background: #fff7ed; }
+.hint p:last-child, .warn p:last-child { margin: 0; }
+code { font: 9.5pt Consolas, monospace; background: #f1f5f9; padding: 0 1mm; border-radius: 3px; }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; } .cover img { width: 90mm; margin-bottom: 14mm; }
+.cover .t { font-size: 30pt; font-weight: 700; color: #0f172a; line-height: 1.2; } .cover .s { font-size: 13pt; color: #475569; margin-top: 4mm; }
+#toc { break-before: page; } #toc ol { list-style: none; padding: 0; } #toc a { display: flex; color: inherit; text-decoration: none; border-bottom: 1px dotted #cbd5e1; padding: 1.3mm 0; } #toc a span:first-child { flex: 1; }
+.neu { break-before: page; }
+figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo { display: flex; gap: 5mm; } figure.duo div { flex: 1; } figure.duo img { width: 100%; } .faq h2 { font-size: 12pt; margin: 4.5mm 0 1mm; }
+@media screen { body { padding: 10mm; } .cover { height: auto; padding: 20mm 0; } }
+</style></head><body>
+<div class="cover">{{img:logo}}<div class="t">Benutzerhandbuch</div><div class="s">Version {{version}} · Stand: Dezember 2026</div></div>
+<nav id="toc"><h1>Inhalt</h1><ol>{{toc}}</ol></nav>
+
+<section class="neu"><h1>Überblick</h1>
+<p>Der WorkFlow Manager bündelt alle Arbeitsschritte eines Vorgangs an einem Ort. Du gibst eine Kennung ein, öffnest damit den Datensatz, arbeitest die Schritte ab und dokumentierst sie. Alle im Team arbeiten mit denselben Daten.</p>
+<h2>Die wichtigsten Begriffe</h2>
+<table><tr><th style="width:36mm">Begriff</th><th>Bedeutung</th></tr>
+<tr><td><b>Kennung</b></td><td>Eindeutige Nummer oder Bezeichnung, unter der ein Datensatz gespeichert ist.</td></tr>
+<tr><td><b>Datensatz</b></td><td>Alles, was zu einer Kennung gehört: Stammdaten, Arbeitsschritte, Anhänge und Verlauf.</td></tr>
+<tr><td><b>Stammdaten</b></td><td>Zehn Felder mit den Grunddaten. Ihre Namen legt euer Admin fest, in diesem Handbuch heißen sie „Feld 1“ bis „Feld 10“.</td></tr>
+<tr><td><b>Arbeitsschritt</b></td><td>Eine einzelne Aufgabe mit Titel, Texten, Status und bei Bedarf Messwerten und Anhängen.</td></tr>
+<tr><td><b>Vorlage</b></td><td>Fertiger Arbeitsplan, aus dem die Arbeitsschritte eines neuen Datensatzes entstehen.</td></tr>
+<tr><td><b>Master / Slave</b></td><td>Ein Master fasst die Slave-Schritte darunter zusammen und wird automatisch weitergestellt, sobald sie alle erledigt sind.</td></tr></table>
+<h2>Wer darf was?</h2>
+<p>Was du siehst und ändern kannst, hängt von deinem Konto ab. Fehlt bei dir ein Knopf aus diesem Handbuch, liegt es meist daran oder die Funktion ist für euer Team abgeschaltet.</p>
+<table><tr><th>Funktion</th><th class="c">Leserechte</th><th class="c">Schreibrechte</th><th class="c">Teamleitung</th><th class="c">Adminlevel</th></tr>
+<tr><td>Datensätze ansehen, drucken, Anhänge öffnen</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Arbeitsschritte bearbeiten und einfügen</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Verlauf, Chat, Zeiten erfassen</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Geschützte Felder ändern, Schritte umsortieren, Sollzeit ändern</td><td class="c">–</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Datensätze anlegen, umbenennen, löschen, archivieren; Vorlagen, Papierkorb und Messwerte-Export</td><td class="c">–</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Einstellungen</td><td class="c">–</td><td class="c">–</td><td class="c">mit Admin-Kennwort</td><td class="c">✓</td></tr></table>
+<p>In diesem Handbuch bedeutet „mit Admin Level oder Teamleitung“, dass das jeweilige Symbol in der Kopfzeile eingeschaltet sein muss.</p>
+</section>
+
+<section class="neu"><h1>Ersteinrichtung</h1>
+<p>Die Einrichtung macht eine Person einmal für das ganze Team. Ist euer WorkFlow Manager schon eingerichtet, brauchst du nur den Abschnitt „Weitere PCs anschließen“.</p>
+<h2>Das brauchst du vorher</h2>
+<ul><li>Windows 10 (ab Version 1803) oder neuer.</li>
+<li>Den Programmordner <b>lokal auf jedem PC</b>, nicht auf dem Netzlaufwerk. Du brauchst dort Schreibrechte, sonst startet das Programm nicht.</li>
+<li>Einen leeren, gemeinsamen <b>Datenordner</b>, zum Beispiel auf dem Netzlaufwerk. Alle Nutzer müssen dort lesen und schreiben dürfen.</li></ul>
+<h2>Schritt für Schritt</h2>
+<ol><li><b>Programm starten:</b> Öffne <code>Workflow Manager.exe</code> im Programmordner und bestätige die Begrüßung.</li>
+<li><b>Datenordner auswählen:</b> Wähle den leeren gemeinsamen Ordner. Dort liegen künftig Datenbank, Anhänge und Einstellungen.</li>
+<li><b>Erstes Konto anlegen:</b> Trage Nutzername und Passwort ein. Dieses Konto bekommt automatisch Schreibrechte und Adminlevel.</li>
+<li><b>Key.txt speichern:</b> Das Programm meldet, dass der Datenbank-Schlüssel erstellt wurde, und bietet dir danach an, ihn als Datei zu speichern. Nimm das Angebot an.</li>
+<li><b>Admin-Kennwort festlegen:</b> Damit öffnen auch Konten ohne Adminlevel die Einstellungen. Mit <b>Später</b> kannst du es in den Einstellungen nachholen.</li>
+<li><b>Nutzungsvereinbarung bestätigen:</b> Danach ist das Programm bereit.</li></ol>
+<figure class="duo"><div>{{img:setup_konto}}<figcaption>Schritt 3: erstes Konto</figcaption></div><div>{{img:setup_kennwort}}<figcaption>Schritt 5: Admin-Kennwort</figcaption></div></figure>
+<div class="warn"><p><b>Bewahre die Key.txt sicher auf, aber nicht im Datenordner.</b> Sie wird nur bei der Einrichtung angeboten und ist die Rettung, wenn die Kontendatei verloren geht oder niemand mehr ein Passwort kennt. Ohne sie sind die Daten dann nicht wiederherstellbar. Wer sie besitzt, kann die Datenbank öffnen.</p></div>
+<h2>Danach einstellen</h2>
+<p>Öffne die Einstellungen über das Zahnrad. Diese Karten solltest du prüfen, bevor das Team loslegt:</p>
+<table><thead><tr><th style="width:44mm">Karte</th><th>Was du einstellst</th><th style="width:48mm">Voreinstellung</th></tr></thead><tbody>
+<tr><td><b>Textfelder</b></td><td>Den zehn Feldern passende Namen geben, Pflichtfelder und Schutz festlegen.</td><td>„Feld 1“ bis „Feld 10“, Feld 1 bis 7 geschützt, nur die Kennung ist Pflicht</td></tr>
+<tr><td><b>Status-Optionen verwalten</b></td><td>Weitere Status anlegen. Nutzt ihr Master und Slave, zusätzlich den Zielstatus für Master setzen.</td><td>„Offen“ und „Erledigt“, kein Zielstatus</td></tr>
+<tr><td><b>Nutzerkonten</b></td><td>Konten für das Team anlegen und Rechte vergeben, am besten zweimal Adminlevel.</td><td>Neue Konten haben Schreibrechte</td></tr>
+<tr><td><b>Automatisches Backup</b></td><td>Zweiten Speicherort auf einem anderen Laufwerk wählen.</td><td>Täglich, 14 Sicherungen, kein zweiter Ort</td></tr>
+<tr><td><b>Zeiterfassung, Team-Chat</b></td><td>Einschalten oder ausschalten, was ihr braucht.</td><td>Zeiterfassung aus, Chat an</td></tr></tbody></table>
+<p>Zum Ausprobieren legt das Programm einen Beispiel-Datensatz mit der Kennung <code>123456</code> an. Du kannst ihn löschen, sobald es andere Datensätze gibt. Zum Schluss legst du auf der Startseite unter <b>Anlegen</b> die erste Vorlage und den ersten Datensatz an. Wie das geht, steht im Kapitel „Für Teamleitung und Admins“.</p>
+<h2>Weitere PCs anschließen</h2>
+<ol><li>Programmordner auf den PC kopieren und das Programm starten.</li><li><b>Denselben Datenordner</b> auswählen wie bei der Einrichtung.</li><li>Mit dem eigenen Konto anmelden.</li></ol>
+<div class="hint"><p>Kopiere die Datei <code>local-settings.json</code> aus dem Programmordner nicht mit. Darin stehen die Einstellungen des ersten PCs. Erscheint statt der Anmeldung „Erstes Konto anlegen“, wurde der falsche Ordner gewählt: Klick auf <b>Beenden</b> und lass dir den richtigen Pfad geben.</p></div>
+</section>
+
+<section class="neu"><h1>Anmelden</h1>
+<p>Beim Start meldest du dich mit deinem Konto an. Nutzername und Startpasswort bekommst du von eurem Admin.</p>
+<figure class="k">{{img:login}}<figcaption>Das Anmeldefenster</figcaption></figure>
+<ul><li><b>Nutzernamen auf diesem PC merken</b> trägt beim nächsten Start den Namen ein.</li>
+<li><b>Nutzernamen &amp; Passwort speichern</b> füllt beide Felder aus.</li>
+<li><b>Automatisch anmelden</b> überspringt das Fenster ganz. Nutze das nur an einem PC, an dem niemand sonst arbeitet.</li></ul>
+<p>Bei der ersten Anmeldung liest und bestätigst du die Nutzungsvereinbarung. Du findest sie später im Fenster „Über“ wieder: Klick dazu auf die Versionsnummer neben dem Logo. Dort steht auch ein Link zu diesem Handbuch auf GitHub.</p>
+<h2>Passwort ändern und abmelden</h2>
+<p>Klick oben rechts auf deinen Nutzernamen und wähle <b>Passwort ändern</b> oder <b>Abmelden</b>. Neue Passwörter brauchen mindestens 8 Zeichen. Hast du dein Passwort vergessen, kann ein Admin es in den Einstellungen zurücksetzen.</p>
+</section>
+
+<section class="neu"><h1>Die Startseite</h1>
+<figure class="m">{{img:start}}<figcaption>Startseite mit geöffnetem Datensatz und Arbeitsschritt</figcaption></figure>
+<h2>Kopfzeile</h2>
+<p>Von links nach rechts stehen oben rechts:</p>
+<ul><li><b>Datenbank-Symbol:</b> Der Punkt zeigt, ob die Verbindung zur Datenbank steht.</li>
+<li><b>Sprechblase:</b> öffnet den Chat. Eine rote Zahl steht für neue Nachrichten.</li>
+<li><b>Mond oder Sonne:</b> wechselt zwischen hellem und dunklem Design.</li>
+<li><b>Schloss oder Schild:</b> schaltet das Admin Level ein und aus. Konten mit Teamleitung haben hier ihr eigenes Symbol, ohne Kennwort.</li>
+<li><b>Zahnrad:</b> öffnet die Einstellungen.</li>
+<li><b>Dein Name:</b> Passwort ändern und Abmelden.</li></ul>
+<h2>Einen Datensatz öffnen</h2>
+<ol><li>Kennung in das Feld <b>Kennung eingeben</b> tippen.</li><li><b>Suchen</b> klicken oder die Eingabetaste drücken.</li></ol>
+<p>Mit den Pfeilen neben dem Feld blätterst du zur vorherigen und nächsten Kennung. Archivierte Datensätze werden dabei übersprungen. Kennst du die Kennung nicht, hilft die Suche unter <b>Alle Datensätze</b>.</p>
+<h2>Stammdaten bearbeiten</h2>
+<p>Ändere die Felder und klick auf <b>Stammdaten speichern</b>. Felder mit <b>*</b> müssen ausgefüllt sein. Ausgegraute Felder sind geschützt und lassen sich nur mit Admin Level oder Teamleitung ändern. Mit dem Pfeil rechts klappst du den Bereich ein, wenn du mehr Platz für die Arbeitsschritte brauchst. <b>Verlauf</b> zeigt, wer welches Feld wann geändert hat.</p>
+<div class="hint"><p><b>Orange heißt: noch nicht gespeichert.</b> Sobald du etwas änderst, wird der Speichern-Knopf orange. Wechselst du den Datensatz oder schließt das Programm, fragt es vorher nach.</p></div>
+</section>
+
+<section class="neu"><h1>Mit Arbeitsschritten arbeiten</h1>
+<h2>Die Liste</h2>
+<p>Links stehen alle Schritte des Datensatzes, oben rechts daneben der Fortschritt, zum Beispiel „1/10“. Ein Klick öffnet den Schritt. Den Status kannst du auch direkt in der Liste ändern. Über das Auswahlfeld sortierst du nach <b>Reihenfolge</b> oder <b>Nach Status</b>, <b>Nummerierung</b> blendet laufende Nummern ein.</p>
+<h2>Einen Schritt bearbeiten</h2>
+<figure>{{img:detail}}<figcaption>Detailansicht. Zusatzfeld 1 wurde hier in „Hinweise“ umbenannt.</figcaption></figure>
+<ol><li>Schritt in der Liste anklicken.</li><li>Texte, Messwerte oder Status ändern.</li><li><b>Arbeitsschritt Speichern</b> klicken.</li></ol>
+<p>Hat jemand anderes denselben Schritt in der Zwischenzeit geändert, zeigt das Programm den aktuellen Stand. Du entscheidest dann, ob du deine Änderungen trotzdem speicherst (die andere Änderung wird überschrieben) oder die aktuelle Version lädst (deine Eingaben gehen verloren).</p>
+<h2>Messwerte</h2>
+<p>Hat ein Schritt Messwerte, stehen sie in der mittleren Spalte mit den erlaubten Grenzen. Trage den gemessenen Wert ein, Komma und Punkt funktionieren beide.</p>
+<ul><li><b>Grün mit ✓:</b> Der Wert liegt innerhalb der Grenzen. Die Grenzwerte selbst zählen dazu.</li>
+<li><b>Rot mit ✗:</b> Der Wert liegt außerhalb oder ist keine Zahl.</li>
+<li><b>Ohne Farbe:</b> Es ist noch nichts eingetragen oder es gibt keine Grenzen.</li></ul>
+<p>Setzt du den Schritt auf einen Status, der als erledigt gilt, obwohl Werte fehlen oder abweichen, fragt das Programm nach. Mit <b>Trotzdem setzen</b> geht es weiter. Lange Namen und Grenzen werden gekürzt angezeigt. Halte den Mauszeiger darüber, um sie ganz zu lesen.</p>
+<h2>Anhänge</h2>
+<p>Zieh Dateien mit der Maus in den Bereich <b>Anhänge</b> oder klick auf die Büroklammer. Möglich sind PDF, Bilder, Word- und Excel-Dateien bis 15 MB. Das Auge öffnet bei Bildern und PDFs eine Vorschau, der Knopf daneben öffnet die Datei im passenden Programm.</p>
+<div class="warn"><p><b>Anhänge sind nicht verschlüsselt.</b> Anders als die Datenbank liegen sie als normale Dateien im gemeinsamen Datenordner.</p></div>
+<h2>Verlauf eines Schritts</h2>
+<p>Rechts siehst du, wer den Schritt wann geändert hat. Über das Symbol neben der Überschrift stellst du um, ob Verlauf und Anhänge untereinander oder in Reitern stehen.</p>
+<h2>Neuen Schritt einfügen</h2>
+<ol><li>In der Liste mit der rechten Maustaste auf den Schritt klicken, unter dem der neue stehen soll.</li><li><b>Neuen Arbeitsschritt hier einfügen</b> wählen.</li><li>Titel und Texte ausfüllen, einen Status wählen und speichern.</li></ol>
+<p>Neue Schritte tragen zuerst den Status „NEUANLAGE“. Ist der Titel bei euch geschützt, kannst du ihn nur bis zum ersten Speichern frei eingeben.</p>
+<h2>Mehrere Schritte kopieren</h2>
+<ol><li>Schritte mit <b>Strg + Klick</b> einzeln oder mit <b>Umschalt + Klick</b> als Bereich markieren.</li><li><b>Kopieren</b> klicken.</li><li>An der gewünschten Stelle, auch in einem anderen Datensatz, rechts klicken und <b>Kopie hier einfügen</b> wählen.</li></ol>
+<p>Übernommen werden Titel, Texte und die Vorgaben der Messwerte. Status, eingetragene Messwerte, Anhänge und Verlauf bleiben beim Original. Euer Admin kann das Kopieren auf Admin Level und Teamleitung beschränken.</p>
+<h2>Master und Slave</h2>
+<p>Zu einem Master gehören alle Slave-Schritte, die in der Liste unter ihm stehen, bis zum nächsten Master. Sind alle Slaves erledigt, setzt das Programm den Master automatisch auf den dafür festgelegten Status. In der Liste erkennst du sie an <b>M</b> und <b>S</b>.</p>
+<p>Master und Slave festlegen sowie Schritte per Maus umsortieren geht nur mit Admin Level oder Teamleitung. Je nach Einstellung sind Master-Schritte für andere Nutzer ausgeblendet.</p>
+</section>
+
+<section class="neu"><h1>Kanban-Ansicht</h1>
+<p>Mit <b>Kanban</b> über der Liste zeigst du die Schritte als Karten an, eine Spalte je Status. Um den Status zu ändern, ziehst du eine Karte in eine andere Spalte. Spalten, die für diesen Schritt nicht erlaubt sind, werden dabei ausgegraut. Ein Klick auf eine Karte öffnet den Schritt zum Bearbeiten.</p>
+<figure>{{img:kanban}}<figcaption>Kanban-Ansicht. Karten mit Werten außerhalb der Grenzen sind gekennzeichnet.</figcaption></figure>
+<p>Über <b>Spalten sortieren</b> legst du die Reihenfolge der Spalten fest. Sie gilt nur an deinem PC.</p>
+</section>
+
+<section class="neu"><h1>Alle Datensätze und Verlauf</h1>
+<h2>Datensätze suchen und vergleichen</h2>
+<p><b>Alle Datensätze</b> zeigt eine Übersicht mit Fortschritt und, falls die Zeiterfassung eingeschaltet ist, den Zeiten. Ein Klick auf einen Eintrag öffnet den Datensatz.</p>
+<figure>{{img:alle}}<figcaption>Übersicht aller Datensätze</figcaption></figure>
+<ul><li>Die Suche durchsucht die Kennung und alle Stammdaten. Mit <b>Titel/Kurzbeschreibung auch durchsuchen</b> kommen die Arbeitsschritte dazu.</li>
+<li><b>Erledigt</b> zeigt erledigte und gezählte Schritte, zum Beispiel „3/8“.</li>
+<li><b>Differenz</b> ist die erfasste minus die geplante Zeit: grün liegt unter Plan, rot darüber.</li>
+<li><b>Stichwort-Markierung:</b> Ein roter Strich am Rand bedeutet, dass ein Schritt mit einem bestimmten Stichwort im Titel noch offen ist, im Bild „Reklamation“. Euer Admin schaltet sie in den Einstellungen ein und legt das Stichwort fest.</li></ul>
+<h2>Archiv</h2>
+<p>Abgeschlossene Datensätze lassen sich archivieren, damit die Übersicht kurz bleibt. Im Reiter <b>Archiv</b> findest du sie wieder, über ihre Kennung lassen sie sich weiterhin öffnen. Mit Admin Level oder Teamleitung markierst du Datensätze vorn mit einem Haken und klickst auf <b>Archivieren</b>, im Archiv entsprechend auf <b>Dearchivieren</b>.</p>
+<h2>Messwerte auswerten und exportieren</h2>
+<p>Mit Admin Level oder Teamleitung öffnet der Knopf <b>Messwerte exportieren</b> eine Übersicht: Wie liegen die Maße über viele Anlagen hinweg?</p>
+<ol><li>Vorlage wählen.</li><li>Umfang wählen: die letzten Anlagen (die Anzahl lässt sich ändern), ein Zeitraum oder alle.</li><li>Übersicht ansehen, bei Bedarf <b>Als CSV speichern</b> klicken.</li></ol>
+<figure>{{img:messwerte}}<figcaption>Messwerte der letzten 100 Anlagen</figcaption></figure>
+<ul><li><b>Streuung</b> ist die Standardabweichung: So weit liegen die Werte üblicherweise vom Mittelwert entfernt. Unter etwa 20 Werten sagt sie noch wenig aus.</li>
+<li><b>Außerhalb</b> zählt die Werte, die über oder unter ihren Grenzen liegen.</li>
+<li>Gezählt werden nur Anlagen mit mindestens einem Messwert, archivierte sind dabei. Der Zeitraum richtet sich nach dem Tag, an dem die Anlage angelegt wurde. Anlagen von vor Version 4.4.0 haben kein Anlegedatum und fehlen dort.</li>
+<li>In der CSV-Datei steht je Anlage eine Zeile und je Maß eine Spalte, darüber die Grenzen. Nutzernamen sind nicht enthalten.</li></ul>
+<h2 style="break-before:page">Verlauf über alle Datensätze</h2>
+<p>Der Knopf <b>Verlauf</b> in der oberen Leiste listet die Änderungen aus allen Datensätzen auf, die neuesten zuerst. Ein Klick auf eine Zeile öffnet den Datensatz und, wenn es um einen Schritt geht, gleich diesen Schritt.</p>
+<figure class="k">{{img:verlauf}}<figcaption>Änderungsverlauf aller Datensätze</figcaption></figure>
+</section>
+
+<section class="neu"><h1>Drucken und PDF</h1>
+<figure class="k">{{img:drucken}}<figcaption>Auswahl vor dem Ausdruck</figcaption></figure>
+<ol><li>Datensatz öffnen und <b>Drucken / PDF</b> klicken.</li><li>Auswählen, was ausgegeben werden soll.</li><li>Mit <b>Vorschau</b> prüfen.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
+<p>Du kannst den Änderungsverlauf weglassen, leere Stammdaten-Felder ausblenden, ein Unterschriftsfeld anhängen und nur Master- oder nur Slave-Schritte ausgeben. Je nach Einstellung lassen sich auch die beiden Zusatzfelder abwählen. Titel, Dateiname und Fußzeile legt euer Admin für alle fest.</p>
+</section>
+
+<section class="neu"><h1>Zeiten erfassen</h1>
+<p>Dieses Kapitel gilt nur, wenn die Zeiterfassung bei euch eingeschaltet ist.</p>
+<h2>Zeit auf einen Schritt buchen</h2>
+<ol><li>In der Liste beim Schritt auf das Uhr-Symbol klicken.</li><li>Minuten eintragen und bei Bedarf den Zeitstempel anpassen, falls das bei euch erlaubt ist.</li><li><b>Buchung hinzufügen</b> klicken.</li></ol>
+<figure>{{img:zeitbuchen}}<figcaption>Eigene Buchungen zu einem Arbeitsschritt</figcaption></figure>
+<p>Jede Buchung zählt zur Summe dazu. Korrigierst du eine vorhandene Buchung, klick in ihrer Zeile auf <b>Speichern</b>. Buchungen aus abgeschlossenen Abrechnungszeiträumen lassen sich nicht mehr ändern.</p>
+<h2>Eigene Zeiten ansehen</h2>
+<p>Der Knopf <b>Zeiten</b> zeigt alle deine Buchungen, wahlweise nach Abrechnungszeitraum oder für einen frei gewählten Kalenderzeitraum.</p>
+<figure class="k">{{img:zeiten}}<figcaption>Fenster „Zeiten“</figcaption></figure>
+<div class="hint"><p><b>Wer sieht deine Zeiten?</b> Du selbst sowie Admins und Teamleitung. Andere Nutzer sehen deine einzelnen Buchungen nicht. In „Alle Datensätze“ steht nur die Gesamtzeit aller Nutzer.</p></div>
+</section>
+
+<section class="neu"><h1>Chat</h1>
+<p>Die Sprechblase in der Kopfzeile öffnet den Chat, sofern er bei euch eingeschaltet ist.</p>
+<figure class="k">{{img:chat}}<figcaption>Team-Chat</figcaption></figure>
+<ul><li><b>Team-Chat:</b> Nachrichten sehen alle Nutzer mit Schreibrechten.</li>
+<li><b>Direktchat:</b> Über das Symbol mit Person und Plus wählst du einen Namen. Der Chat erscheint als eigener Reiter. Beide können ihn löschen, er verschwindet dann für beide.</li>
+<li><b>Datensatz teilen:</b> Tippe <code>#</code> und die ersten Zeichen der Kennung, oder klick bei den Stammdaten auf das Teilen-Symbol. Ein Klick auf die Kennung in der Nachricht öffnet den Datensatz.</li>
+<li><b>Smileys:</b> Der Knopf neben dem Eingabefeld öffnet die Auswahl.</li>
+<li><b>Benachrichtigung:</b> Den Hinweis unten rechts schaltest du mit dem Haken unter dem Eingabefeld ein oder aus. Er gilt nur für diesen PC.</li></ul>
+<p>Je Chat bleiben die neuesten 200 Nachrichten gespeichert.</p>
+<div class="warn"><p>Teile im Chat keine Passwörter, vertraulichen Inhalte oder persönlichen Daten.</p></div>
+</section>
+
+<section class="neu"><h1>Für Teamleitung und Admins</h1>
+<p>Die Funktionen in diesem Kapitel erscheinen, sobald das Admin Level oder die Teamleitung in der Kopfzeile eingeschaltet ist. Mit einem anderen Konto schaltest du das Admin Level mit dem Admin-Kennwort frei. Schalte es danach wieder aus.</p>
+<h2>Datensatz anlegen</h2>
+<figure>{{img:anlegen}}<figcaption>Neuen Datensatz aus einer Vorlage anlegen</figcaption></figure>
+<ol><li><b>Anlegen</b> klicken und die neue Kennung eintragen.</li><li>Stammdaten ausfüllen, mindestens die Felder mit <b>*</b>.</li><li>Vorlage anklicken und <b>Importieren</b> wählen.</li><li>Mit <b>Speichern</b> bestätigen. <b>Speichern &amp; weitere Anlage</b> behält die meisten Angaben für den nächsten Datensatz.</li></ol>
+<p>Der Name der Vorlage wird automatisch in Feld 6 übernommen. Über das Auswahlfeld bei den Stammdaten lässt sich die Kennung zusätzlich in ein Feld eintragen.</p>
+<div class="warn"><p><b>Kennung gibt es schon?</b> Das Programm warnt dich. Bestätigst du den Import, ersetzt die Vorlage den kompletten bisherigen Arbeitsplan samt Anhängen. Der alte Plan liegt danach 30 Tage im Papierkorb.</p></div>
+<h2>Vorlagen verwalten</h2>
+<p>Den Knopf <b>Vorlagen verwalten</b> findest du oben im Fenster „Anlegen“.</p>
+<figure>{{img:vorlagen}}<figcaption>Vorlage mit einem geöffneten Schritt. Orange umrandet ist, was noch nicht gespeichert wurde.</figcaption></figure>
+<ul><li><b>Neu:</b> Namen eintragen, Schritte ausfüllen und jeweils <b>Schritt hinzufügen</b> klicken, zum Schluss <b>Speichern</b>.</li>
+<li><b>Ändern:</b> Vorlage links anklicken, Schritt anklicken, ändern, übernehmen und speichern.</li>
+<li><b>Kopieren:</b> Vorlage laden, Namen ändern, speichern.</li>
+<li><b>Messwerte:</b> Bis zu sechs je Schritt mit Einheit, Min und Max. Beide Grenzen sind freiwillig. In fertigen Datensätzen lassen sich Name und Grenzen nicht mehr ändern, nur der gemessene Wert.</li>
+<li><b>Austauschen:</b> <b>Als TXT exportieren</b> speichert eine Vorlage als Datei, <b>Dateien einlesen</b> übernimmt TXT- und CSV-Dateien.</li></ul>
+<p>Änderungen an einer Vorlage wirken nur auf Datensätze, die du danach anlegst.</p>
+<p>Schreibst du eine Datei selbst, steht jeder Schritt in einer Zeile. Alles nach dem Titel ist freiwillig, die Sollzeit wird in Minuten angegeben:</p>
+<p><code>Titel;Detailtext;Status;Sollzeit;Master/Slave</code></p>
+<h2>Master Status</h2>
+<p><b>Master Status</b> sammelt aus allen Datensätzen die fertigen Master-Schritte und alle Schritte, deren Status dafür markiert ist. So siehst du auf einen Blick, was als Nächstes weiterbearbeitet werden kann.</p>
+<figure class="k">{{img:master}}<figcaption>Fenster „Master Status“</figcaption></figure>
+<h2>Kennung ändern</h2>
+<p>Datensatz öffnen, auf den Stift neben dem Kennungsfeld klicken und die neue Kennung eintragen. Sie darf noch nicht vergeben sein.</p>
+<h2>Löschen und wiederherstellen</h2>
+<p><b>Löschen</b> entfernt einen Schritt, <b>Datensatz löschen</b> den ganzen Datensatz. Beides landet im Papierkorb und lässt sich dort 30 Tage lang wiederherstellen. Danach wird es endgültig entfernt.</p>
+<p>Öffne den Papierkorb über das Symbol mit der Tonne in der oberen Leiste. <b>Wiederherstellen</b> und <b>Endgültig löschen</b> bestätigst du jeweils mit einem zweiten Klick.</p>
+<p>Ist eine Kennung inzwischen neu vergeben, stellt das Programm den Datensatz unter einer anderen Kennung wieder her und zeigt ihn dir an.</p>
+<h2>Zeiten verwalten</h2>
+<p>Im Fenster <b>Zeiten</b> wählst du oben einen Nutzer aus, um dessen Buchungen anzusehen. Hinter dem Zahnrad kannst du</p>
+<ul><li>Summen je Nutzer sehen und Werte korrigieren,</li><li>Zeiten als CSV exportieren, zusammengefasst oder im Detail,</li><li>festlegen, ob nur für neu eingefügte Schritte gebucht wird und ob der Zeitstempel frei wählbar ist,</li><li>den Abrechnungszeitraum abschließen und einen neuen starten.</li></ul>
+<div class="warn"><p><b>Abschließen ist endgültig.</b> Danach kann niemand mehr Zeiten dieses Zeitraums ändern, auch kein Admin.</p></div>
+<p>Die geplante Zeit eines Schritts änderst du in der Liste mit einem Klick auf <b>Soll</b>.</p>
+</section>
+
+<section class="neu"><h1>Einstellungen</h1>
+<p>Das Zahnrad in der Kopfzeile öffnet die Einstellungen. Konten ohne Adminlevel brauchen dafür das Admin-Kennwort. Jede Karte klappst du mit einem Klick auf. Die Einstellungen gelten für alle Nutzer.</p>
+<figure class="k">{{img:einstellungen}}<figcaption>Einstellungen</figcaption></figure>
+<table><thead><tr><th style="width:44mm">Karte</th><th>Wofür sie da ist</th></tr></thead><tbody>
+<tr><td><b>Header Text</b></td><td>Kurzer Text in der Kopfzeile bei allen Nutzern, zum Beispiel die Abteilung.</td></tr>
+<tr><td><b>Ausdruck &amp; PDF</b></td><td>Titel, Dateiname, Fußzeile, Seitenzahlen, Ersteller. Legt auch fest, ob die Zusatzfelder beim Drucken abwählbar sind.</td></tr>
+<tr><td><b>Textfelder</b></td><td>Ganz oben: Stichwort-Markierung für „Alle Datensätze“ einschalten und das Stichwort festlegen. Darunter Namen der Stammdaten- und Textfelder, Schutz, Pflichtfelder und Spalten in „Alle Datensätze“ (höchstens 8). Hier schaltest du auch die Zusatzfelder ein und aus und beschränkst das Kopieren von Schritten.</td></tr>
+<tr><td><b>Zeiterfassung</b></td><td>Zeiterfassung für alle ein- oder ausschalten.</td></tr>
+<tr><td><b>Nutzerkonten</b></td><td>Konten anlegen, Rechte vergeben, Passwörter zurücksetzen, Konten löschen oder aus einer TXT-Datei einlesen (<code>Nutzername;Passwort</code> je Zeile).</td></tr>
+<tr><td><b>Anmeldeliste</b></td><td>Wer zuletzt aktiv war und mit welcher Version.</td></tr>
+<tr><td><b>Status-Optionen verwalten</b></td><td>Status anlegen, umbenennen, färben und löschen. Siehe unten.</td></tr>
+<tr><td><b>Team-Chat</b></td><td>Chat ein- oder ausschalten und den Team-Chat leeren.</td></tr>
+<tr><td><b>Update-Quelle</b></td><td>GitHub (empfohlen) oder Netzlaufwerk.</td></tr>
+<tr><td><b>Admin-Kennwort ändern</b></td><td>Neues Kennwort mit mindestens 8 Zeichen setzen.</td></tr>
+<tr><td><b>Datenbank</b></td><td>Datenordner wechseln und die gesamte Datenbank als CSV exportieren.</td></tr>
+<tr><td><b>Automatisches Backup</b></td><td>Abstand, Anzahl und zweiter Speicherort der Sicherungen. Mit <b>Jetzt sichern</b> startest du eine sofort.</td></tr>
+<tr><td><b>Verwaiste Anhänge aufräumen</b></td><td>Dateien ohne Arbeitsschritt finden und löschen, fehlende Anhänge aufspüren.</td></tr></tbody></table>
+<h2>Status einrichten</h2>
+<p>Zu jedem Status legst du fest, was er bewirkt:</p>
+<ul><li><b>Gilt als „Erledigt“:</b> Schritte mit diesem Status zählen als fertig.</li>
+<li><b>In „Erledigt“-Anzeige ignorieren:</b> Schritte werden gar nicht mitgezählt, zum Beispiel reine Hinweise.</li>
+<li><b>Master automatisch auf diesen Status setzen:</b> Zielstatus für Master, wenn alle Slaves erledigt sind. Das kann nur ein Status sein.</li>
+<li><b>Im Master Status Verlauf anzeigen:</b> Schritte mit diesem Status erscheinen im Fenster „Master Status“ und in dessen Verlauf.</li>
+<li><b>Auswahl für Master, Slave, Normal:</b> Bei welchen Schritten der Status zur Wahl steht.</li></ul>
+<p>Ohne gesetzten Zielstatus werden Master nicht automatisch weitergestellt.</p>
+<h2>Konten einrichten</h2>
+<p>Gib am besten zwei Personen Adminlevel. Dann bleibt der Zugang erhalten, wenn jemand ausfällt oder das Admin-Kennwort vergessen wird. Das Programm ist für Teams bis etwa 15 Personen gedacht.</p>
+<h2>Sicherungen</h2>
+<p>Das Programm sichert automatisch, solange es bei jemandem läuft. Abstand (1 bis 7 Tage) und Anzahl (14 bis 28 Sicherungen) sind einstellbar. Aktiviere möglichst auch den zweiten Speicherort auf einem anderen Laufwerk.</p>
+<div class="warn"><p><b>Sicherung zurückspielen:</b> Vorher müssen alle Nutzer das Programm schließen. Die vollständige Anleitung steht in der Karte „Automatisches Backup“ unter <b>Anleitung: Sicherung zurückspielen</b>.</p></div>
+</section>
+
+<section class="neu faq"><h1>Updates</h1>
+<p>Steht eine neue Version bereit, erscheint ein Fenster mit den Neuerungen.</p>
+<ul><li><b>Jetzt installieren:</b> Das Programm schließt sich, aktualisiert sich und startet neu.</li>
+<li><b>Später:</b> Du arbeitest weiter und installierst über den Knopf <b>Update</b> in der Kopfzeile.</li>
+<li><b>Erst speichern:</b> erscheint, wenn du noch ungespeicherte Änderungen hast.</li></ul>
+<p>Bei einem Pflichtupdate kannst du erst nach der Installation weiterarbeiten. Deine Daten bleiben bei jedem Update erhalten.</p>
+<h1 style="margin-top:14mm">Häufige Fragen</h1>
+<h2>Ich kann nichts ändern.</h2><p>Steht in der Kopfzeile „Nur Leserechte“, darf dein Konto nur ansehen. Ist nur ein einzelnes Feld grau, ist es geschützt. In beiden Fällen hilft ein Admin weiter.</p>
+<h2>Ein Knopf aus dem Handbuch fehlt bei mir.</h2><p>Vergleiche die Tabelle „Wer darf was?“ im Kapitel „Überblick“. Prüfe auch, ob Admin Level oder Teamleitung in der Kopfzeile eingeschaltet ist. Zeiterfassung, Chat und „Master Status“ lassen sich außerdem für alle abschalten.</p>
+<h2>Der Master springt nicht auf erledigt.</h2><p>Prüfe, ob alle Slaves unter ihm erledigt sind und vor dem nächsten Master stehen. In den Status-Optionen muss außerdem ein Zielstatus für Master gesetzt sein.</p>
+<h2>„Kennung nicht in Datenbank registriert“</h2><p>Zu dieser Kennung gibt es keinen Datensatz. Prüfe die Schreibweise oder suche unter <b>Alle Datensätze</b>. Neue Datensätze legen Admins und Teamleitung an.</p>
+<h2>Der Datenordner ist nicht erreichbar.</h2><p>Prüfe, ob das Netzlaufwerk verbunden ist, und starte das Programm neu. Wähle nur dann einen anderen Ordner, wenn euer Admin dir das sagt.</p>
+<h2>Etwas wurde versehentlich gelöscht.</h2><p>Datensätze und Arbeitsschritte kann ein Admin oder die Teamleitung 30 Tage lang aus dem Papierkorb zurückholen.</p>
+<h2>Das Admin-Kennwort ist vergessen.</h2><p>Ein Konto mit Adminlevel kann in den Einstellungen ein neues setzen, ohne das alte zu kennen. Gibt es kein solches Konto mehr, wird die Datei <code>Key.txt</code> gebraucht (siehe Kapitel „Ersteinrichtung“). Das Vorgehen steht in der Readme des Programms.</p>
+</section>
+</body></html>

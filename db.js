@@ -6,6 +6,7 @@ const os = require('os');
 const crypto = require('crypto');
 const userRights = require('./userRights.js');
 const trash = require('./trash.js');
+const measurementExport = require('./measurementExport.js');
 
 // Die zehn Stammdaten-Felder eines Datensatzes (Spalten der Tabelle datasets).
 // Ihr sichtbarer Name kommt aus stammdaten_field_settings.custom_label,
@@ -708,17 +709,16 @@ function initDatabase(dbPath, dbKey) {
     db.pragma('synchronous = FULL');
 
     // Registriert eine kleine SQL-Funktion fuer eine echte WORT-Suche
-    // (Wortgrenzen, nicht nur Teilstring) - wird u.a. fuer die Erkennung
-    // "offene Reklamation" in getAllDatasets() gebraucht. Ein reines
-    // "LIKE '%reklamation%'" wuerde auch in "Reklamationen" oder "Reklamationsbericht" anschlagen;
-    // \b sorgt dafuer, dass wirklich nur das eigenstaendige Wort "Reklamation"
-    // zaehlt. MUSS bei JEDER neuen Verbindung neu registriert werden -
+    // (Wortgrenzen, nicht nur Teilstring) - fuer die Stichwort-Markierung in
+    // getAllDatasets(). Ein reines "LIKE '%test%'" wuerde auch in "Testlauf" oder
+    // "Attest" anschlagen. Kein \b, das kennt keine Umlaute und faende
+    // z.B. "Öl" nie. MUSS bei JEDER neuen Verbindung neu registriert werden -
     // better-sqlite3 speichert eigene Funktionen nicht in der Datei, sondern
     // nur pro offener Connection.
     db.function('word_match', { deterministic: true }, (text, word) => {
         if (!text || !word) return 0;
         const escaped = String(word).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const re = new RegExp('\\b' + escaped + '\\b', 'i');
+        const re = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
         return re.test(String(text)) ? 1 : 0;
     });
 
@@ -996,6 +996,12 @@ function initDatabase(dbPath, dbKey) {
         db.exec('ALTER TABLE datasets ADD COLUMN archived INTEGER NOT NULL DEFAULT 0');
     }
 
+    // Anlegedatum (seit 4.4.0). Bestehende Datensaetze behalten NULL: Der
+    // wirkliche Tag laesst sich nicht mehr feststellen.
+    if (!datasetColumns.includes('created_at')) {
+        db.exec('ALTER TABLE datasets ADD COLUMN created_at TEXT');
+    }
+
     // Migration: bei bereits bestehenden Datenbanken (vor Einführung der
     // Reihenfolge-Funktion) fehlt die sort_order-Spalte noch - nachrüsten und
     // bestehende Einträge anhand ihrer bisherigen ID-Reihenfolge nummerieren.
@@ -1044,6 +1050,12 @@ function initDatabase(dbPath, dbKey) {
     // normalizeMeasurements. Die Vorgaben kommen nur aus Vorlagen.
     if (!entryColumns.includes('measurements')) {
         db.exec("ALTER TABLE entries ADD COLUMN measurements TEXT NOT NULL DEFAULT ''");
+    }
+
+    // Migration: Name der Vorlage, aus der der Schritt stammt (seit 4.4.0).
+    // feld6 reicht dafuer nicht, es laesst sich von Hand aendern.
+    if (!entryColumns.includes('template_name')) {
+        db.exec("ALTER TABLE entries ADD COLUMN template_name TEXT NOT NULL DEFAULT ''");
     }
 
     // Migration: is_manual kennzeichnet Arbeitsschritte, die ueber addEntry()
@@ -1304,6 +1316,7 @@ function getEntryById(db, id) {
 // als "nicht ignoriert, nicht erledigt", also ganz normal als offener Schritt.
 function getAllDatasets(db) {
     return withRetry(() => {
+        const marker = getTitleMarker(db);
         return db.prepare(`
             SELECT d.barcode, d.feld1, d.feld2, d.feld3, d.feld4, d.feld5,
                    d.feld7, d.feld8, d.feld9,
@@ -1346,11 +1359,10 @@ function getAllDatasets(db) {
                      WHERE e.barcode = d.barcode
                        AND COALESCE(so.ignore_in_progress, 0) = 0
                        AND COALESCE(so.counts_as_done, 0) = 1) AS progress_done,
-                   -- Rot-Umrandung "offene Reklamation" in der Uebersicht "Alle
-                   -- Datensaetze": ein Arbeitsschritt-Titel enthaelt das WORT
-                   -- "Reklamation" (Wortgrenzen, siehe word_match() weiter oben - ein
-                   -- Titel wie "Recall Kampagne" oder "Callback" loest NICHT
-                   -- aus) UND sein Status gilt NICHT als erledigt. Bewusst ueber
+                   -- Stichwort-Markierung in der Uebersicht "Alle Datensaetze": ein
+                   -- Arbeitsschritt-Titel enthaelt das eingestellte WORT
+                   -- (getTitleMarker, Wortgrenzen siehe word_match() weiter
+                   -- oben - bei "Test" loest "Testlauf" NICHT aus) UND sein Status gilt NICHT als erledigt. Bewusst ueber
                    -- das Flag counts_as_done statt eines festen Status-Namens
                    -- "Erledigt" - das ist dieselbe Logik wie bei der
                    -- Fortschritts-Spalte und bleibt auch dann korrekt, wenn ein
@@ -1360,7 +1372,7 @@ function getAllDatasets(db) {
                       SELECT 1 FROM entries e
                       LEFT JOIN status_options so ON so.name = e.status
                       WHERE e.barcode = d.barcode
-                        AND word_match(e.title, 'reklamation') = 1
+                        AND word_match(e.title, @markerWord) = 1
                         AND COALESCE(so.counts_as_done, 0) = 0
                    ) AS has_marked_step,
                    -- Gesamtzeit aller Nutzer je Barcode (Zeiterfassung, Beta).
@@ -1397,14 +1409,14 @@ function getAllDatasets(db) {
             -- Liste anschliessend clientseitig nach Barcode, Anlegereihenfolge
             -- oder letzter Bearbeitung umsortieren.
             ORDER BY d.rowid DESC
-        `).all();
+        `).all({ markerWord: marker.enabled ? marker.word : '' });
     }, 'getAllDatasets');
 }
 
 function upsertStammdatenNow(db, { barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10 }) {
     db.prepare(`
-        INSERT INTO datasets (barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10)
-        VALUES (@barcode, @feld1, @feld2, @feld3, @feld4, @feld5, @feld7, @feld8, @feld9, @feld6, @feld10)
+        INSERT INTO datasets (barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10, created_at)
+        VALUES (@barcode, @feld1, @feld2, @feld3, @feld4, @feld5, @feld7, @feld8, @feld9, @feld6, @feld10, @createdAt)
         ON CONFLICT(barcode) DO UPDATE SET
             feld1 = excluded.feld1,
             feld2 = excluded.feld2,
@@ -1418,6 +1430,7 @@ function upsertStammdatenNow(db, { barcode, feld1, feld2, feld3, feld4, feld5, f
             feld10 = excluded.feld10
     `).run({
         barcode,
+        createdAt: new Date().toISOString(), // bleibt beim Aktualisieren unberuehrt
         feld1: feld1 || '', feld2: feld2 || '', feld3: feld3 || '', feld4: feld4 || '',
         feld5: feld5 || '', feld7: feld7 || '',
         feld8: feld8 || '', feld9: feld9 || '',
@@ -2020,20 +2033,21 @@ function reorderEntries(db, orderedIds) {
 
 // Kern des Imports OHNE eigene Transaktion - laeuft entweder in der Transaktion
 // von importEntries oder in der von replaceEntriesWithImport.
-function importEntriesNow(db, barcode, rows) {
+function importEntriesNow(db, barcode, rows, templateName) {
         {
             const exists = db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(barcode);
             if (!exists) {
                 db.prepare(`
-                    INSERT INTO datasets (barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10)
-                    VALUES (?, '', '', '', '', '', '', '', '', '', '')
-                `).run(barcode);
+                    INSERT INTO datasets (barcode, feld1, feld2, feld3, feld4, feld5, feld7, feld8, feld9, feld6, feld10, created_at)
+                    VALUES (?, '', '', '', '', '', '', '', '', '', '', ?)
+                `).run(barcode, new Date().toISOString());
             }
 
             const maxRow = db.prepare('SELECT MAX(sort_order) AS maxOrder FROM entries WHERE barcode = ?').get(barcode);
             let nextOrder = (maxRow.maxOrder === null ? -1 : maxRow.maxOrder) + 1;
             const now = new Date().toISOString();
-            const insert = db.prepare(`INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, target_minutes, role, extra_text, measurements) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+            const insert = db.prepare(`INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, target_minutes, role, extra_text, measurements, template_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+            const template = String(templateName || '').trim();
             const inserted = [];
             for (const row of rows) {
                 // Die tatsaechlich gespeicherten (nicht die rohen Eingabe-)Werte
@@ -2047,7 +2061,7 @@ function importEntriesNow(db, barcode, rows) {
                 const effectiveStatus = row.status || 'Offen';
                 const targetMinutes = Math.max(0, Math.round(Number(row.target_minutes) || 0));
                 const role = normalizeEntryRole(row.role);
-                const result = insert.run(barcode, row.title, effectiveText, effectiveStatus, nextOrder, now, targetMinutes, role, effectiveExtra, measurements);
+                const result = insert.run(barcode, row.title, effectiveText, effectiveStatus, nextOrder, now, targetMinutes, role, effectiveExtra, measurements, template);
                 inserted.push({
                     id: result.lastInsertRowid, barcode, title: row.title,
                     text: effectiveText, extra_text: effectiveExtra, measurements, status: effectiveStatus,
@@ -2060,9 +2074,9 @@ function importEntriesNow(db, barcode, rows) {
         }
 }
 
-function importEntries(db, barcode, entries) {
+function importEntries(db, barcode, entries, templateName) {
     return withRetry(() => {
-        const importTxn = db.transaction((rows) => importEntriesNow(db, barcode, rows));
+        const importTxn = db.transaction((rows) => importEntriesNow(db, barcode, rows, templateName));
         return importTxn.immediate(entries);
     }, `importEntries(${barcode}, ${entries.length} Zeilen)`);
 }
@@ -2070,12 +2084,12 @@ function importEntries(db, barcode, entries) {
 // Ersetzt den kompletten Arbeitsplan eines Barcodes ATOMAR: alte Schritte
 // loeschen, Stammdaten speichern und neue Schritte importieren laufen in EINER
 // Transaktion. Scheitert ein Teil, bleibt alles beim alten Stand (Rollback).
-function replaceEntriesWithImport(db, barcode, stammdaten, entries, deletedBy) {
+function replaceEntriesWithImport(db, barcode, stammdaten, entries, deletedBy, templateName) {
     return withRetry(() => {
         const txn = db.transaction((rows) => {
             trash.movePlan(db, barcode, deletedBy);
             upsertStammdatenNow(db, { ...stammdaten, barcode });
-            return importEntriesNow(db, barcode, rows);
+            return importEntriesNow(db, barcode, rows, templateName);
         });
         return txn.immediate(entries);
     }, `replaceEntriesWithImport(${barcode}, ${entries.length} Zeilen)`);
@@ -2723,6 +2737,30 @@ function setDetailFields(db, fields) {
             ON CONFLICT(key) DO UPDATE SET value = excluded.value
         `).run(JSON.stringify(fields));
     }, 'setDetailFields');
+}
+
+// Stichwort-Markierung in "Alle Datensaetze" (seit 4.4.0 einstellbar): Wort im Titel
+// eines offenen Arbeitsschritts. Aus, bis ein Admin ihn einschaltet.
+function getTitleMarker(db) {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'title_marker'").get();
+    try {
+        const saved = JSON.parse(row.value);
+        return { enabled: saved.enabled === true, word: String(saved.word || '') };
+    } catch (err) {
+        return { enabled: false, word: '' };
+    }
+}
+
+function setTitleMarker(db, { enabled, word } = {}) {
+    return withRetry(() => {
+        const marker = { enabled: enabled === true, word: String(word || '').replace(/\s+/g, ' ').trim().slice(0, 40).trim() };
+        if (marker.enabled && !marker.word) throw userError('Bitte ein Stichwort für die Markierung eingeben.');
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('title_marker', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(JSON.stringify(marker));
+        return marker;
+    }, 'setTitleMarker');
 }
 
 // "Master-Arbeitsschritte nur fuer Admins anzeigen" (seit 4.3.1), Standard aus.
@@ -3563,7 +3601,20 @@ function renameBarcode(db, oldBarcode, newBarcode, options) {
     ).immediate(), `renameBarcode(${oldBarcode} -> ${newBarcode})`);
 }
 
+// ---------- Messwerte ueber mehrere Anlagen (Logik in measurementExport.js) ----------
+function getMeasurementTemplates(db) {
+    return withRetry(() => measurementExport.listTemplates(db), 'getMeasurementTemplates');
+}
+
+function getMeasurementReport(db, filter) {
+    return withRetry(() => measurementExport.buildReport(db, filter), 'getMeasurementReport');
+}
+
 module.exports = {
+    getTitleMarker,
+    setTitleMarker,
+    getMeasurementTemplates,
+    getMeasurementReport,
     setDatasetsArchived,
     listTrash,
     countTrash,

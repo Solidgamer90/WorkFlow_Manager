@@ -19,6 +19,7 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Arbeitsplan-Vorlagen in der Datenbank erstellen, ändern, kopieren und löschen; TXT/CSV-Dateien einlesen und als TXT exportieren
 - Messwerte in den Arbeitsschritten protokollieren inkl. einstellbarer 
 Einheit
+- Messwerte einer Vorlage über viele Anlagen auswerten (Mittelwert, Streuung, Überschreitungen) und als CSV exportieren (mit Adminlevel oder Teamleitung)
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
 - Chat (abschaltbar, nicht für reine Leserechte): Team-Chat und Direktchats zwischen zwei Nutzern, Datensätze teilen, Meldung bei neuen Nachrichten
 - PDF-Export und Druck mit Vorschau
