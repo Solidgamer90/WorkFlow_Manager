@@ -90,6 +90,7 @@ app.whenReady().then(async () => {
             o.datei = parseTemplateText(saved.content)[0].measurements;
             emptyTemplateEditor(); templateSteps = [{ title: 'x', text: '', extra: '', status: 'Offen', minutes: 0, role: '', measures: o.datei }]; renderTemplateSteps(); editTemplateStep(0);
             o.geladen = [readTemplateMeasures() === o.datei, hasPendingTemplateInput()];
+            o.langerName = JSON.parse(parseTemplateText(saved.content.replace('Druck', 'Druck'.repeat(20)))[0].measurements)[0].name;
             o.alt = parseTemplateText('@M;Text;;\\nA').map(e => [e.title, e.measurements]);
             emptyTemplateEditor(); closeImportModal();
 
@@ -128,6 +129,7 @@ app.whenReady().then(async () => {
         assert.equal(r.orange, true);
         assert.deepEqual(JSON.parse(r.datei), [{ name: 'Druck', unit: 'bar', min: '5,5', max: '6,5', value: '' }, { name: 'Temp, innen', unit: '°C', min: '', max: '60', value: '' }]);
         assert.deepEqual(r.geladen, [true, false]);
+        assert.equal(r.langerName, 'Druck'.repeat(20), 'Messwert-Namen werden beim Einlesen nicht gekuerzt');
         // Alte Datei ohne Kennzeichnung: "@M" bleibt ein gewoehnlicher Schritt
         assert.deepEqual(r.alt.map(a => a[0]), ['@M', 'A']);
         assert.equal(r.leisteFest, true, 'Status und Speichern scrollen nicht mit');

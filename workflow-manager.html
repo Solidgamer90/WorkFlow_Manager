@@ -13594,7 +13594,7 @@
                         // Von Hand verbogene Angaben duerfen den Import nicht verhindern
                         const number = v => (measureNumber(v) === null ? '' : v.trim());
                         if (entry && (name || '').trim() && list.length < MAX_MEASUREMENTS) {
-                            entry.measurements = measureString([...list, { name: name.slice(0, 40), unit: (unit || '').slice(0, 15), min: number(min), max: number(max), value: '' }]);
+                            entry.measurements = measureString([...list, { name, unit: (unit || '').slice(0, 15), min: number(min), max: number(max), value: '' }]);
                         }
                         return;
                     }
