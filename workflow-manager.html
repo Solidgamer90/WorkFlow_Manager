@@ -54,11 +54,12 @@
         /* Mit Zusatzfeld darf die Zeile nicht zusammengedrueckt werden, lieber scrollen */
         #detailRow.grow #edit_text_box { min-height: 7.25rem; }
         #detailRow.grow #detailColumn { gap: 0.5rem; }
-        /* Lange Messwert-Namen: zwei Zeilen, erst dann abschneiden (voller Name als Tooltip) */
-        .measure-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2rem; }
+        /* Messwert-Namen immer einzeilig, der Rest mit "..." (voller Name als Tooltip) */
+        .measure-name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
         /* Messwerte als eigene Spalte zwischen Textfeldern und Verlauf/Anhaengen */
         #edit_measure_box { width: 16rem; flex-shrink: 0; overflow-y: auto; min-height: 0; padding: 0 0.3rem; }
         #edit_measure_list { display: flex; flex-direction: column; gap: 1px; padding: 0; }
+        #edit_measure_list span, #edit_measure_list input.measure-value { font-size: 0.875rem; line-height: 1.25rem; }
         #detailRow.with-measures #detailSidePanel { width: 14rem; }
         body.no-detail-text .entry-preview-text { display: none; }
         input.measure-ok { border-color: #16a34a !important; background-color: #dcfce7 !important; color: #166534 !important; }
@@ -134,6 +135,7 @@
         /* Status als Pille: abgerundete Marke mit Farbpunkt (Farben kommen weiter
            aus den Tailwind-Klassen des Status, der Punkt uebernimmt die Textfarbe). */
         select[data-quick-status-id]:disabled, select[data-master-status-select]:disabled { cursor: default; }
+        #edit_title:disabled, #edit_extra:disabled, #edit_text:disabled { cursor: default; }
         body:not(.dark) :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text):read-only { background-color: #f3f4f6; color: #4b5563; }
         body.dark :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text):read-only { background-color: #0f172a; color: #94a3b8; }
         .status-pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; border: 1px solid transparent; padding: 0.125rem 0.625rem; font-weight: 700; text-transform: uppercase; }
@@ -8968,15 +8970,17 @@
                         <span class="text-xs text-gray-500">${text}</span>
                     </label>`;
                 return `
-                    <div class="flex items-center flex-wrap gap-4 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2">
-                        ${box('admin', field.admin, 'Admin / Teamleitung', 'Nur mit Admin Level oder als Teamleitung änderbar', '10rem')}
-                        ${box('required', field.required, 'Pflichtfeld', 'Pflichtfeld: muss beim Speichern ausgefüllt sein', '7rem')}
-                        <div class="flex flex-col gap-1" style="width: 12rem;">
+                    <div class="flex flex-col gap-2 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2">
+                        <div class="flex flex-col gap-1">
                             <span class="text-xs text-gray-400" style="white-space: nowrap;" title="${DETAIL_TOOLTIPS[key] || ''}">${DETAIL_DEFAULT_NAMES[key]}</span>
                             <input type="text" data-detail-name="${key}" maxlength="60" value="${escapeForAttribute(detailName(key))}" title="${DETAIL_TOOLTIPS[key] || 'Anzeigename dieses Feldes'}"
                                    class="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500 outline-none">
                         </div>
-                        ${DETAIL_TOOLTIPS[key] ? box('enabled', isDetailEnabled(key), 'Feld anzeigen', DETAIL_TOOLTIPS[key], '7.5rem') : ''}
+                        <div class="flex items-center flex-wrap gap-4">
+                            ${box('admin', field.admin, 'Admin / Teamleitung', 'Nur mit Admin Level oder als Teamleitung änderbar', '10rem')}
+                            ${box('required', field.required, 'Pflichtfeld', 'Pflichtfeld: muss beim Speichern ausgefüllt sein', '7rem')}
+                            ${DETAIL_TOOLTIPS[key] ? box('enabled', isDetailEnabled(key), 'Feld anzeigen', DETAIL_TOOLTIPS[key], '7.5rem') : ''}
+                        </div>
                     </div>`;
             }).join('');
             detailFieldsFormBaseline = JSON.stringify(readDetailFieldsForm());
@@ -9059,28 +9063,30 @@
                 const requiredTitle = 'Pflichtfeld: muss beim Speichern und Anlegen ausgefüllt sein';
 
                 const row = document.createElement('div');
-                row.className = 'flex items-center gap-4 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2';
+                row.className = 'flex flex-col gap-2 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2';
                 row.innerHTML = `
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Nur mit Admin Level oder als Teamleitung änderbar" style="width: 10rem;">
-                        <input type="checkbox" data-field-key="${key}" ${checked}
-                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-admin-checkbox">
-                        <span class="text-xs text-gray-500">Admin / Teamleitung</span>
-                    </label>
-                    <label class="flex items-center gap-1.5 select-none flex-shrink-0 cursor-pointer" title="${requiredTitle}" style="width: 7rem;">
-                        <input type="checkbox" data-field-key-required="${key}" ${requiredChecked}
-                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-required-checkbox">
-                        <span class="text-xs text-gray-500">Pflichtfeld</span>
-                    </label>
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Zeigt dieses Feld als Spalte in der Übersicht „Alle Datensätze“ (höchstens ${MAX_OVERVIEW_COLUMNS} Felder)" style="width: 15rem;">
-                        <input type="checkbox" data-field-key-overview="${key}" ${isFieldShownInOverview(key) ? 'checked' : ''} onchange="onOverviewColumnCheckboxChange()"
-                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-overview-checkbox">
-                        <span class="text-xs text-gray-500">Als Spalte in Alle Datensätze anzeigen</span>
-                    </label>
-                    <div class="flex flex-col gap-1" style="width: 12rem;">
+                    <div class="flex flex-col gap-1">
                         <span style="white-space: nowrap;" class="text-xs text-gray-400">${defaultLabel}</span>
                         <input type="text" data-field-key-label="${key}" value="${escapeForAttribute(currentLabel)}"
                                title="Anzeigename dieses Feldes"
                                class="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500 outline-none stammdaten-field-label-input">
+                    </div>
+                    <div class="flex items-center flex-wrap gap-4">
+                        <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Nur mit Admin Level oder als Teamleitung änderbar" style="width: 10rem;">
+                            <input type="checkbox" data-field-key="${key}" ${checked}
+                                   class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-admin-checkbox">
+                            <span class="text-xs text-gray-500">Admin / Teamleitung</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 select-none flex-shrink-0 cursor-pointer" title="${requiredTitle}" style="width: 7rem;">
+                            <input type="checkbox" data-field-key-required="${key}" ${requiredChecked}
+                                   class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-required-checkbox">
+                            <span class="text-xs text-gray-500">Pflichtfeld</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Zeigt dieses Feld als Spalte in der Übersicht „Alle Datensätze“ (höchstens ${MAX_OVERVIEW_COLUMNS} Felder)" style="width: 15rem;">
+                            <input type="checkbox" data-field-key-overview="${key}" ${isFieldShownInOverview(key) ? 'checked' : ''} onchange="onOverviewColumnCheckboxChange()"
+                                   class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-overview-checkbox">
+                            <span class="text-xs text-gray-500">Als Spalte in Alle Datensätze anzeigen</span>
+                        </label>
                     </div>
                 `;
                 container.appendChild(row);
@@ -13186,10 +13192,10 @@
             if (list.children.length >= MAX_MEASUREMENTS) return;
             const row = document.createElement('div');
             row.className = 'flex gap-2 mb-1';
-            [['name', 'Bezeichnung', 40, ''], ['unit', 'Einheit', 15, '5rem'], ['min', 'Min', 20, '5rem'], ['max', 'Max', 20, '5rem']].forEach(([key, label, length, width]) => {
+            [['name', 'Bezeichnung', 0, ''], ['unit', 'Einheit', 15, '5rem'], ['min', 'Min', 20, '5rem'], ['max', 'Max', 20, '5rem']].forEach(([key, label, length, width]) => {
                 const input = document.createElement('input');
                 input.type = 'text';
-                input.maxLength = length;
+                if (length) input.maxLength = length;
                 input.autocomplete = 'off';
                 input.placeholder = label;
                 input.setAttribute('aria-label', label);

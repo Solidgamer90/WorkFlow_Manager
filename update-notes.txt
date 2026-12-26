@@ -17,6 +17,7 @@ Neu:
 - Drucken und PDF: Eine Vorschau zeigt den Ausdruck mit den gewählten Optionen.
 
 Geändert:
+- Einstellungen: In der Kachel „Textfelder“ ist das Namensfeld breiter, die Haken stehen darunter.
 - Kopfzeile: Alle Symbole sind gleich hoch, der Verbindungspunkt sitzt auf dem Datenbank-Symbol, der Nutzername steht ganz rechts.
 - Status-Optionen: „Auswahl für alle“ entfällt, dafür sind Master, Slave und Normal angehakt.
 - Zeiterfassung: Optionen, Abrechnungszeiträume und Exporte liegen jetzt im Fenster „Zeiten“ hinter dem Zahnrad.

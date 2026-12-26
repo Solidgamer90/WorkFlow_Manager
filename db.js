@@ -1684,7 +1684,7 @@ function normalizeMeasurements(input) {
     const list = parseMeasurements(input).map(raw => {
         const text = key => String((raw && raw[key]) ?? '').trim();
         const number = key => text(key).replace('.', ',');
-        return { name: text('name').slice(0, 40), unit: text('unit').slice(0, 15), min: number('min'), max: number('max'), value: number('value') };
+        return { name: text('name'), unit: text('unit').slice(0, 15), min: number('min'), max: number('max'), value: number('value') };
     }).filter(m => Object.values(m).some(Boolean));
     if (list.length > MAX_MEASUREMENTS) throw userError(`Höchstens ${MAX_MEASUREMENTS} Messwerte je Arbeitsschritt.`);
     for (const m of list) {
