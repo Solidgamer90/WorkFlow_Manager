@@ -1,11 +1,11 @@
-Workflow Manager – Hinweise zu Komponenten Dritter
+WorkFlow Manager – Hinweise zu Komponenten Dritter
 Copyright © 2026 Solidgamer90.
-Der Workflow Manager selbst steht unter der MIT-Lizenz (siehe LICENSE).
+Der WorkFlow Manager selbst steht unter der MIT-Lizenz (siehe LICENSE).
 
-Der Workflow Manager enthält bzw. nutzt die unten aufgeführten Komponenten
+Der WorkFlow Manager enthält bzw. nutzt die unten aufgeführten Komponenten
 Dritter. Sie stehen unter ihren jeweiligen Lizenzen, deren Copyright- und
 Lizenzhinweise hier wiedergegeben werden. Diese Lizenzen gelten nur für die
-jeweilige Komponente, nicht für den Workflow Manager selbst.
+jeweilige Komponente, nicht für den WorkFlow Manager selbst.
 
 Weitere Lizenzhinweise, die bereits an anderer Stelle mitgeliefert werden:
   - Electron:  LICENSE.electron.txt   (im Programmordner)

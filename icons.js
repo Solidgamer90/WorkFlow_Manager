@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
+// WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 /**
  * Lokales, minimales Icon-Modul als Ersatz für das Lucide-CDN-Skript
  * (https://unpkg.com/lucide@latest), damit die App komplett offline läuft.

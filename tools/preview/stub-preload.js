@@ -227,7 +227,7 @@ window.electronAPI = makeApi('');
 
 // Startfenster (startup.html --startup): Beispiel-Anmeldedialog anzeigen.
 window.startupAPI = {
-    onStatus: (cb) => setTimeout(() => cb({ message: 'Workflow Manager wird vorbereitet …', detail: 'Vorschau – keine echte Anmeldung' }), 50),
+    onStatus: (cb) => setTimeout(() => cb({ message: 'WorkFlow Manager wird vorbereitet …', detail: 'Vorschau – keine echte Anmeldung' }), 50),
     onPrompt: (cb) => setTimeout(() => cb({
         id: 1, type: 'info', title: 'Anmelden', message: 'Bitte mit deinem Konto anmelden.',
         detail: 'Noch kein Konto? Bitte vom Admin im Admin-Bereich ein Konto anlegen lassen.',

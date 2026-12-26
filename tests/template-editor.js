@@ -114,6 +114,36 @@ app.whenReady().then(async () => {
         assert.equal(r.beideZu, true);
         assert.deepEqual(errors, []);
         console.log('PASS: Vorlage anlegen, speichern und wieder einlesen');
+
+        // Ungespeicherter Entwurf: Schliessen, Abmelden und Update fragen nach
+        const g = await win.webContents.executeJavaScript(`(async () => {
+            const $ = id => document.getElementById(id), wait = () => new Promise(r => setTimeout(r, 200)), o = {};
+            const asked = () => !$('unsavedEntryChangesModal').classList.contains('hidden');
+            const button = text => [...$('unsavedEntryChangesModal').querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text)).click();
+            let answer = { canceled: true }, done = 0;
+            const stub = window.electronAPI, templates = new Proxy({}, { get: (t, p) => p === 'save' ? async () => answer : stub.templates[p] });
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'templates' ? templates : stub[p] });
+            hasWriteAccess = true; isAdminLevelActive = true;
+            emptyTemplateEditor(); o.leer = getUnsavedBeforeUpdate();
+            guardUnsavedBeforeClose(() => done++); o.ohneEntwurf = [asked(), done];
+            openTemplateEditor(); $('tpl_name').value = 'V'; $('tpl_title').value = 'Schritt'; $('tpl_add_btn').click();
+            o.update = getUnsavedBeforeUpdate();
+            guardUnsavedBeforeClose(() => done++);
+            o.gefragt = [asked(), done, $('templateEditorModal').offsetHeight === 0, $('unsavedEntryChangesText').textContent.split('.')[0]];
+            button('Speichern'); await wait(); o.abgebrochen = [done, $('templateEditorModal').offsetHeight > 0, templateSteps.length];
+            guardUnsavedBeforeRestart(() => done++); o.abmelden = [asked(), done];
+            answer = { success: true, data: {} };
+            button('Speichern'); await wait(); o.gespeichert = [done, templateSteps.length, getUnsavedBeforeUpdate()];
+            openTemplateEditor(); $('tpl_title').value = 'halb';
+            guardUnsavedBeforeClose(() => done++); button('Verwerfen'); await wait(); o.verworfen = [asked(), done];
+            return o;
+        })()`);
+        assert.deepEqual(g, {
+            leer: [], ohneEntwurf: [false, 1], update: ['Vorlagen-Entwurf'],
+            gefragt: [true, 1, true, 'Der Vorlagen-Entwurf wurde noch nicht gespeichert'],
+            abgebrochen: [1, true, 1], abmelden: [true, 1], gespeichert: [2, 0, []], verworfen: [false, 3]
+        });
+        console.log('PASS: Ungespeicherter Vorlagen-Entwurf wird beim Schliessen, Abmelden und Update beachtet');
     } catch (err) {
         console.error('FAIL:', err && err.stack || err);
         exitCode = 1;

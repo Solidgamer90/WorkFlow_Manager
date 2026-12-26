@@ -31,7 +31,7 @@ let config = { templatesDir };
 let dialogResult = { canceled: true, filePaths: [] };
 const handlers = {};
 const context = vm.createContext({
-    fs, path, console,
+    fs, path, console, TextDecoder,
     ipcMain: { handle: (name, fn) => { handlers[name] = fn; } },
     dialog: { showOpenDialog: async () => dialogResult },
     BrowserWindow: { getFocusedWindow: () => null },
@@ -126,6 +126,9 @@ vm.runInContext(section, context);
         // Der direkte Import liest solche Dateien genauso
         fs.writeFileSync(path.join(other, 'Alt.txt'), Buffer.from('Prüfen;Öl', 'latin1'));
         assert.equal((await handlers['templates:read']({}, 'Alt.txt')).data.content, 'Prüfen;Öl');
+        // Windows-1252: Gedankenstrich, Euro und deutsche Anfuehrungszeichen (0x96, 0x80, 0x84, 0x93)
+        fs.writeFileSync(path.join(other, 'Alt.txt'), Buffer.from([0x50, 0x72, 0xfc, 0x66, 0x20, 0x96, 0x20, 0x35, 0x20, 0x80, 0x20, 0x84, 0x61, 0x93]));
+        assert.equal((await handlers['templates:read']({}, 'Alt.txt')).data.content, 'Prüf – 5 € „a“');
         fs.unlinkSync(path.join(other, 'Alt.txt'));
         console.log('PASS: Vorlage oeffnen');
 

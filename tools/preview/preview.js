@@ -102,7 +102,7 @@ function createWindow() {
     const win = new BrowserWindow({
         width, height,
         show: !selftest,
-        title: 'Workflow Manager – Vorschau',
+        title: 'WorkFlow Manager – Vorschau',
         autoHideMenuBar: true,
         backgroundColor: theme === 'dark' ? '#0f172a' : '#f3f4f6',
         webPreferences: {

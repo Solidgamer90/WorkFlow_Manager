@@ -135,18 +135,48 @@ app.whenReady().then(async () => {
             text('stammdaten', 'field_feld2'); text('titel', 'edit_title'); text('detailtext', 'edit_text');
             { const st = document.getElementById('edit_status'), old = st.selectedIndex; check('status', st, e => e.selectedIndex = old ? 0 : 1, e => e.selectedIndex = old); }
             box('slave', document.getElementById('edit_role_slave'));
-            switchView('admin');
-            if (document.getElementById('headerInfoCardBody').classList.contains('hidden')) toggleAdminCard('headerInfo');
-            if (document.getElementById('stammdatenFieldSettingsCardBody').classList.contains('hidden')) toggleStammdatenFieldSettingsCard();
-            refreshDirtyIndicators();
-            text('header', 'admin_header_info');
-            const name = document.querySelector('[data-field-key-label="feld2"]'), old = name.value;
-            check('feldname', name, e => e.value = old + 'x', e => e.value = old);
-            box('uebersicht', document.querySelector('[data-field-key-overview="feld2"]'));
             switchView('main');
             return result;`);
         for (const [name, res] of Object.entries(r)) assert.deepEqual(res, { count: 1, near: true, left: 0 }, name);
         pass('Pille "geändert" direkt neben dem Titel des geaenderten Felds, nach Zuruecksetzen wieder weg');
+
+        // --- Einstellungen: oranger Rahmen am Feld bzw. Haken statt der Pille ---
+        r = await page(`
+            isAdminLevelActive = true; hasWriteAccess = true; switchView('admin'); await new Promise(r => setTimeout(r, 300));
+            for (const [card, toggle] of [['headerInfo', () => toggleAdminCard('headerInfo')], ['report', () => toggleAdminCard('report')],
+                ['stammdatenFieldSettings', () => toggleStammdatenFieldSettingsCard()]])
+                if (document.getElementById(card + 'CardBody').classList.contains('hidden')) toggle();
+            refreshDirtyIndicators();
+            const $ = id => document.getElementById(id), q = attr => document.querySelector('[' + attr + '="feld2"]');
+            const marked = () => [...document.querySelectorAll('#view-admin .field-changed')];
+            const result = { start: marked().length };
+            const check = (name, el, change, undo, frame = el) => {
+                change(el); refreshDirtyIndicators();
+                const style = getComputedStyle(frame);
+                const on = [marked().length === 1 && marked()[0] === frame, style.outlineStyle, style.outlineColor,
+                    document.querySelectorAll('#view-admin .dirty-pill').length];
+                undo(el); refreshDirtyIndicators(); result[name] = [...on, marked().length];
+            };
+            const text = (name, el) => { const old = el.value; check(name, el, e => e.value = old + 'x', e => e.value = old); };
+            const box = (name, el) => { const old = el.checked; check(name, el, e => e.checked = !old, e => e.checked = old); };
+            text('header', $('admin_header_info'));
+            text('titel', $('admin_report_title'));
+            text('fusszeile', $('admin_report_footer'));
+            { const el = $('admin_report_filename'), old = el.value;
+              check('dateiname', el, e => e.value = old + 'x', e => e.value = old, $('admin_report_filename_slots')); }
+            box('seitenzahlen', $('admin_report_pagenumbers'));
+            box('ersteller', $('admin_report_creator'));
+            text('feldname', q('data-field-key-label'));
+            box('admin', q('data-field-key'));
+            box('pflicht', q('data-field-key-required'));
+            box('uebersicht', q('data-field-key-overview'));
+            switchView('main');
+            return result;`);
+        const { start, ...frames } = r;
+        assert.equal(start, 0);
+        assert.equal(Object.keys(frames).length, 10);
+        for (const [name, res] of Object.entries(frames)) assert.deepEqual(res, [true, 'solid', 'rgb(249, 115, 22)', 0, 0], name);
+        pass('Einstellungen: oranger Rahmen an Feldern und Haken statt Pille, nach Zuruecksetzen wieder weg');
 
         // Master/Slave: Pille bei jeder Breite neben dem Wort, nichts verschiebt sich
         for (const width of [1400, 1200, 1024, 900, 800]) {
@@ -217,7 +247,7 @@ app.whenReady().then(async () => {
                 if (body.classList.contains('hidden')) await toggle();
                 const old = get().value; get().value = 'Offen'; refreshDirtyIndicators();
                 await toggle(); const zu = state();
-                await toggle(); const auf = [...state(), get().value, !!get().dirtyPill];
+                await toggle(); const auf = [...state(), get().value, get().classList.contains('field-changed')];
                 get().value = old; refreshDirtyIndicators();
                 await toggle(); result[card] = { zu, auf, sauber: state() };
                 await toggle();

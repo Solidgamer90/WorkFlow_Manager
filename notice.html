@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE. -->
+<!-- WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE. -->
 <!-- Meldungsfenster unten rechts fuer neue Chatnachrichten (siehe chatNotice.js). -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
-    <title>Workflow Manager - Meldung</title>
+    <title>WorkFlow Manager - Meldung</title>
     <style>
         * { box-sizing: border-box; }
         html, body {
@@ -54,7 +54,7 @@
         function render(data) {
             if (!data || !data.total) return;
             const messages = data.items.reduce((sum, item) => sum + item.count, 0);
-            document.getElementById('title').textContent = 'Workflow Manager · '
+            document.getElementById('title').textContent = 'WorkFlow Manager · '
                 + (messages === 1 && !data.more ? 'Neue Nachricht' : 'Neue Nachrichten');
             const rows = document.getElementById('rows');
             rows.textContent = '';

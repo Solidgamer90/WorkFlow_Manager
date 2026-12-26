@@ -6,11 +6,15 @@ Neu:
 - Anlegen: Neue Vorlagen lassen sich im Fenster „Vorlage anlegen“ Schritt für Schritt erstellen oder vorhandene öffnen, ändern und als TXT speichern.
 - Chat: Datensätze lassen sich teilen, ein Klick auf die Kennung in der Nachricht öffnet sie.
 - Chat: Smileys lassen sich über einen Knopf neben dem Eingabefeld einfügen.
+- Drucken und PDF: Eine Vorschau zeigt den Ausdruck mit den gewählten Optionen.
 
 Geändert:
 - Kopfzeile: Alle Symbole sind gleich hoch, der Verbindungspunkt sitzt auf dem Datenbank-Symbol, der Nutzername steht ganz rechts.
 - Status-Optionen: „Auswahl für alle“ entfällt, dafür sind Master, Slave und Normal angehakt.
 - Zeiterfassung: Optionen, Abrechnungszeiträume und Exporte liegen jetzt im Fenster „Zeiten“ hinter dem Zahnrad.
+- Stammdaten: „PDF exportieren“ und „Drucken“ sind jetzt ein Knopf, gewählt wird im Fenster.
+- Ausdruck und PDF: Die Programmversion steht jetzt oben beim Titel statt unter der Tabelle.
+- Einstellungen: Geänderte Felder und Haken haben jetzt einen orangen Rahmen statt der Markierung „geändert“.
 - Chat: Konten mit reinen Leserechten haben keinen Chat.
 - Leserechte: Auch frei änderbare Stammdatenfelder sind gesperrt, Texte lassen sich weiter markieren und kopieren.
 - Leserechte: Die Knöpfe „Zeiten“, „Speichern“ und das Anhängen von Dateien sind ausgeblendet.
@@ -180,7 +184,7 @@ Neu:
 Version 3.50.4
 
 Neu:
-- Updates: Ist der Workflow Manager noch einmal geöffnet, weist das Update-Fenster vor der Installation darauf hin.
+- Updates: Ist der WorkFlow Manager noch einmal geöffnet, weist das Update-Fenster vor der Installation darauf hin.
 - Updates: Klappt eine Installation nicht, steht der Grund beim nächsten Start im Update-Fenster.
 
 Geändert:
@@ -261,7 +265,7 @@ Neu:
 - Admin Bereich, Stammdaten Felder: Per Checkbox „Pflichtfeld“ lässt sich jedes Feld außer Feld 1 (immer Pflicht) als Pflichtfeld festlegen.
 
 Geändert:
-- Der Workflow Manager steht jetzt unter der MIT-Lizenz, der Text steht im Fenster „Über“ unter „Lizenzen“.
+- Der WorkFlow Manager steht jetzt unter der MIT-Lizenz, der Text steht im Fenster „Über“ unter „Lizenzen“.
 
 ----------------------------------------
 

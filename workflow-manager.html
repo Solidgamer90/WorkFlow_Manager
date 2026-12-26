@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE. -->
+<!-- WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE. -->
 <html lang="de">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Workflow Manager</title>
+    <title>WorkFlow Manager</title>
     <link rel="stylesheet" href="tailwind-local.css">
     <script src="icons.js"></script>
     <style>
@@ -48,6 +48,10 @@
         .entry-meta-box { container-type: inline-size; }
         .role-room { margin-right: 4.25rem; } /* Master/Slave: Platz immer frei, die Pille steht stets daneben */
         @container (min-width: 33rem) { .entry-meta-box .pill-room { margin-right: 3.5rem; } }
+        /* In den Einstellungen statt der Pille: oranger Rahmen (wie in UnitHub), verschiebt
+           nichts. Mit Abstand nach außen, damit der Fokusrahmen darin sichtbar bleibt. */
+        .field-changed { outline: 2px solid #f97316 !important; outline-offset: 3px !important; border-radius: 8px; }
+        input[type="checkbox"].field-changed { outline-offset: 2px !important; border-radius: 4px; }
         .settings-dirty button[onclick^="save"], .dirty-save-btn { background-color: #f97316 !important; border-color: #ea580c !important; color: #ffffff !important; }
         .settings-dirty button[onclick^="save"]:hover, .dirty-save-btn:hover { background-color: #ea580c !important; }
         /* Seitenspalte im Arbeitsschritt: Verlauf & Anhaenge */
@@ -385,8 +389,6 @@
         #chatUserList { margin-top: 0.375rem; }
         #chatUserList p { padding: 0.3rem 0.6rem; }
         #chatPanelContainer.chat-on-top { z-index: 55; }
-        /* Schmales Fenster: Knoepfe der Stammdaten bleiben in einer Zeile */
-        @media (max-width: 1100px) { #stammdatenHeaderRow .wide-only { display: none; } }
         /* Geteilter Datensatz in einer Nachricht und Vorschlaege beim Tippen von "#" */
         .chat-ref { display: inline-flex; align-items: center; gap: 0.25rem; max-width: 100%; padding: 0 0.4rem; border: 1px solid #93c5fd; background: #eff6ff; color: #1d4ed8; font-weight: 600; vertical-align: bottom; }
         .chat-ref span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -423,7 +425,7 @@
         <div class="flex items-center gap-2 cursor-pointer" onclick="leaveSettings()">
             <!-- WFM-Zeichen statt Text (wie HintHub/UnitHub). Weisse Anteile, daher
                  nur auf dunklem Grund - auf hellem Grund logo.png. -->
-            <h1 title="Workflow Manager"><img src="logo-header.png" alt="Workflow Manager" style="height: 52px; width: auto;"></h1>
+            <h1 title="WorkFlow Manager"><img src="logo-header.png" alt="WorkFlow Manager" style="height: 52px; width: auto;"></h1>
             <!-- Versionsnummer + (nur bei zuvor auf "Später" geschobenem Update)
                  ein Button, der das Update-Fenster erneut oeffnet. Der Klick darf
                  NICHT bis zum umgebenden div durchschlagen (dort haengt
@@ -432,7 +434,7 @@
                 <!-- Text und "i"-Symbol getrennt (wie HintHub/UnitHub): beim Start wird
                      nur appVersionText gesetzt, das Symbol bleibt erhalten. -->
                 <span id="appVersionBadge" onclick="event.stopPropagation(); openAboutModal()"
-                      title="Informationen zum Workflow Manager und den letzten Änderungen"
+                      title="Informationen zum WorkFlow Manager und den letzten Änderungen"
                       class="app-version-link text-gray-500 font-mono flex items-center gap-1" style="font-size: 0.6875rem;"><span id="appVersionText"></span><i data-lucide="info" class="app-version-icon"></i></span>
                 <button id="headerUpdateBtn" onclick="event.stopPropagation(); openUpdateModalManually()"
                         title="Ein Update steht bereit - hier klicken, um es zu installieren"
@@ -638,11 +640,8 @@
                         <button id="shareDatasetBtn" onclick="shareDatasetInChat(event)" title="Im Chat teilen" aria-label="Im Chat teilen" class="hidden text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="share-2" class="w-4 h-4"></i>
                         </button>
-                        <button onclick="openExportOptions('pdf')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
-                            <i data-lucide="file-down" class="w-4 h-4"></i> <span>PDF<span class="wide-only"> exportieren</span></span>
-                        </button>
-                        <button onclick="openExportOptions('print')" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
-                            <i data-lucide="printer" class="w-4 h-4"></i> Drucken
+                        <button id="exportBtn" onclick="openExportOptions()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
+                            <i data-lucide="printer" class="w-4 h-4"></i> Drucken / PDF
                         </button>
                         <button id="stammdatenHistoryBtn" onclick="openStammdatenHistoryModal()" class="text-sm px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
                             <i data-lucide="history" class="w-4 h-4"></i> Verlauf
@@ -1095,7 +1094,6 @@
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Dateiname</label>
-                            <div id="admin_report_filename_mark"></div><!-- Ziel der Pille "geändert": neben der Überschrift -->
                             <p class="text-xs text-gray-400 mb-2">Felder in die Plätze ziehen oder anklicken. Sie werden mit einem Unterstrich verbunden.</p>
                             <input type="hidden" id="admin_report_filename">
                             <div id="admin_report_filename_available" class="flex flex-wrap gap-2 border border-gray-200 rounded p-2 mb-2"
@@ -1113,7 +1111,7 @@
                         <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
                             <input type="checkbox" id="admin_report_creator" class="w-4 h-4 rounded border-gray-300 text-indigo-600" checked> Ersteller des Ausdrucks nennen
                         </label>
-                        <p class="text-xs text-gray-400">Gilt für alle Nutzer. Der Hinweis „Workflow Manager“ am Ende des Ausdrucks bleibt immer stehen.</p>
+                        <p class="text-xs text-gray-400">Gilt für alle Nutzer. Der Hinweis „WorkFlow Manager“ mit der Version oben beim Titel bleibt immer stehen.</p>
                         <button onclick="saveReportSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded transition text-sm flex items-center gap-2">
                             <i data-lucide="save" class="w-4 h-4"></i> Speichern
                         </button>
@@ -1170,7 +1168,7 @@
                     <p class="text-gray-500 text-sm mb-4">Nutzer können pro Arbeitsschritt ihre Zeit in Minuten erfassen. Alle weiteren Optionen, Abrechnungszeiträume und Exporte finden Admins und Teamleitung im Fenster „Zeiten“ hinter dem Zahnrad.</p>
 
                     <label class="flex w-fit items-center gap-2 mb-2 cursor-pointer">
-                        <input type="checkbox" id="admin_time_tracking_enabled" onchange="setTimeTrackingMode(this.checked ? (timeTrackingManualOnly ? 'manual' : 'all') : 'off')"
+                        <input type="checkbox" id="admin_time_tracking_enabled" onchange="setTimeTrackingMode(this.checked ? 'on' : 'off')"
                                class="w-4 h-4 accent-purple-600 cursor-pointer">
                         <span class="text-sm text-gray-700">Zeiterfassung für alle Nutzer aktivieren</span>
                     </label>
@@ -1672,7 +1670,7 @@
                 <div class="w-12 h-12 bg-indigo-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i data-lucide="printer" class="w-6 h-6 text-indigo-600"></i>
                 </div>
-                <h3 id="exportOptionsTitle" class="text-lg font-bold text-center text-gray-800 mb-4">Drucken</h3>
+                <h3 class="text-lg font-bold text-center text-gray-800 mb-4">Drucken / PDF</h3>
                 <label id="exportHistoryRow" class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportIncludeHistory" class="cursor-pointer" checked> Änderungsverlauf mit ausgeben
                 </label>
@@ -1699,8 +1697,28 @@
                 </div>
                 <div class="flex gap-2">
                     <button onclick="closeExportOptions()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Abbrechen</button>
-                    <button onclick="confirmExportOptions()" id="exportOptionsConfirm" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Drucken</button>
+                    <button onclick="openExportPreview()" id="exportPreviewBtn" class="disabled:opacity-40 disabled:cursor-not-allowed flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Vorschau</button>
                 </div>
+                <div class="flex gap-2 mt-2">
+                    <button onclick="confirmExportOptions('pdf')" id="exportPdfBtn" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">PDF speichern</button>
+                    <button onclick="confirmExportOptions('print')" id="exportPrintBtn" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Drucken</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Vorschau zu Drucken und PDF, liegt ueber dem Optionsfenster -->
+    <div id="exportPreviewModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center z-50 backdrop-blur-sm">
+        <div class="bg-white rounded-lg shadow-2xl p-5 flex flex-col" style="width:min(1100px, calc(100vw - 2rem)); height:92vh">
+            <div class="flex items-center justify-between mb-3 flex-shrink-0">
+                <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2"><i data-lucide="eye" class="w-5 h-5 text-indigo-500"></i> Vorschau</h3>
+                <button onclick="closeExportPreview()" title="Schließen" aria-label="Vorschau schließen" class="text-gray-400 hover:text-gray-600 transition"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="exportPreviewContent" class="flex-1 bg-gray-100 rounded overflow-hidden" style="position:relative; min-height:0"></div>
+            <div class="flex justify-end gap-2 flex-shrink-0" style="margin-top:1rem">
+                <button onclick="closeExportPreview()" class="px-4 py-2 rounded text-sm btn-line">Zurück</button>
+                <button onclick="confirmExportOptions('pdf')" id="exportPreviewPdfBtn" class="px-4 py-2 rounded text-sm btn-main">PDF speichern</button>
+                <button onclick="confirmExportOptions('print')" id="exportPreviewPrintBtn" class="px-4 py-2 rounded text-sm btn-main">Drucken</button>
             </div>
         </div>
     </div>
@@ -2629,7 +2647,7 @@
                     <i data-lucide="users" class="w-6 h-6 text-orange-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Für kleine Teams gedacht</h3>
-                <p class="text-sm text-gray-600 mb-2">Es gibt jetzt <strong id="teamSizeCount"></strong> Nutzerkonten. Workflow Manager ist für Teams bis etwa 15 Personen ausgelegt.</p>
+                <p class="text-sm text-gray-600 mb-2">Es gibt jetzt <strong id="teamSizeCount"></strong> Nutzerkonten. WorkFlow Manager ist für Teams bis etwa 15 Personen ausgelegt.</p>
                 <p class="text-sm text-gray-600 mb-2">Alle arbeiten mit derselben Datenbankdatei auf dem Netzlaufwerk, und darin kann immer nur einer gleichzeitig schreiben. Arbeiten viele zur selben Zeit, kann das Speichern warten oder mit „Datenbank gesperrt“ fehlschlagen, und die App reagiert träger.</p>
                 <p class="text-sm text-gray-500 mb-6">Die Konten wurden trotzdem angelegt.</p>
                 <button onclick="document.getElementById('teamSizeModal').classList.add('hidden')" class="w-full py-2 rounded bg-blue-600 text-white hover:bg-blue-700 transition font-medium">OK</button>
@@ -2692,7 +2710,7 @@
                         <img src="logo.png" alt="Logo" class="logo-light flex-shrink-0" style="height: 48px; width: auto;">
                         <img src="logo-header.png" alt="Logo" class="logo-dark flex-shrink-0" style="height: 48px; width: auto;">
                         <div>
-                            <h3 class="text-lg font-bold text-gray-800">Workflow Manager</h3>
+                            <h3 class="text-lg font-bold text-gray-800">WorkFlow Manager</h3>
                             <p id="aboutVersionText" class="text-sm text-gray-500"></p>
                             <p id="aboutDateText" class="text-xs text-gray-400 hidden"></p>
                             <p class="text-xs text-gray-500">Erstellt von Solidgamer90</p>
@@ -2700,7 +2718,7 @@
                     </div>
                     <div class="text-left text-xs text-gray-600">
                         <p class="mb-2">
-                            Der Workflow Manager bündelt alle Arbeitsschritte eines Datensatzes an einem Ort:
+                            Der WorkFlow Manager bündelt alle Arbeitsschritte eines Datensatzes an einem Ort:
                             Kennung eingeben, Datensatz öffnen, Arbeitsschritte abarbeiten und dokumentieren.
                         </p>
                         <ul class="pl-4" style="list-style: disc; line-height: 1.5;">
@@ -2769,7 +2787,7 @@
             </div>
             <div class="p-5 flex flex-col min-h-0 flex-1">
                 <p class="text-xs text-gray-600 mb-3">
-                    Workflow Manager – © 2026 Solidgamer90, veröffentlicht unter der MIT-Lizenz (Text unten).
+                    WorkFlow Manager – © 2026 Solidgamer90, veröffentlicht unter der MIT-Lizenz (Text unten).
                     Die Software enthält Komponenten Dritter, deren Lizenzen darunter folgen.
                 </p>
                 <pre id="licenseText" class="bg-gray-50 border border-gray-200 rounded p-3 text-xs text-gray-700 font-mono whitespace-pre overflow-auto min-h-0 flex-1" style="max-height: 60vh;"></pre>
@@ -2819,7 +2837,7 @@
                     <i data-lucide="shield-check" class="w-6 h-6 text-indigo-600"></i>
                 </div>
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-1">Nutzungsvereinbarung &amp; Datenschutzhinweis</h3>
-                <p class="text-sm text-gray-600 mb-4">Willkommen beim Workflow Manager. Um die Transparenz innerhalb des Teams zu gewährleisten und Arbeitsabläufe nachvollziehbar zu gestalten, stimmst du mit der Nutzung der Anwendung folgenden Punkten zu:</p>
+                <p class="text-sm text-gray-600 mb-4">Willkommen beim WorkFlow Manager. Um die Transparenz innerhalb des Teams zu gewährleisten und Arbeitsabläufe nachvollziehbar zu gestalten, stimmst du mit der Nutzung der Anwendung folgenden Punkten zu:</p>
 
                 <div class="mb-3">
                     <p class="text-sm font-semibold text-gray-800 mb-1">Protokollierung von Aktivitäten (Audit Trail)</p>
@@ -2843,17 +2861,17 @@
 
                 <div class="mb-3">
                     <p class="text-sm font-semibold text-gray-800 mb-1">Datensicherheit &amp; Verschlüsselung</p>
-                    <p class="text-sm text-gray-600">Die Datenbanken des Workflow Managers sind mit AES-256 verschlüsselt. Ohne den zugehörigen Datenbankschlüssel können die gespeicherten Daten nicht ausgelesen werden. Der Schlüssel ist vertraulich zu behandeln und darf nicht an unbefugte Personen weitergegeben werden.</p>
+                    <p class="text-sm text-gray-600">Die Datenbanken des WorkFlow Managers sind mit AES-256 verschlüsselt. Ohne den zugehörigen Datenbankschlüssel können die gespeicherten Daten nicht ausgelesen werden. Der Schlüssel ist vertraulich zu behandeln und darf nicht an unbefugte Personen weitergegeben werden.</p>
                 </div>
 
                 <div class="mb-3">
                     <p class="text-sm font-semibold text-gray-800 mb-1">Datensicherheit &amp; Vertraulichkeit</p>
-                    <p class="text-sm text-gray-600">Alle im Workflow Manager verarbeiteten Daten dienen ausschließlich betrieblichen Zwecken. Es findet keine Weitergabe von Daten an unbefugte Dritte oder externe Systeme statt.</p>
+                    <p class="text-sm text-gray-600">Alle im WorkFlow Manager verarbeiteten Daten dienen ausschließlich betrieblichen Zwecken. Es findet keine Weitergabe von Daten an unbefugte Dritte oder externe Systeme statt.</p>
                 </div>
 
                 <div class="mb-3">
                     <p class="text-sm font-semibold text-gray-800 mb-1">Haftung &amp; Datensicherung</p>
-                    <p class="text-sm text-gray-600">Der Workflow Manager wird ohne Gewähr für Fehlerfreiheit und ständige Verfügbarkeit bereitgestellt. Für die Sicherung der Datenbanken und Anhänge ist der Betreiber bzw. die zuständige IT verantwortlich. Die automatischen Backups des Workflow Managers ersetzen keine regelmäßige Datensicherung. Wichtige Informationen sollten nicht ausschließlich im Workflow Manager gespeichert werden.</p>
+                    <p class="text-sm text-gray-600">Der WorkFlow Manager wird ohne Gewähr für Fehlerfreiheit und ständige Verfügbarkeit bereitgestellt. Für die Sicherung der Datenbanken und Anhänge ist der Betreiber bzw. die zuständige IT verantwortlich. Die automatischen Backups des WorkFlow Managers ersetzen keine regelmäßige Datensicherung. Wichtige Informationen sollten nicht ausschließlich im WorkFlow Manager gespeichert werden.</p>
                 </div>
 
                 <div>
@@ -3273,7 +3291,7 @@
         // aktuell geoeffneten Arbeitsschritt werden dabei genauso abgesichert
         // wie bei jeder anderen Navigation (siehe guardUnsavedEntryChanges).
         function logoutAccount() {
-            guardUnsavedSettings(() => guardUnsavedDataset(async () => {
+            guardUnsavedSettings(() => guardUnsavedBeforeRestart(async () => {
                 const result = await window.electronAPI.logout();
                 if (!result.success) showToast('Abmelden fehlgeschlagen.');
                 // Bei Erfolg startet main.js die App automatisch neu - hier ist nichts weiter zu tun.
@@ -3752,7 +3770,7 @@
         // Nur relevant, wenn timeTrackingEnabled true ist: schraenkt die
         // Erfassung auf von Hand angelegte Arbeitsschritte ein (entry.is_manual),
         // z.B. Nacharbeiten. Schliesst sich mit der "fuer alle
-        // Nutzer"-Checkbox gegenseitig aus (siehe setTimeTrackingMode()).
+        // Nutzer"-Checkbox gegenseitig aus (Fenster "Zeiten").
         let timeTrackingManualOnly = false;
         // "Zeitstempel manuell waehlen" (seit 3.44.0, Testphase) - Anzeige der
         // Admin-Checkbox; das Buchungsfenster bekommt den Wert bei jedem Laden
@@ -4801,8 +4819,7 @@
             showToast('Export gespeichert.');
         }
 
-        // mode: 'off' | 'all' | 'manual' - die beiden Checkboxen in der
-        // Admin-Karte schliessen sich gegenseitig aus, siehe HTML oben.
+        // mode: 'on' | 'off' (Haken in der Karte "Zeiterfassung")
         async function setTimeTrackingMode(mode) {
             const result = await window.electronAPI.setTimeTrackingMode(mode);
             if (!result.success) {
@@ -4811,7 +4828,10 @@
                 return;
             }
             timeTrackingEnabled = mode !== 'off';
-            if (mode !== 'off') timeTrackingManualOnly = mode === 'manual';
+            // "nur neue Arbeitsschritte" kann inzwischen jemand anderes umgestellt haben
+            try {
+                timeTrackingManualOnly = (await window.electronAPI.getConfig()).timeTrackingManualOnly === true;
+            } catch (err) { /* letzten Stand behalten */ }
             applyTimeTrackingUI();
             await refreshOwnTimesCache();
             await refreshAdminTotalTimesCache();
@@ -5472,11 +5492,12 @@
         }
 
         function getUnsavedBeforeUpdate() {
-            if (!canWrite()) return [];
+            const writable = canWrite();
             return [
-                hasUnsavedEntryChanges() && 'Arbeitsschritt',
-                hasUnsavedStammdaten() && 'Stammdaten',
-                getDirtyBookingButtons().length > 0 && 'Zeitbuchungen'
+                writable && hasUnsavedEntryChanges() && 'Arbeitsschritt',
+                writable && hasUnsavedStammdaten() && 'Stammdaten',
+                writable && getDirtyBookingButtons().length > 0 && 'Zeitbuchungen',
+                hasUnsavedTemplate() && 'Vorlagen-Entwurf'
             ].filter(Boolean);
         }
 
@@ -5502,6 +5523,7 @@
                 if (getDirtyBookingButtons().length > 0) await saveDirtyTimeBookings();
                 if (hasUnsavedStammdaten()) await saveStammdaten();
                 if (hasUnsavedEntryChanges()) await saveCurrentEntry();
+                if (hasUnsavedTemplate()) await exportTemplate();
             } catch (err) {
                 console.error('[Update] Speichern vor dem Update fehlgeschlagen:', err);
             } finally {
@@ -6119,12 +6141,14 @@
             showToast("Header Text gespeichert!");
         }
 
-        async function changeDataDir() {
-            const result = await window.electronAPI.changeDataDir();
-            if (!result.success && !result.canceled) {
-                showToast("Datenordner konnte nicht geändert werden.");
-            }
-            // Bei Erfolg startet main.js die App automatisch neu - hier ist nichts weiter zu tun.
+        function changeDataDir() {
+            guardUnsavedBeforeRestart(async () => {
+                const result = await window.electronAPI.changeDataDir();
+                if (!result.success && !result.canceled) {
+                    showToast("Datenordner konnte nicht geändert werden.");
+                }
+                // Bei Erfolg startet main.js die App automatisch neu - hier ist nichts weiter zu tun.
+            });
         }
 
         // Die Admin-Bereich-Karten (Backups, Anmeldeliste) laden im Hintergrund
@@ -8920,8 +8944,13 @@
         }
 
         // Zeigt bzw. entfernt die Pille "geändert" an einem Feld (bei Haken an der Beschriftung).
+        // In den Einstellungen bekommt stattdessen das Feld selbst den orangen Rahmen.
         function setDirtyPill(field, dirty) {
             if (!field) return;
+            if (field.closest('#view-admin')) {
+                field.classList.toggle('field-changed', dirty);
+                return;
+            }
             let pill = field.dirtyPill;
             const anchor = field.type === 'checkbox' ? field.closest('label') || field : field;
             if (!dirty || !anchor.offsetParent) {
@@ -8975,7 +9004,7 @@
             const header = byId('admin_header_info'), savedHeader = byId('headerInfoText');
             if (header && savedHeader) setDirtyPill(header, writable && header.value.trim() !== savedHeader.textContent.trim());
 
-            Object.entries(REPORT_INPUTS).forEach(([key, id]) => setDirtyPill(byId(key === 'fileName' ? 'admin_report_filename_mark' : id), writable && isReportSettingChanged(key)));
+            Object.entries(REPORT_INPUTS).forEach(([key, id]) => setDirtyPill(byId(key === 'fileName' ? 'admin_report_filename_slots' : id), writable && isReportSettingChanged(key)));
 
             if (stammdatenFieldSettingsFormBaseline !== null) {
                 const saved = JSON.parse(stammdatenFieldSettingsFormBaseline);
@@ -9510,11 +9539,11 @@
         // Auswahl vor Druck/PDF-Export. Die Haken werden pro PC gemerkt
         // (uiPrefs.exportIncludeHistory / exportHideEmptyFields). Standard wie
         // bisher: mit Verlauf, alle Felder.
-        let exportOptionsMode = null;
+        let exportOptionsOpen = null; // je Oeffnen ein eigenes Objekt, null = geschlossen
 
-        async function openExportOptions(mode) {
+        async function openExportOptions() {
             if (!currentBarcode) return;
-            exportOptionsMode = mode;
+            exportOptionsOpen = {};
             let prefs = null;
             try { prefs = await window.electronAPI.getUiPrefs(); } catch (err) { /* Standard */ }
             document.getElementById('exportIncludeHistory').checked = !prefs || prefs.exportIncludeHistory !== false;
@@ -9526,9 +9555,6 @@
             document.getElementById('exportRoleAll').checked = true;
             document.getElementById('exportRoleMaster').checked = false;
             document.getElementById('exportRoleSlave').checked = false;
-            const label = mode === 'pdf' ? 'PDF exportieren' : 'Drucken';
-            document.getElementById('exportOptionsTitle').textContent = label;
-            document.getElementById('exportOptionsConfirm').textContent = mode === 'pdf' ? 'Exportieren' : 'Drucken';
             document.getElementById('exportOptionsModal').classList.remove('hidden');
         }
 
@@ -9548,12 +9574,49 @@
         }
 
         function closeExportOptions() {
-            exportOptionsMode = null;
+            exportOptionsOpen = null;
+            closeExportPreview();
             document.getElementById('exportOptionsModal').classList.add('hidden');
         }
 
-        async function confirmExportOptions() {
-            const mode = exportOptionsMode;
+        let exportPreviewUrl = null;
+        let exportPreviewOptions = null; // Stand, mit dem die offene Vorschau erstellt wurde
+
+        // Zeigt den Ausdruck mit den gewaehlten Optionen. Das Optionsfenster bleibt
+        // darunter offen: "Zurück" fuehrt dorthin, die Auswahl bleibt stehen.
+        async function openExportPreview() {
+            const opened = exportOptionsOpen, barcode = currentBarcode;
+            if (!opened || !barcode) return;
+            const button = document.getElementById('exportPreviewBtn');
+            button.disabled = true;
+            try {
+                const options = readExportOptions();
+                const result = await window.electronAPI.previewReport(barcode, APP_VERSION, APP_AUTHOR, options);
+                if (exportOptionsOpen !== opened || currentBarcode !== barcode) return; // inzwischen geschlossen
+                if (!result.success) { showToast(result.error); return; }
+                closeExportPreview();
+                exportPreviewOptions = options;
+                exportPreviewUrl = URL.createObjectURL(new Blob([result.data], { type: 'application/pdf' }));
+                const embed = document.createElement('embed');
+                embed.type = 'application/pdf';
+                embed.src = `${exportPreviewUrl}#navpanes=0&view=FitH`;
+                embed.style.cssText = 'position:absolute; inset:0; width:100%; height:100%';
+                document.getElementById('exportPreviewContent').appendChild(embed);
+                document.getElementById('exportPreviewModal').classList.remove('hidden');
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        function closeExportPreview() {
+            document.getElementById('exportPreviewModal').classList.add('hidden');
+            document.getElementById('exportPreviewContent').textContent = '';
+            if (exportPreviewUrl) URL.revokeObjectURL(exportPreviewUrl);
+            exportPreviewUrl = null;
+            exportPreviewOptions = null;
+        }
+
+        function readExportOptions() {
             const options = {
                 includeHistory: canWrite() && document.getElementById('exportIncludeHistory').checked,
                 hideEmptyFields: document.getElementById('exportHideEmptyFields').checked,
@@ -9564,8 +9627,17 @@
             if (document.getElementById('exportRoleMaster').checked) roles.push('master');
             if (document.getElementById('exportRoleSlave').checked) roles.push('slave');
             if (!document.getElementById('exportRoleAll').checked && roles.length > 0) options.roles = roles;
+            return options;
+        }
+
+        // mode: 'pdf' oder 'print'
+        async function confirmExportOptions(mode) {
+            if (!exportOptionsOpen) return;
+            // Aus der Vorschau heraus gilt genau das, was sie zeigt - auch wenn waehrend
+            // des Erstellens noch ein Haken umgestellt wurde.
+            const options = exportPreviewOptions || readExportOptions();
             closeExportOptions();
-            if (!mode || !currentBarcode) return;
+            if (!currentBarcode) return;
             // Merken ist Komfort - ein Fehler hier darf den Export nicht verhindern.
             Promise.resolve(window.electronAPI.setUiPref('exportIncludeHistory', document.getElementById('exportIncludeHistory').checked)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportHideEmptyFields', options.hideEmptyFields)).catch(() => {});
@@ -11974,6 +12046,7 @@
         let pendingLeaveEntryAction = null;
         let pendingLeaveIncludesStammdaten = false;
         let pendingLeaveIncludesBookings = false;
+        let pendingLeaveIncludesTemplate = false;
 
         // Nur fuer Wechsel INNERHALB des Datensatzes (Stammdaten bleiben dabei stehen).
         function guardUnsavedEntryChanges(proceedFn) {
@@ -11987,21 +12060,28 @@
 
         // Beim Schliessen des Programms zaehlen auch geaenderte Buchungen im Zeitfenster.
         function guardUnsavedBeforeClose(proceedFn) {
-            askUnsavedBeforeLeaving(proceedFn, canWrite() && hasUnsavedStammdaten(), canWrite() && getDirtyBookingButtons().length > 0);
+            askUnsavedBeforeLeaving(proceedFn, canWrite() && hasUnsavedStammdaten(), canWrite() && getDirtyBookingButtons().length > 0, hasUnsavedTemplate());
         }
 
-        function askUnsavedBeforeLeaving(proceedFn, stammdatenDirty, bookingsDirty = false) {
+        // Abmelden und Datenordner wechseln starten die App neu - auch der Vorlagen-Entwurf waere weg.
+        function guardUnsavedBeforeRestart(proceedFn) {
+            askUnsavedBeforeLeaving(proceedFn, canWrite() && hasUnsavedStammdaten(), false, hasUnsavedTemplate());
+        }
+
+        function askUnsavedBeforeLeaving(proceedFn, stammdatenDirty, bookingsDirty = false, templateUnsaved = false) {
             const entryDirty = hasUnsavedEntryChanges();
-            if (!entryDirty && !stammdatenDirty && !bookingsDirty) {
+            if (!entryDirty && !stammdatenDirty && !bookingsDirty && !templateUnsaved) {
                 proceedFn();
                 return;
             }
             pendingLeaveEntryAction = proceedFn;
             pendingLeaveIncludesStammdaten = stammdatenDirty;
             pendingLeaveIncludesBookings = bookingsDirty;
-            const parts = [stammdatenDirty && 'Stammdaten', entryDirty && 'Arbeitsschritt', bookingsDirty && 'Zeitbuchungen'].filter(Boolean);
+            pendingLeaveIncludesTemplate = templateUnsaved;
+            const parts = [stammdatenDirty && 'Stammdaten', entryDirty && 'Arbeitsschritt', bookingsDirty && 'Zeitbuchungen', templateUnsaved && 'Vorlagen-Entwurf'].filter(Boolean);
             const what = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} und ${parts[parts.length - 1]} wurden`
-                : (entryDirty ? 'Dieser Arbeitsschritt wurde' : `Die ${parts[0]} wurden`);
+                : (entryDirty ? 'Dieser Arbeitsschritt wurde' : templateUnsaved ? 'Der Vorlagen-Entwurf wurde' : `Die ${parts[0]} wurden`);
+            closeTemplateEditor(); // laege sonst ueber der Rueckfrage, der Entwurf bleibt stehen
             document.getElementById('unsavedEntryChangesText').textContent =
                 `${what} noch nicht gespeichert. Möchtest du die Änderungen speichern oder verwerfen?`;
             document.getElementById('unsavedEntryChangesModal').classList.remove('hidden');
@@ -12032,7 +12112,13 @@
             // geoeffnet) - kein Datenverlust, aber die
             // urspruenglich angeforderte Navigation muss dann manuell erneut
             // angestossen werden.
-            if (saved && proceedFn) proceedFn();
+            if (!saved) return;
+            if (pendingLeaveIncludesTemplate) {
+                await exportTemplate();
+                // Abgebrochen oder unvollstaendig: hierbleiben und den Entwurf zeigen
+                if (hasUnsavedTemplate()) { openTemplateEditor(); return; }
+            }
+            if (proceedFn) proceedFn();
         }
 
         async function discardAndLeaveEntry() {
@@ -12691,6 +12777,12 @@
             if (!step) return ['tpl_title', 'tpl_text', 'tpl_minutes'].some(id => value(id).trim() !== '');
             return value('tpl_title') !== step.title || value('tpl_text') !== step.text || value('tpl_minutes') !== String(step.minutes || '')
                 || value('tpl_role') !== step.role || value('tpl_status') !== step.status;
+        }
+
+        // Ginge beim Schliessen, Abmelden oder Update etwas verloren?
+        function hasUnsavedTemplate() {
+            return hasPendingTemplateInput()
+                || (templateDirty && (templateSteps.length > 0 || document.getElementById('tpl_name').value.trim() !== ''));
         }
 
         function renderTemplateSteps() {

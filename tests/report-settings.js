@@ -46,7 +46,7 @@ app.whenReady().then(async () => {
         const cells = [...html.matchAll(/<td class="label">([^<]*)<\/td><td>([^<]*)<\/td>/g)];
         assert.deepEqual(cells[cells.length - 1].slice(1), ['Ersteller', 'max'], 'Ersteller ist die letzte Zeile');
         assert.equal((html.match(/<\/style>/g) || []).length, 1, 'Fusszeile bricht nicht aus dem CSS aus');
-        assert.ok(html.includes('@bottom-left') && html.includes('counter(pages)') && html.includes('Workflow Manager v4.3.1'));
+        assert.ok(html.includes('@bottom-left') && html.includes('counter(pages)') && html.includes('WorkFlow Manager v4.3.1'));
         const off = buildReportHtml(dataset, {}, null, '4.3.1', '', undefined, {}, { pageNumbers: false, creator: false }, 'max');
         assert.ok(!off.includes('@bottom-left') && !off.includes('@bottom-right') && !off.includes('>Ersteller<'));
         for (const h of [html, off]) assert.ok(h.includes('@bottom-center { content: "Kennung\\3a  A\\2f 1"'), 'Kennung auf jeder Seite, unabhaengig von den Einstellungen');

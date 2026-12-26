@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
+// WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net } = require('electron');
 const path = require('path');
 const { createChatNotice } = require('./chatNotice.js');
@@ -143,7 +143,7 @@ async function showStartupMessageBox(options = {}) {
         startupWindow.webContents.send('startup:prompt', {
             id,
             type: options.type || 'info',
-            title: options.title || 'Workflow Manager',
+            title: options.title || 'WorkFlow Manager',
             message: options.message || '',
             detail: options.detail || '',
             error: options.error || '',
@@ -385,7 +385,7 @@ function assertLocalAppDirectoriesWritable() {
             throw new Error(`Der lokale Programmordner ist nicht beschreibbar:
 ${dir}
 
-Für local-settings.json, Key.txt und app.asar-Updates benötigt der angemeldete Nutzer Änderungsrechte auf den Workflow-Manager-Ordner.`);
+Für local-settings.json, Key.txt und app.asar-Updates benötigt der angemeldete Nutzer Änderungsrechte auf den WorkFlow-Manager-Ordner.`);
         }
     }
 }
@@ -612,7 +612,7 @@ async function confirmPlaintextMigration(isRecovery = false) {
         message: isRecovery
             ? 'Es wurden bereits verschlüsselte und noch unverschlüsselte Datenbanken gefunden.'
             : 'Es wurden bestehende unverschlüsselte SQLite-Datenbanken gefunden.',
-        detail: 'Vor der Migration müssen ALLE anderen Workflow-Manager-Instanzen auf den anderen PCs geschlossen sein. Die App erstellt vor jeder Umstellung eine zusätzliche, ebenfalls verschlüsselte Migrationssicherung.\n\nJetzt mit der Verschlüsselung fortfahren?',
+        detail: 'Vor der Migration müssen ALLE anderen WorkFlow-Manager-Instanzen auf den anderen PCs geschlossen sein. Die App erstellt vor jeder Umstellung eine zusätzliche, ebenfalls verschlüsselte Migrationssicherung.\n\nJetzt mit der Verschlüsselung fortfahren?',
         buttons: ['Verschlüsseln', 'Abbrechen'],
         defaultId: 1,
         cancelId: 1
@@ -674,7 +674,7 @@ async function prepareDatabaseEncryption() {
                 await showStartupMessageBox({
                     type: 'warning',
                     title: 'Datenbank-Migration läuft bereits',
-                    message: 'Eine andere Workflow-Manager-Instanz führt gerade die Verschlüsselung im gemeinsamen Datenordner durch.',
+                    message: 'Eine andere WorkFlow-Manager-Instanz führt gerade die Verschlüsselung im gemeinsamen Datenordner durch.',
                     detail: 'Bitte diese App schließen und nach Abschluss der Migration erneut starten.'
                 });
                 return null;
@@ -714,7 +714,7 @@ async function prepareDatabaseEncryption() {
         await showStartupMessageBox({
             type: 'warning',
             title: 'Datenbank-Initialisierung läuft bereits',
-            message: 'Eine andere Workflow-Manager-Instanz initialisiert oder verschlüsselt gerade diesen gemeinsamen Datenordner.',
+            message: 'Eine andere WorkFlow-Manager-Instanz initialisiert oder verschlüsselt gerade diesen gemeinsamen Datenordner.',
             detail: 'Bitte diese App schließen und nach Abschluss auf dem anderen PC erneut starten. Danach wird hier die dort erzeugte Key.txt abgefragt.'
         });
         return null;
@@ -1032,7 +1032,7 @@ async function setupBrandNewFolderWithFirstAccount() {
         await showStartupMessageBox({
             type: 'warning',
             title: 'Einrichtung läuft bereits',
-            message: 'Eine andere Workflow-Manager-Instanz richtet diesen gemeinsamen Datenordner gerade ein.',
+            message: 'Eine andere WorkFlow-Manager-Instanz richtet diesen gemeinsamen Datenordner gerade ein.',
             detail: 'Bitte diese App schließen und nach Abschluss auf dem anderen PC erneut starten.'
         });
         return false;
@@ -1120,7 +1120,7 @@ async function migrateExistingInstallationToAccounts() {
         await showStartupMessageBox({
             type: 'warning',
             title: 'Einrichtung läuft bereits',
-            message: 'Eine andere Workflow-Manager-Instanz richtet das Login-System für diesen Datenordner gerade ein.',
+            message: 'Eine andere WorkFlow-Manager-Instanz richtet das Login-System für diesen Datenordner gerade ein.',
             detail: 'Bitte diese App schließen und nach Abschluss auf dem anderen PC erneut starten.'
         });
         return false;
@@ -1647,7 +1647,7 @@ async function initializeApp() {
         // Erster Start dieser App auf diesem PC
         await showStartupMessageBox({
             type: 'info',
-            title: 'Willkommen beim Workflow Manager',
+            title: 'Willkommen beim WorkFlow Manager',
             message: 'Beim ersten Start bitte den gemeinsamen Datenordner auswählen (z.B. ein Ordner auf eurem Netzlaufwerk). Dort werden Datenbank, Anhänge und Konfiguration gespeichert - alle Nutzer sollten hier denselben Ordner wählen.'
         });
         chosenDir = await chooseDataDirectory();
@@ -1741,7 +1741,7 @@ async function initializeApp() {
     refreshGithubIfEnabled();
     setInterval(refreshGithubIfEnabled, GITHUB_UPDATE_CHECK_INTERVAL_MS);
 
-    await setStartupStatus('Workflow Manager wird gestartet …');
+    await setStartupStatus('WorkFlow Manager wird gestartet …');
 }
 
 app.whenReady().then(async () => {
@@ -1749,7 +1749,7 @@ app.whenReady().then(async () => {
         if (BrowserWindow.getAllWindows().length === 0 && db) {
             createWindow().catch(err => {
                 console.error('[Fenster] Hauptfenster konnte nicht erneut erstellt werden:', err);
-                dialog.showErrorBox('Workflow Manager', err.message || String(err));
+                dialog.showErrorBox('WorkFlow Manager', err.message || String(err));
             });
         }
     });
@@ -1770,14 +1770,14 @@ app.whenReady().then(async () => {
         try {
             await showStartupMessageBox({
                 type: 'error',
-                title: 'Workflow Manager konnte nicht gestartet werden',
+                title: 'WorkFlow Manager konnte nicht gestartet werden',
                 message: err && err.message ? err.message : String(err),
                 buttons: ['Beenden'],
                 defaultId: 0,
                 cancelId: 0
             });
         } catch (dialogErr) {
-            dialog.showErrorBox('Workflow Manager konnte nicht gestartet werden', err && err.message ? err.message : String(err));
+            dialog.showErrorBox('WorkFlow Manager konnte nicht gestartet werden', err && err.message ? err.message : String(err));
         }
         app.quit();
     }
@@ -2214,17 +2214,10 @@ async function requireWriteAccess() {
     }
 }
 
-// Die beiden Admin-Checkboxen zur Zeiterfassung schliessen sich gegenseitig
-// aus (siehe Karte "Zeiterfassung"): 'off' = ganz aus, 'all' = wie bisher
-// fuer alle Arbeitsschritte, 'manual' = nur fuer von Hand angelegte
-// Arbeitsschritte (entries.is_manual, z.B. Nacharbeiten).
+// 'on' oder 'off'. Die Wahl "nur neue Arbeitsschritte" (timeTrackingManualOnly,
+// Fenster "Zeiten") bleibt unangetastet: der Stand im Fenster des Schalters kann veraltet sein.
 ipcMain.handle('config:setTimeTrackingMode', (event, mode) => {
-    const normalized = mode === 'all' || mode === 'manual' ? mode : 'off';
-    return updateConfigAsAdmin(cfg => {
-        cfg.timeTrackingEnabled = normalized !== 'off';
-        // Beim Ausschalten bleibt die Wahl "nur neue Arbeitsschritte" erhalten
-        if (normalized !== 'off') cfg.timeTrackingManualOnly = normalized === 'manual';
-    });
+    return updateConfigAsAdmin(cfg => { cfg.timeTrackingEnabled = mode === 'on'; });
 });
 
 // Liegt im Fenster "Zeiten" - auch fuer die Teamleitung.
@@ -2807,7 +2800,8 @@ function listTemplateFiles(dir) {
 function readTemplateText(file) {
     const data = fs.readFileSync(file);
     const text = data.toString('utf-8');
-    return text.includes('\uFFFD') ? data.toString('latin1') : text;
+    // windows-1252 statt latin1: sonst werden Gedankenstrich, Euro und „“ zu Steuerzeichen
+    return text.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(data) : text;
 }
 
 ipcMain.handle('templates:chooseDir', async () => {
@@ -5099,7 +5093,6 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         .history-line:last-child { margin-bottom: 0; }
         table.arbeitsschritte td.empty { text-align: center; color: #9ca3af; font-style: italic; }
         table.arbeitsschritte tr:nth-child(even) { background: #f9fafb; }
-        .footer { margin-top: 4px; color: #9ca3af; font-size: 10px; }
         .report-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
         .report-logo { width: auto; height: 44px; flex-shrink: 0; }
         .report-header-text h1 { margin: 0; }
@@ -5111,7 +5104,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             ${logoHtml}
             <div class="report-header-text">
                 <h1>${escapeHtml(report.title)}</h1>
-                <p class="subtitle">Erstellt am ${heute} um ${uhrzeit} Uhr</p>
+                <p class="subtitle">Erstellt am ${heute} um ${uhrzeit} Uhr · WorkFlow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''}</p>
             </div>
         </div>
 
@@ -5128,9 +5121,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             <tbody>
                 ${rowsOrEmpty}
             </tbody>
-        </table>
-
-        <p class="footer">Workflow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''} - automatisch generierter Export</p>${signature ? `
+        </table>${signature ? `
         <div style="display: flex; gap: 40px; padding-top: 56px; break-inside: avoid;">
             <div style="flex: 1; border-top: 1px solid #1f2937; padding-top: 4px;">Datum</div>
             <div style="flex: 2; border-top: 1px solid #1f2937; padding-top: 4px;">Unterschrift</div>
@@ -5188,6 +5179,40 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
     };
 }
 
+// WICHTIG: Das Offscreen-Fenster in jedem Fall wieder abbauen. Schlaegt loadURL
+// oder printToPDF fehl (z.B. Netzlaufwerk waehrend des Exports weg), blieb es
+// frueher unsichtbar bestehen - es belegte weiter Speicher und verhinderte, dass
+// 'window-all-closed' jemals feuert.
+async function renderReportPdf(html) {
+    let pdfWindow = null;
+    try {
+        pdfWindow = new BrowserWindow({
+            show: false,
+            webPreferences: { offscreen: true }
+        });
+
+        await pdfWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(html));
+        return await pdfWindow.webContents.printToPDF({
+            printBackground: true,
+            pageSize: 'A4',
+            margins: { marginType: 'default' }
+        });
+    } finally {
+        if (pdfWindow && !pdfWindow.isDestroyed()) pdfWindow.destroy();
+    }
+}
+
+// Vorschau aus dem Optionsfenster (der Windows-Druckdialog hat keine eigene)
+ipcMain.handle('export:preview', async (event, { barcode, appVersion, appAuthor, options } = {}) => {
+    try {
+        const { html } = await prepareReportHtml(barcode, appVersion, appAuthor, options);
+        return { success: true, data: await renderReportPdf(html) };
+    } catch (err) {
+        console.error('[Vorschau-Fehler]', err);
+        return { success: false, error: 'Vorschau fehlgeschlagen: ' + err.message };
+    }
+});
+
 ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor, options }) => {
     try {
         const { html, fileName } = await prepareReportHtml(barcode, appVersion, appAuthor, options);
@@ -5202,29 +5227,7 @@ ipcMain.handle('export:pdf', async (event, { barcode, appVersion, appAuthor, opt
             return { success: false, canceled: true };
         }
 
-        // WICHTIG: Das Offscreen-Fenster in jedem Fall wieder abbauen. Schlaegt
-        // loadURL oder printToPDF fehl (z.B. Netzlaufwerk waehrend des Exports
-        // weg), blieb es frueher unsichtbar bestehen - es belegte weiter
-        // Speicher und verhinderte, dass 'window-all-closed' jemals feuert.
-        let pdfWindow = null;
-        let pdfBuffer;
-        try {
-            pdfWindow = new BrowserWindow({
-                show: false,
-                webPreferences: { offscreen: true }
-            });
-
-            await pdfWindow.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(html));
-            pdfBuffer = await pdfWindow.webContents.printToPDF({
-                printBackground: true,
-                pageSize: 'A4',
-                margins: { marginType: 'default' }
-            });
-        } finally {
-            if (pdfWindow && !pdfWindow.isDestroyed()) pdfWindow.destroy();
-        }
-
-        fs.writeFileSync(saveResult.filePath, pdfBuffer);
+        fs.writeFileSync(saveResult.filePath, await renderReportPdf(html));
         return { success: true, path: saveResult.filePath };
     } catch (err) {
         console.error('[PDF-Export-Fehler]', err);
@@ -6057,8 +6060,8 @@ ipcMain.handle('update:install', async () => {
             return {
                 success: false,
                 error: others === 'window'
-                    ? 'Der Workflow Manager ist auf diesem PC noch einmal geöffnet. Bitte schließe das andere Fenster und versuche es erneut. Ist keins zu sehen, beende „Workflow Manager“ im Task-Manager oder starte den PC neu.'
-                    : 'Ein Rest des Workflow Managers läuft noch im Hintergrund und sperrt die Programmdateien. Bitte beende „Workflow Manager“ im Task-Manager oder starte den PC neu und versuche es erneut.'
+                    ? 'Der WorkFlow Manager ist auf diesem PC noch einmal geöffnet. Bitte schließe das andere Fenster und versuche es erneut. Ist keins zu sehen, beende „Workflow Manager“ im Task-Manager oder starte den PC neu.'
+                    : 'Ein Rest des WorkFlow Managers läuft noch im Hintergrund und sperrt die Programmdateien. Bitte beende „Workflow Manager“ im Task-Manager oder starte den PC neu und versuche es erneut.'
             };
         }
         const result = await installUpdate();

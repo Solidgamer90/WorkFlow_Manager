@@ -1,5 +1,5 @@
 /**
- * Erzeugt ein Workflow-Manager-Update-Paket in einem LOKALEN Ordner.
+ * Erzeugt ein WorkFlow-Manager-Update-Paket in einem LOKALEN Ordner.
  * Der Inhalt von "<Zielordner>/update/" wird anschliessend von Hand in den
  * "update"-Ordner im gemeinsamen Datenordner kopiert (manifest.json ZULETZT).
  *
@@ -343,13 +343,13 @@ if (wantGithub) {
     const assets = [asarName, 'manifest.sig', 'manifest.json'];
     if (wantRuntime) assets.unshift(runtimeEntry.file);
     const notesFile = path.join(updateDir, '.release-notes.txt');
-    fs.writeFileSync(notesFile, notes || `Workflow Manager ${version}`, 'utf-8');
+    fs.writeFileSync(notesFile, notes || `WorkFlow Manager ${version}`, 'utf-8');
     console.log(`Lade GitHub-Release ${tag} hoch (als Entwurf, wird erst nach vollständigem Upload veröffentlicht) ...`);
     try {
         // Entwurf anlegen, alle Dateien hochladen, ERST DANN veroeffentlichen: Clients sehen
         // ein Release nur, wenn es vollstaendig ist (releases/latest ignoriert Entwuerfe).
         gh(['release', 'create', tag, ...assets.map(name => path.join(updateDir, name)),
-            '--repo', repo, '--title', `Workflow Manager ${version}`, '--notes-file', notesFile, '--draft', ...(wantLocked ? ['--prerelease'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] });
+            '--repo', repo, '--title', `WorkFlow Manager ${version}`, '--notes-file', notesFile, '--draft', ...(wantLocked ? ['--prerelease'] : [])], { stdio: ['ignore', 'inherit', 'inherit'] });
         // Gesperrt: releases/latest ignoriert auch Vorabversionen, die Clients sehen nichts.
         gh(['release', 'edit', tag, '--repo', repo, '--draft=false', wantLocked ? '--prerelease' : '--latest']);
         if (wantLocked) githubUnlockCommand = `gh release edit ${tag} --repo ${repo} --prerelease=false --latest`;

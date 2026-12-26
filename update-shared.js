@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
+// WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 /**
  * Gemeinsame Update-Regeln fuer main.js (Client) und publish-update.js (Publisher).
  *
@@ -283,8 +283,8 @@ function buildAsarSwapBatch({ initialWaitSeconds = 5, retries = 10 } = {}) {
 function describeUpdateFailure(version, code) {
     const intro = `Das Update auf Version ${version} konnte nicht installiert werden. `;
     if (code === 'locked' || code === 'rollback') {
-        return intro + 'Die Programmdateien waren gesperrt, vermutlich durch einen noch laufenden Workflow Manager oder einen Virenscanner. '
-            + 'Bitte alle Fenster des Workflow Managers schließen (hilft das nicht: PC neu starten) und es erneut versuchen.';
+        return intro + 'Die Programmdateien waren gesperrt, vermutlich durch einen noch laufenden WorkFlow Manager oder einen Virenscanner. '
+            + 'Bitte alle Fenster des WorkFlow Managers schließen (hilft das nicht: PC neu starten) und es erneut versuchen.';
     }
     if (code === 'move') {
         return intro + 'Die neue Programmdatei konnte nicht eingesetzt werden, die bisherige Version wurde wiederhergestellt. Bitte erneut versuchen.';
@@ -293,7 +293,7 @@ function describeUpdateFailure(version, code) {
 }
 
 /**
- * Laufen aus demselben Programmordner noch andere Prozesse des Workflow Managers?
+ * Laufen aus demselben Programmordner noch andere Prozesse des WorkFlow Managers?
  * rows: "pid;parentPid;main|child" je Zeile. Die eigenen Prozesse (ownPids und
  * Kinder von ownPid) zaehlen nicht.
  * Rueckgabe: null (nichts gefunden), 'window' (weitere Instanz) oder 'background'

@@ -1,4 +1,4 @@
-// Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
+// WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
@@ -81,6 +81,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getLastUpdateFailure: () => ipcRenderer.invoke('update:getLastFailure'),
     exportDatabaseCsv: (includeAttachments) => ipcRenderer.invoke('db:exportAllCsv', { includeAttachments: !!includeAttachments }),
     exportPdf: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:pdf', { barcode, appVersion, appAuthor, options }),
+    previewReport: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:preview', { barcode, appVersion, appAuthor, options }),
     printDataset: (barcode, appVersion, appAuthor, options) => ipcRenderer.invoke('export:print', { barcode, appVersion, appAuthor, options }),
 
     // Statischer Wert (kein IPC-Aufruf noetig) fuer das "Über"-Modal - preload.js

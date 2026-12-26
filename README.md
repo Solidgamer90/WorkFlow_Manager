@@ -1,4 +1,4 @@
-# Workflow Manager
+# WorkFlow Manager
 
 Desktop-App zum Abarbeiten und Dokumentieren von Arbeitsschritten pro Datensatz,
 gedacht für kleine Teams, die sich einen gemeinsamen Datenordner (z. B. ein
@@ -19,7 +19,7 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Arbeitspläne als Vorlage im Programm erstellen und ändern oder per TXT/CSV aus einem Vorlagen-Ordner importieren
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
 - Chat (abschaltbar, nicht für reine Leserechte): Team-Chat und Direktchats zwischen zwei Nutzern, Datensätze teilen, Meldung bei neuen Nachrichten
-- PDF-Export und Druck
+- PDF-Export und Druck mit Vorschau
 - Nutzerkonten mit Passwort, Datenbank AES-256-verschlüsselt (SQLCipher)
 - Rollen je Konto: Schreibrechte, Teamleitung (Admin-Funktionen der Startseite) oder Adminlevel
 - Automatische, verschlüsselte Backups
@@ -156,7 +156,7 @@ Electron mit einer temporären Datenbank.
 
 ## Datenschutz und Verantwortung
 
-Der Workflow Manager speichert personenbezogene Daten: Kontonamen, Änderungsverlauf,
+Der WorkFlow Manager speichert personenbezogene Daten: Kontonamen, Änderungsverlauf,
 Zeitpunkt der letzten Aktivität, Chatnachrichten und, falls eingeschaltet, Arbeitszeiten.
 Alle Daten liegen im Datenordner des Betreibers, der Entwickler hat keinen Zugriff darauf.
 

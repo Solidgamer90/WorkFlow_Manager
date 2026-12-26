@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<!-- Workflow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE. -->
+<!-- WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE. -->
 <html lang="de">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Workflow Manager – Start</title>
+<title>WorkFlow Manager – Start</title>
 <style>
     * { box-sizing: border-box; }
     :root { color-scheme: light; }
@@ -81,17 +81,17 @@
 <body>
 <div class="shell">
     <div class="brand">
-        <img src="logo.png" alt="Workflow Manager" class="logo-light">
-        <img src="logo-header.png" alt="Workflow Manager" class="logo-dark">
-        <div><h1>Workflow Manager</h1><div class="subtitle">Sicherer Programmstart</div></div>
+        <img src="logo.png" alt="WorkFlow Manager" class="logo-light">
+        <img src="logo-header.png" alt="WorkFlow Manager" class="logo-dark">
+        <div><h1>WorkFlow Manager</h1><div class="subtitle">Sicherer Programmstart</div></div>
     </div>
     <div class="card">
-        <div class="status-row"><div class="spinner"></div><div><div id="status">Workflow Manager wird vorbereitet …</div><div id="statusDetail"></div></div></div>
+        <div class="status-row"><div class="spinner"></div><div><div id="status">WorkFlow Manager wird vorbereitet …</div><div id="statusDetail"></div></div></div>
     </div>
 </div>
 <div id="modalBackdrop" role="dialog" aria-modal="true">
     <div id="modal">
-        <img class="modalLogo logo-light" src="logo.png" alt="Workflow Manager">
+        <img class="modalLogo logo-light" src="logo.png" alt="WorkFlow Manager">
         <img class="modalLogo logo-dark" src="logo-header.png" alt="" aria-hidden="true">
         <div id="modalScroll">
             <div id="modalHeader"><div id="icon">i</div><div id="modalTitle"></div></div>
@@ -132,7 +132,7 @@
     window.startupAPI.onPrompt(payload => {
         clearTimeout(hideTimer);
         current = payload;
-        title.textContent = payload.title || 'Workflow Manager';
+        title.textContent = payload.title || 'WorkFlow Manager';
         message.textContent = payload.message || '';
         detail.textContent = payload.detail || '';
         detail.style.display = payload.detail ? 'block' : 'none';

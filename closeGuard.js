@@ -40,7 +40,7 @@ function attachCloseGuard(win, { ipcMain, app, dialog, timeoutMs = 5000 }) {
         win.webContents.send('app:closeRequested');
         timer = setTimeout(async () => {
             const { response } = await dialog.showMessageBox(win, {
-                type: 'warning', title: 'Workflow Manager', message: 'Das Programm reagiert nicht.',
+                type: 'warning', title: 'WorkFlow Manager', message: 'Das Programm reagiert nicht.',
                 detail: 'Beim Schließen gehen ungespeicherte Änderungen verloren.',
                 buttons: ['Warten', 'Trotzdem schließen'], defaultId: 0, cancelId: 0
             });
