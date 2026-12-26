@@ -16,7 +16,9 @@ verschlüsselten SQLite-Datenbank. Die Oberfläche ist deutschsprachig.
 - Kennung eines Datensatzes nachträglich ändern (mit Adminlevel)
 - Übersicht aller Datensätze mit Fortschritt und Suche über alle Felder
 - Archiv: Datensätze gesammelt archivieren und zurückholen (mit Adminlevel oder Teamleitung)
-- Arbeitspläne als Vorlage im Programm erstellen und ändern oder per TXT/CSV aus einem Vorlagen-Ordner importieren
+- Arbeitsplan-Vorlagen in der Datenbank erstellen, ändern, kopieren und löschen; TXT/CSV-Dateien einlesen und als TXT exportieren
+- Messwerte in den Arbeitsschritten protokollieren inkl. einstellbarer 
+Einheit
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
 - Chat (abschaltbar, nicht für reine Leserechte): Team-Chat und Direktchats zwischen zwei Nutzern, Datensätze teilen, Meldung bei neuen Nachrichten
 - PDF-Export und Druck mit Vorschau

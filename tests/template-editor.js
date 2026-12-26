@@ -1,4 +1,4 @@
-// Vorlagen-Editor: Schritte anlegen, speichern und die Datei wieder einlesen.
+// Vorlagen-Fenster: Schritte anlegen, speichern, laden, kopieren, loeschen, einlesen.
 const { app, BrowserWindow } = require('electron');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -21,16 +21,35 @@ app.whenReady().then(async () => {
         const r = await win.webContents.executeJavaScript(`(async () => {
             const $ = id => document.getElementById(id), wait = () => new Promise(r => setTimeout(r, 150)), o = {};
             const toasts = []; showToast = t => toasts.push(t);
-            let saved; const stub = window.electronAPI;
-            let file;
-            const templates = new Proxy({}, { get: (t, p) => p === 'open' ? async () => ({ success: true, data: file }) : p === 'save' ? async v => { saved = v; return { success: true, data: {} }; } : stub.templates[p] });
+            let saved, exported, picked; const stub = window.electronAPI;
+            // Ersatz fuer die Datenbank
+            const store = []; let nextId = 1;
+            const fake = {
+                list: async () => ({ success: true, data: store.map(({ id, name }) => ({ id, name })) }),
+                read: async id => ({ success: true, data: { ...store.find(t => t.id === id) } }),
+                save: async v => {
+                    saved = v;
+                    const old = store.find(t => t.name.toLowerCase() === v.name.toLowerCase());
+                    if (old && !v.overwrite) return { success: true, data: { exists: true, id: old.id, name: old.name } };
+                    if (old) { old.content = v.content; return { success: true, data: { id: old.id } }; }
+                    store.push({ id: nextId, name: v.name, content: v.content }); return { success: true, data: { id: nextId++ } };
+                },
+                delete: async id => { store.splice(store.findIndex(t => t.id === id), 1); return { success: true, data: { deleted: true } }; },
+                pickFiles: async () => ({ success: true, data: picked }),
+                export: async v => { exported = v; return { success: true, data: {} }; }
+            };
+            const templates = new Proxy({}, { get: (t, p) => fake[p] });
+            const answer = async yes => { await wait(); const text = $('templateConfirmText').textContent; const open = !$('templateConfirmModal').classList.contains('hidden'); $(yes ? 'templateConfirmOk' : 'templateConfirmCancel').click(); await wait(); return open ? text : null; };
+            const save = async yes => { const p = saveTemplate(); const text = await answer(yes); await p; return text; };
+            const orange = () => ['tpl_name', 'tpl_title', 'tpl_save_btn'].map(id => $(id).className.includes(id === 'tpl_save_btn' ? 'dirty-save-btn' : 'field-changed'));
+            const listed = () => [...$('tpl_saved_list').children].map(li => li.textContent);
             window.electronAPI = new Proxy({}, { get: (t, p) => p === 'templates' ? templates : stub[p] });
             onAdminLevelActivated(); openImportModal(); $('openTemplateEditorBtn').click(); await wait();
             o.offen = $('templateEditorModal').offsetHeight > 0;
             const add = (title, text, minutes, role) => { $('tpl_title').value = title; $('tpl_text').value = text; $('tpl_minutes').value = minutes; $('tpl_role').value = role; fillTemplateStatusSelect(); $('tpl_add_btn').click(); };
-            await exportTemplate(); o.ohneName = toasts.at(-1);
+            await saveTemplate(); o.ohneName = toasts.at(-1);
             $('tpl_name').value = 'Vorlage X';
-            await exportTemplate(); o.ohneSchritt = toasts.at(-1);
+            await saveTemplate(); o.ohneSchritt = toasts.at(-1);
             add('#nein', '', '', ''); o.raute = templateSteps.length;
             add('Zwei', 'b; mit Semikolon\\nzweite Zeile\\n\\nC:\\\\neu', 30, 'slave');
             add('Eins; vorne', '', '', 'master');
@@ -39,43 +58,89 @@ app.whenReady().then(async () => {
             moveTemplateStep(1, -1); removeTemplateStep(3);
             editTemplateStep(2); $('tpl_minutes').value = 5; $('tpl_add_btn').click();
             o.html = $('tpl_list').querySelectorAll('b').length;
-            $('tpl_title').value = 'halb'; await exportTemplate(); o.halb = [toasts.at(-1), !saved]; $('tpl_title').value = '';
+            $('tpl_title').value = 'halb'; await saveTemplate(); o.halb = [toasts.at(-1), !saved]; $('tpl_title').value = '';
             closeTemplateEditor(); openTemplateEditor(); o.entwurfBleibt = templateSteps.length;
-            await exportTemplate(); o.zu = $('templateEditorModal').offsetHeight === 0;
+            o.vorher = [orange(), $('tpl_list').querySelectorAll('li.field-changed').length];
+            o.danach = await save(false);
             o.datei = saved;
-            o.nachSpeichern = [templateSteps.length, $('tpl_name').value];
-            // Wieder einlesen wie eine Vorlage aus dem Ordner
+            o.nachSpeichern = [templateSteps.length, $('tpl_name').value, listed(), $('tpl_delete_btn').disabled, hasUnsavedTemplate()];
+            await exportTemplate(); o.export = exported.content === saved.content && exported.name;
+            // Kopie: unter neuem Namen speichern, gleicher Name fragt nach
+            $('tpl_name').value = 'Vorlage Y'; await save(false);
+            o.kopie = listed();
+            $('tpl_name').value = 'vorlage x';
+            let pending = saveTemplate(); o.frage = await answer(false); await pending; o.nichtUeberschrieben = [saved.overwrite, hasUnsavedTemplate()];
+            pending = saveTemplate(); await answer(true); await answer(false); await pending; o.ueberschrieben = [saved.overwrite, hasUnsavedTemplate(), listed().length];
+            // Wieder einlesen wie beim Import
             $('admin_barcode').value = 'NEU-1';
             getMissingRequiredFieldLabels = () => [];
-            startImportFromText(saved.content, saved.name + '.txt');
+            startImportFromText(saved.content, 'Typ 1.5');
+            o.feld6 = $('admin_feld6').value;
             o.gelesen = pendingImport.parsedEntries;
             // Eigene Dateien ohne Kennzeichnung bleiben, wie sie sind
             startImportFromText('A;C:\\\\neu;Offen;;', 'alt.txt');
             o.alt = pendingImport.parsedEntries[0].text;
             o.feld = $('tpl_text').tagName;
-            openTemplateEditor(); add('Neu', '', '', ''); add('Neu 2', '', '', ''); add('Neu 3', '', '', ''); clearTemplateEditor(); o.ersterKlick = templateSteps.length; clearTemplateEditor(); o.geleert = [templateSteps.length, $('tpl_name').value];
-            // Datei oeffnen, aendern, speichern
-            file = { name: 'Alt.csv', content: saved.content };
-            await openTemplateFile();
-            o.geoeffnet = [$('tpl_name').value, templateSteps.map(s => [s.title, s.text, s.role, s.minutes])];
-            editTemplateStep(0); $('tpl_title').value = 'Geändert'; await exportTemplate(); o.offenerSchritt = toasts.at(-1);
+            openTemplateEditor(); emptyTemplateEditor(); add('Neu', '', '', ''); add('Neu 2', '', '', ''); add('Neu 3', '', '', ''); clearTemplateEditor(); o.ersterKlick = templateSteps.length; clearTemplateEditor(); o.geleert = [templateSteps.length, $('tpl_name').value];
+            // Vorlage laden, aendern, speichern
+            emptyTemplateEditor(); const datei = store[0].content;
+            $('tpl_saved_list').children[0].click(); await wait();
+            o.geladen = [$('tpl_name').value, templateSteps.map(s => [s.title, s.text, s.role, s.minutes])];
+            o.sauber = [orange(), $('tpl_list').querySelectorAll('li.field-changed').length];
+            editTemplateStep(0); $('tpl_title').value = 'Geändert'; $('tpl_title').dispatchEvent(new Event('input', { bubbles: true })); o.geaendert = orange();
+            await saveTemplate(); o.offenerSchritt = toasts.at(-1);
             $('tpl_add_btn').click();
-            file = { name: 'Andere.txt', content: 'Nur einer' };
-            await openTemplateFile(); o.gefragt = [templateSteps.length, $('tpl_open_btn').textContent.trim()];
-            await openTemplateFile(); o.ersetzt = [templateSteps.length, $('tpl_name').value];
+            store.push({ id: 99, name: 'Andere', content: 'Nur einer' }); await loadImportTemplates();
+            pending = loadTemplateIntoEditor(99); await answer(false); await pending; o.behalten = templateSteps.length;
+            pending = loadTemplateIntoEditor(99); await answer(true); await pending; o.ersetzt = [templateSteps.length, $('tpl_name').value];
+            // Loeschen fragt nach
+            pending = deleteCurrentTemplate(); await answer(false); await pending; o.nichtGeloescht = listed().includes('Andere');
+            pending = deleteCurrentTemplate(); await answer(true); await pending; o.geloescht = [listed().includes('Andere'), templateSteps.length, $('tpl_name').value, $('tpl_delete_btn').disabled];
+            // Dateien einlesen: neue direkt, vorhandene nur nach Rueckfrage
+            picked = { files: [{ name: 'Neu', content: 'a;b' }, { name: 'Vorlage Y', content: 'ersetzt' }, { name: 'Leer', content: '# nur Kommentar' }], failed: [] };
+            pending = importTemplateFiles(); await answer(false); await pending;
+            o.eingelesen = [listed(), store.find(t => t.name === 'Vorlage Y').content === datei, toasts.at(-1)];
+            pending = importTemplateFiles(); await answer(true); await pending;
+            o.ersetztBeimEinlesen = store.find(t => t.name === 'Vorlage Y').content;
             // Eingaben im Formular ueberstehen Umsortieren, Entfernen und "Datei oeffnen"
             const form = () => [$('tpl_title').value, $('tpl_text').value, $('tpl_add_btn').textContent], row = (i, title) => $('tpl_list').children[i].querySelector('[title="' + title + '"]').click();
             emptyTemplateEditor(); add('A', '', '', ''); add('B', '', '', ''); add('C', '', '', '');
             $('tpl_title').value = 'halb'; $('tpl_text').value = 'viel Text';
             row(0, 'Nach unten'); row(2, 'Schritt entfernen'); o.neuerSchritt = [form(), templateSteps.map(s => s.title)];
-            templateDirty = false; await openTemplateFile(); o.neuGefragt = [form()[0], $('tpl_open_btn').textContent.trim()]; await openTemplateFile();
+            markTemplateSaved(); pending = loadTemplateIntoEditor(store[0].id); o.neuGefragt = [form()[0], !!await answer(false)]; await pending;
             emptyTemplateEditor(); add('A', '', '', ''); add('B', '', '', ''); add('C', '', '', '');
             editTemplateStep(1); $('tpl_text').value = 'neu';
             row(1, 'Nach unten'); o.wandertMit = form(); row(0, 'Schritt entfernen'); o.nachEntfernen = form(); row(0, 'Nach unten'); o.verdraengt = form();
             $('tpl_add_btn').click(); o.uebernommen = templateSteps.map(s => [s.title, s.text]);
             editTemplateStep(0); row(0, 'Schritt entfernen'); o.selbstEntfernt = form();
-            emptyTemplateEditor(); $('tpl_name').value = 'N'; add('A', '', '', ''); $('tpl_text').value = 'nur Text'; saved = null; await exportTemplate(); o.nurText = [toasts.at(-1), saved];
-            emptyTemplateEditor(); add('A', '', '', ''); templateDirty = false; editTemplateStep(0); await openTemplateFile(); o.unveraendert = $('tpl_name').value;
+            emptyTemplateEditor(); $('tpl_name').value = 'N'; add('A', '', '', ''); $('tpl_text').value = 'nur Text'; saved = null; await saveTemplate(); o.nurText = [toasts.at(-1), saved];
+            emptyTemplateEditor(); add('A', '', '', ''); markTemplateSaved(); editTemplateStep(0); await loadTemplateIntoEditor(store[0].id); o.unveraendert = $('tpl_name').value === store[0].name;
+            // X: fragt bei Ungespeichertem, Verwerfen leert, Speichern schliesst
+            const offen = () => $('templateEditorModal').offsetHeight > 0, x = async button => { $('tpl_close_btn').click(); await wait(); if (button) { $(button).click(); await wait(); } };
+            emptyTemplateEditor(); await x(); o.ohneFrage = [offen(), !$('templateConfirmModal').classList.contains('hidden')];
+            openTemplateEditor(); $('tpl_name').value = 'Zu'; add('A', '', '', '');
+            await x('templateConfirmCancel'); o.xAbbrechen = [offen(), templateSteps.length];
+            await x('templateConfirmDiscard'); o.xVerwerfen = [offen(), templateSteps.length, listed().includes('Zu')];
+            openTemplateEditor(); $('tpl_name').value = 'Zu'; add('A', '', '', '');
+            await x('templateConfirmOk'); o.xSpeichern = [offen(), listed().includes('Zu'), !$('templateConfirmModal').classList.contains('hidden')];
+            // Felder leeren nach dem Speichern
+            openTemplateEditor(); $('tpl_name').value = 'Leeren'; add('A', '', '', ''); await save(true); o.geleertNachSpeichern = [templateSteps.length, $('tpl_name').value];
+            // Zusatzfeld: Editor, Datei und Import; alte Dateien bleiben unveraendert lesbar
+            emptyTemplateEditor(); detailFields.extra.enabled = true; applyDetailFields();
+            openTemplateEditor(); $('tpl_name').value = 'Z'; o.extraSichtbar = $('tpl_extra').offsetHeight > 0;
+            $('tpl_extra').value = 'a; b\\\\c\\nzweite'; add('Mit', 'Text; mit Semikolon', 15, '');
+            $('tpl_extra').value = ''; add('Ohne', 'x', '', '');
+            await save(false);
+            o.extraDatei = parseTemplateText(saved.content);
+            emptyTemplateEditor(); await loadTemplateIntoEditor(store.find(t => t.name === 'Z').id);
+            o.extraGeladen = [templateSteps.map(s => s.extra), hasUnsavedTemplate()];
+            const mark = '# Mehrzeilig: \\\\n im Detailtext ist ein Zeilenumbruch\\n';
+            o.fremderStatus = [mark + 'A;x;y;Gibt es nicht;5;slave', 'A;x;y;Gibt es nicht;5;slave'].map(c => { const e = parseTemplateText(c)[0]; return [e.text, e.status, e.target_minutes, e.role]; });
+            o.altFormate = ['A', 'A;Text', 'A;Text;Offen;5', 'A;x;y;z;w;v;Offen;5;master'].map(c => parseTemplateText(c)[0]);
+            // Abgeschaltet: unsichtbar, Inhalt geht beim Speichern nicht verloren
+            detailFields.extra.enabled = false; applyDetailFields(); editTemplateStep(0); $('tpl_add_btn').click(); await save(false);
+            o.extraBleibt = [$('tpl_extra').offsetHeight, parseTemplateText(saved.content)[0].extra_text];
+            emptyTemplateEditor(); $('tpl_name').value = 'OhneExtra'; add('A', 'b', '', ''); await save(true); o.ohneSpalte = saved.content.includes('Zusatzfeld');
             closeImportModal(); o.beideZu = $('templateEditorModal').offsetHeight === 0;
             return o;
         })()`);
@@ -88,21 +153,50 @@ app.whenReady().then(async () => {
         assert.match(r.halb[0], /noch nicht hinzugefügt/);
         assert.equal(r.halb[1], true);
         assert.equal(r.entwurfBleibt, 3);
-        assert.equal(r.zu, true);
         assert.equal(r.datei.name, 'Vorlage X');
-        assert.deepEqual(r.nachSpeichern, [0, '']);
-        assert.ok(r.datei.content.startsWith('﻿# Mehrzeilig:'));
+        assert.deepEqual(r.nachSpeichern, [3, 'Vorlage X', ['Vorlage X'], false, false]);
+        assert.equal(r.export, 'Vorlage X');
+        assert.deepEqual(r.vorher, [[true, false, true], 3]);
+        assert.match(r.danach, /Felder leeren oder/);
+        assert.deepEqual(r.sauber, [[false, false, false], 0]);
+        assert.deepEqual(r.geaendert, [false, true, true]);
+        assert.deepEqual(r.ohneFrage, [false, false]);
+        assert.deepEqual(r.xAbbrechen, [true, 1]);
+        assert.deepEqual(r.xVerwerfen, [false, 0, false]);
+        assert.deepEqual(r.xSpeichern, [false, true, false]);
+        assert.deepEqual(r.geleertNachSpeichern, [0, '']);
+        const extra = 'a; b\\c\nzweite';
+        assert.equal(r.extraSichtbar, true);
+        assert.deepEqual(r.extraDatei, [{ ...step('Mit', 'Text; mit Semikolon', 15, null), extra_text: extra }, step('Ohne', 'x', 0, null)]);
+        assert.deepEqual(r.extraGeladen, [[extra, ''], false]);
+        // Aus dem Programm: unbekannter Status wird "Offen"; ohne Kennzeichnung bleibt er wie bisher im Text
+        assert.deepEqual(r.fremderStatus, [['x;y', 'Offen', 5, 'slave'], ['x;y;Gibt es nicht', 'Offen', 5, 'slave']]);
+        assert.deepEqual(r.altFormate, [step('A', '', 0, null), step('A', 'Text', 0, null), step('A', 'Text', 5, null), step('A', 'x;y;z;w;v', 5, 'master')]);
+        assert.deepEqual(r.extraBleibt, [0, extra]);
+        assert.equal(r.ohneSpalte, false);
+        assert.deepEqual(r.kopie, ['Vorlage X', 'Vorlage Y']);
+        assert.match(r.frage, /Vorlage X.*Überschreiben/);
+        assert.deepEqual(r.nichtUeberschrieben, [false, true]);
+        assert.deepEqual(r.ueberschrieben, [true, false, 2]);
+        assert.equal(r.feld6, 'Typ 1.5');
+        assert.ok(r.datei.content.startsWith('\uFEFF# Mehrzeilig:') || r.datei.content.startsWith('﻿# Mehrzeilig:'));
         assert.deepEqual(r.gelesen, [step('Eins, vorne', '', 0, 'master'), step('Zwei', 'b; mit Semikolon\nzweite Zeile\n\nC:\\neu', 30, 'slave'), step('<b>Drei</b>', 'Ende', 5, null)]);
         assert.equal(r.alt, 'C:\\neu');
         assert.equal(r.feld, 'TEXTAREA');
         assert.equal(r.ersterKlick, 3);
         assert.deepEqual(r.geleert, [0, '']);
-        assert.deepEqual(r.geoeffnet, ['Alt', [['Eins, vorne', '', 'master', 0], ['Zwei', 'b; mit Semikolon\nzweite Zeile\n\nC:\\neu', 'slave', 30], ['<b>Drei</b>', 'Ende', '', 5]]]);
+        assert.deepEqual(r.geladen, ['Vorlage X', [['Eins, vorne', '', 'master', 0], ['Zwei', 'b; mit Semikolon\nzweite Zeile\n\nC:\\neu', 'slave', 30], ['<b>Drei</b>', 'Ende', '', 5]]]);
         assert.match(r.offenerSchritt, /zuerst übernehmen/);
-        assert.deepEqual(r.gefragt, [3, 'Entwurf verwerfen?']);
+        assert.equal(r.behalten, 3);
         assert.deepEqual(r.ersetzt, [1, 'Andere']);
+        assert.equal(r.nichtGeloescht, true);
+        assert.deepEqual(r.geloescht, [false, 0, '', true]);
+        assert.deepEqual(r.eingelesen[0], ['Vorlage X', 'Vorlage Y', 'Neu']);
+        assert.equal(r.eingelesen[1], true);
+        assert.match(r.eingelesen[2], /^1 Vorlage eingelesen\. 1 übersprungen.*Leer/);
+        assert.equal(r.ersetztBeimEinlesen, 'ersetzt');
         assert.deepEqual(r.neuerSchritt, [['halb', 'viel Text', 'Schritt hinzufügen'], ['B', 'A']]);
-        assert.deepEqual(r.neuGefragt, ['halb', 'Entwurf verwerfen?']);
+        assert.deepEqual(r.neuGefragt, ['halb', true]);
         assert.deepEqual(r.wandertMit, ['B', 'neu', 'Schritt 3 übernehmen']);
         assert.deepEqual(r.nachEntfernen, ['B', 'neu', 'Schritt 2 übernehmen']);
         assert.deepEqual(r.verdraengt, ['B', 'neu', 'Schritt 1 übernehmen']);
@@ -110,10 +204,10 @@ app.whenReady().then(async () => {
         assert.deepEqual(r.selbstEntfernt, ['', '', 'Schritt hinzufügen']);
         assert.match(r.nurText[0], /noch nicht hinzugefügt/);
         assert.equal(r.nurText[1], null);
-        assert.equal(r.unveraendert, 'Andere');
+        assert.equal(r.unveraendert, true);
         assert.equal(r.beideZu, true);
         assert.deepEqual(errors, []);
-        console.log('PASS: Vorlage anlegen, speichern und wieder einlesen');
+        console.log('PASS: Vorlage anlegen, speichern, kopieren, loeschen und einlesen');
 
         // Ungespeicherter Entwurf: Schliessen, Abmelden und Update fragen nach
         const g = await win.webContents.executeJavaScript(`(async () => {
@@ -132,7 +226,7 @@ app.whenReady().then(async () => {
             o.gefragt = [asked(), done, $('templateEditorModal').offsetHeight === 0, $('unsavedEntryChangesText').textContent.split('.')[0]];
             button('Speichern'); await wait(); o.abgebrochen = [done, $('templateEditorModal').offsetHeight > 0, templateSteps.length];
             guardUnsavedBeforeRestart(() => done++); o.abmelden = [asked(), done];
-            answer = { success: true, data: {} };
+            answer = { success: true, data: { id: 1 } };
             button('Speichern'); await wait(); o.gespeichert = [done, templateSteps.length, getUnsavedBeforeUpdate()];
             openTemplateEditor(); $('tpl_title').value = 'halb';
             guardUnsavedBeforeClose(() => done++); button('Verwerfen'); await wait(); o.verworfen = [asked(), done];
@@ -141,7 +235,7 @@ app.whenReady().then(async () => {
         assert.deepEqual(g, {
             leer: [], ohneEntwurf: [false, 1], update: ['Vorlagen-Entwurf'],
             gefragt: [true, 1, true, 'Der Vorlagen-Entwurf wurde noch nicht gespeichert'],
-            abgebrochen: [1, true, 1], abmelden: [true, 1], gespeichert: [2, 0, []], verworfen: [false, 3]
+            abgebrochen: [1, true, 1], abmelden: [true, 1], gespeichert: [2, 1, []], verworfen: [false, 3]
         });
         console.log('PASS: Ungespeicherter Vorlagen-Entwurf wird beim Schliessen, Abmelden und Update beachtet');
     } catch (err) {

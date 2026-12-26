@@ -86,7 +86,7 @@ const overrides = {
     getConfig: () => ({
         dbPath: 'X:\\Workflow\\Workflow Manager.sqlite', dataDir: 'X:\\Workflow', headerInfoText: 'Vorschau – keine echten Daten',
         chatEnabled: true, backupEnabled: true, backupIntervalDays: 1, backupRetentionDays: 14, backupRedundantEnabled: true, backupRedundantPath: '\\\\server\\sicherung', timeTrackingEnabled: true, timeTrackingManualTimestamp: true,
-        multiCopyRequiresAdmin: false, masterStatusRequiresAdmin: false, masterStatusWindowEnabled: true, templatesDir: 'X:\\Workflow\\Vorlagen', barcodeMirrorField: 'feld7',
+        multiCopyRequiresAdmin: false, masterStatusRequiresAdmin: false, masterStatusWindowEnabled: true, barcodeMirrorField: 'feld7',
         reportSettings: { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true }
     }),
     getUsername: () => ({ success: true, username: 'vorschau' }),
@@ -172,11 +172,13 @@ const overrides = {
         const rows = ownTimeRows.filter(r => r.period_open === 1).slice(0, 2).map(r => ({ ...r, source: 'booking' }));
         return { success: true, data: { editable: true, totalMinutes: rows.reduce((s, r) => s + r.minutes, 0), rows } };
     },
-    'templates.list': () => ({ success: true, data: { dir: 'X:\\Workflow\\Vorlagen', templates: [
-        { name: 'Vorlage A.txt', size: 120 }, { name: 'Vorlage B.txt', size: 300 }, { name: 'Vorlage C.txt', size: 800 }, { name: 'Vorlage D.csv', size: 410 }] } }),
-    'templates.read': (name) => ({ success: true, data: { name, content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } }),
-    'templates.open': () => ({ success: true, data: { name: 'Vorlage A.txt', content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } }),
-    'templates.save': ({ name }) => ({ success: true, data: { filePath: `X:\\Workflow\\Vorlagen\\${name}.txt` } })
+    'db.getDetailFields': () => ({ success: true, data: { title: { label: '', admin: true, required: false }, text: { label: '', admin: false, required: false }, extra: { label: 'Hinweise', admin: false, required: true, enabled: true } } }),
+    'templates.list': () => ({ success: true, data: ['Vorlage A', 'Vorlage B', 'Vorlage C', 'Vorlage D'].map((name, i) => ({ id: i + 1, name })) }),
+    'templates.read': (id) => ({ success: true, data: { id, name: `Vorlage ${'ABCD'[id - 1]}`, content: 'Vorbereitung;Sichtprüfung;;15\nTeil A;Laut Plan;;45\nKontrolle;;;30' } }),
+    'templates.save': ({ name }) => ({ success: true, data: { id: 'ABCD'.indexOf(name.slice(-1)) + 1 } }),
+    'templates.delete': () => ({ success: true, data: { deleted: true } }),
+    'templates.pickFiles': () => ({ success: false, canceled: true }),
+    'templates.export': ({ name }) => ({ success: true, data: { filePath: `X:\\Export\\${name}.txt` } })
 };
 const staticValues = { versions: { electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node, platform: process.platform, arch: process.arch } };
 

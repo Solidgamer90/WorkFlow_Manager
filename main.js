@@ -1,5 +1,5 @@
 // WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net, screen } = require('electron');
 const path = require('path');
 const { createChatNotice } = require('./chatNotice.js');
 const { attachCloseGuard } = require('./closeGuard.js');
@@ -1562,6 +1562,29 @@ async function promptAdminPasswordSetup() {
 // ==========================================
 // FENSTER ERSTELLEN
 // ==========================================
+const WINDOW_SIZE = { width: 1400, height: 900 };
+
+// Startgroesse ist zugleich Mindestgroesse, aber nie groesser als der Bildschirm:
+// sonst laege auf kleinen Laptops oder bei hoher Skalierung ein Teil ausserhalb.
+function getWindowSize(display) {
+    return {
+        width: Math.min(WINDOW_SIZE.width, display.workAreaSize.width),
+        height: Math.min(WINDOW_SIZE.height, display.workAreaSize.height)
+    };
+}
+
+function keepMinimumSize(win) {
+    const apply = () => {
+        if (win.isDestroyed()) return;
+        const { width, height } = getWindowSize(screen.getDisplayMatching(win.getBounds()));
+        win.setMinimumSize(width, height);
+    };
+    apply();
+    win.on('moved', apply); // z.B. auf einen kleineren zweiten Bildschirm
+    screen.on('display-metrics-changed', apply);
+    win.once('closed', () => screen.removeListener('display-metrics-changed', apply));
+}
+
 async function createWindow() {
     // Hauptfenster erst anzeigen, wenn der Renderer wirklich geladen wurde.
     // Das Startfenster kann dabei komplett unsichtbar bleiben, sofern keine
@@ -1571,8 +1594,7 @@ async function createWindow() {
     Menu.setApplicationMenu(null);
 
     const win = new BrowserWindow({
-        width: 1400,
-        height: 900,
+        ...getWindowSize(screen.getPrimaryDisplay()),
         show: false,
         backgroundColor: isDarkModePreferred() ? DARK_WINDOW_BACKGROUND : '#f3f4f6',
         icon: path.join(__dirname, 'icon.ico'),
@@ -1583,6 +1605,7 @@ async function createWindow() {
             nodeIntegration: false
         }
     });
+    keepMinimumSize(win);
     chatNotice.start(win);
     attachCloseGuard(win, { ipcMain, app, dialog });
 
@@ -1987,8 +2010,6 @@ ipcMain.handle('config:get', () => {
         // Erfassung dann auf manuell angelegte Arbeitsschritte ein.
         timeTrackingManualOnly: currentConfig.timeTrackingManualOnly === true,
         timeTrackingManualTimestamp: currentConfig.timeTrackingManualTimestamp === true,
-        // Vorlagen-Ordner fuer den Arbeitsschritte-Import (seit 3.37.0)
-        templatesDir: typeof currentConfig.templatesDir === 'string' ? currentConfig.templatesDir : '',
         // Stammdatenfeld, in das der Barcode im Admin Bereich (2a) automatisch
         // uebernommen wird (seit 3.38.0). '' = aus.
         barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
@@ -2121,7 +2142,10 @@ async function requireAdminSession() {
 // Fuer alles, was Teamleitung UND Admin Level duerfen (Startseite). Globale
 // Einstellungen pruefen weiterhin mit requireAdminSession().
 async function requireElevatedSession() {
-    if (adminSessionUnlocked || !leadSessionActive) return requireAdminSession();
+    if (!adminSessionUnlocked && !leadSessionActive) {
+        throw createUserError('Für diese Aktion ist Admin Level oder Teamleitung erforderlich.');
+    }
+    if (adminSessionUnlocked) return requireAdminSession();
     // Live gelesen: Wird die Teamleitung entzogen, wirkt das sofort.
     if (!(await getOwnAccountRights()).isLead) {
         leadSessionActive = false;
@@ -2551,9 +2575,20 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
             entriesByBarcode.get(e.barcode).push(e);
         });
 
+        const detail = await loadDetailFields();
+        // Zusatzfeld auch nach dem Abschalten exportieren, solange etwas drinsteht
+        const withExtra = detail.extra.enabled || data.entries.some(e => e.extra_text);
+        const extraCell = (value) => (withExtra ? [value] : []);
+        const withMeasures = data.entries.some(e => e.measurements);
+        const measureCell = (value) => (withMeasures ? [value] : []);
+        const measureText = (stored) => dbFunctions.parseMeasurements(stored).map(m =>
+            `${m.name}: ${m.value || '-'} ${m.unit} (${m.min || '…'} bis ${m.max || '…'})`).join(' | ');
+
         const lines = [[
             'Kennung', ...fieldKeys.map(k => labels[k] || k),
-            'Arbeitsschritt', 'Status', 'Master/Slave', 'Detailtext', 'Anhangname', 'Anhang-UUID'
+            detail.title.label || 'Arbeitsschritt', 'Status', 'Master/Slave',
+            ...extraCell(detail.extra.label || DEFAULT_DETAIL_NAMES.extra),
+            detail.text.label || DEFAULT_DETAIL_NAMES.text, ...measureCell('Messwerte'), 'Anhangname', 'Anhang-UUID'
         ].map(csvCell).join(';')];
 
         const exportedAttachments = [];
@@ -2561,7 +2596,7 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
             const base = [ds.barcode, ...fieldKeys.map(k => ds[k] || '')];
             const entries = entriesByBarcode.get(ds.barcode) || [];
             if (entries.length === 0) {
-                lines.push([...base, '', '', '', '', '', ''].map(csvCell).join(';'));
+                lines.push([...base, '', '', '', ...extraCell(''), '', ...measureCell(''), '', ''].map(csvCell).join(';'));
                 return;
             }
             entries.forEach(e => {
@@ -2569,7 +2604,9 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
                 atts.forEach(a => exportedAttachments.push(a));
                 lines.push([
                     ...base, e.title, e.status, roleText(e.role),
+                    ...extraCell(String(e.extra_text || '').replace(/;/g, ',')),
                     String(e.text || '').replace(/;/g, ','),
+                    ...measureCell(measureText(e.measurements)),
                     atts.map(a => a.original_name).join(' | '),
                     atts.map(a => a.stored_name).join(' | ')
                 ].map(csvCell).join(';'));
@@ -2732,6 +2769,8 @@ const UI_PREF_VALIDATORS = {
     exportHideEmptyFields: isBoolean,
     exportShowRoleMarks: isBoolean,
     exportSignature: isBoolean,
+    exportIncludeExtra: isBoolean,
+    exportIncludeText: isBoolean,
     // Verlauf & Anhaenge im Arbeitsschritt: untereinander oder in Reitern
     detailSideLayout: (value) => value === 'stacked' || value === 'tabs'
 };
@@ -2771,29 +2810,17 @@ ipcMain.handle('settings:setUiPref', (event, { key, value } = {}) => {
 });
 
 // ==========================================
-// VORLAGEN-ORDNER fuer den Arbeitsschritte-Import (seit 3.37.0)
+// VORLAGEN fuer den Arbeitsschritte-Import (seit 4.4.0 in der Datenbank)
 // ==========================================
-// Ein Ordner mit .txt/.csv-Dateien (gleiches Format wie beim manuellen
-// Datei-Import). Der Pfad liegt zentral in config.json, damit alle Admins
-// dieselben Vorlagen vom Netzlaufwerk sehen. Gelesen wird nur direkt im
-// Ordner (keine Unterordner) und nur per Dateiname aus dieser Liste - der
-// Renderer kann so keine beliebigen Pfade auslesen.
-const TEMPLATE_EXTENSIONS = new Set(['.txt', '.csv']);
+// Dateien (.txt/.csv) gibt es nur noch zum Einlesen und Exportieren, z.B. fuer
+// andere Instanzen oder Abteilungen. Pfade bestimmt immer ein Dialog.
 const TEMPLATE_MAX_BYTES = 2 * 1024 * 1024;
+const TEMPLATE_MAX_NAME = 100;
 
-function getTemplatesDir() {
-    const cfg = loadConfigReadOnly() || currentConfig || {};
-    return typeof cfg.templatesDir === 'string' ? cfg.templatesDir.trim() : '';
-}
-
-function listTemplateFiles(dir) {
-    return fs.readdirSync(dir, { withFileTypes: true })
-        .filter(d => d.isFile() && TEMPLATE_EXTENSIONS.has(path.extname(d.name).toLowerCase()))
-        .map(d => {
-            const stat = fs.statSync(path.join(dir, d.name));
-            return { name: d.name, size: stat.size, modifiedAt: stat.mtime.toISOString() };
-        })
-        .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' }));
+function checkTemplateContent(content) {
+    const text = String(content || '');
+    if (Buffer.byteLength(text, 'utf-8') > TEMPLATE_MAX_BYTES) throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
+    return text;
 }
 
 // Von Hand im alten Windows-Format gespeicherte Dateien: sonst gingen die Umlaute verloren
@@ -2804,89 +2831,76 @@ function readTemplateText(file) {
     return text.includes('\uFFFD') ? new TextDecoder('windows-1252').decode(data) : text;
 }
 
-ipcMain.handle('templates:chooseDir', async () => {
-    try { await requireAdminSession(); } catch (err) { return { success: false, error: err.message }; }
-    const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
-        title: 'Vorlagen-Ordner auswählen (.txt / .csv)',
-        defaultPath: getTemplatesDir() || undefined,
-        properties: ['openDirectory']
+ipcMain.handle('templates:list', () => {
+    return safeDbCall(async () => { await requireElevatedSession(); return dbFunctions.listTemplates(db); });
+});
+
+ipcMain.handle('templates:read', (event, id) => {
+    return safeDbCall(async () => {
+        await requireElevatedSession();
+        const template = await dbFunctions.getTemplate(db, id);
+        if (!template) throw createUserError('Diese Vorlage gibt es nicht (mehr).');
+        return template;
     });
-    if (result.canceled || !result.filePaths || !result.filePaths[0]) return { success: false, canceled: true };
-    const chosen = result.filePaths[0];
-    const saved = await updateConfigAsAdmin(cfg => { cfg.templatesDir = chosen; });
-    return saved.success ? { success: true, data: { templatesDir: chosen } } : saved;
 });
 
-ipcMain.handle('templates:clearDir', () => {
-    return updateConfigAsAdmin(cfg => { cfg.templatesDir = ''; });
+ipcMain.handle('templates:save', (event, { name, content, overwrite } = {}) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireElevatedSession();
+        const cleanName = String(name || '').replace(/[\x00-\x1f]+/g, ' ').trim();
+        if (!cleanName) throw createUserError('Bitte einen Namen für die Vorlage eingeben.');
+        if (cleanName.length > TEMPLATE_MAX_NAME) throw createUserError(`Der Name der Vorlage ist zu lang (max. ${TEMPLATE_MAX_NAME} Zeichen).`);
+        return dbFunctions.saveTemplate(db, { name: cleanName, content: checkTemplateContent(content), overwrite: overwrite === true });
+    });
 });
 
-ipcMain.handle('templates:list', async () => {
+ipcMain.handle('templates:delete', (event, id) => {
+    return safeDbCall(async () => {
+        await requireWriteAccess();
+        await requireElevatedSession();
+        return dbFunctions.deleteTemplate(db, id);
+    });
+});
+
+// Vorhandene Dateien zum Uebernehmen in die Datenbank auswaehlen. Gespeichert
+// wird erst ueber templates:save, nach der Pruefung in der Oberflaeche.
+ipcMain.handle('templates:pickFiles', async () => {
     try {
         await requireElevatedSession();
-        const dir = getTemplatesDir();
-        if (!dir) return { success: true, data: { dir: '', templates: [] } };
-        if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
-            return { success: false, error: `Vorlagen-Ordner nicht erreichbar: ${dir}` };
-        }
-        return { success: true, data: { dir, templates: listTemplateFiles(dir) } };
-    } catch (err) {
-        return { success: false, error: err && err.message ? err.message : String(err) };
-    }
-});
-
-ipcMain.handle('templates:read', async (event, name) => {
-    try {
-        await requireElevatedSession();
-        const dir = getTemplatesDir();
-        if (!dir) throw createUserError('Es ist kein Vorlagen-Ordner eingestellt.');
-        const fileName = String(name || '');
-        // Nur ein reiner Dateiname aus der aktuellen Liste ist erlaubt.
-        if (path.basename(fileName) !== fileName || !listTemplateFiles(dir).some(t => t.name === fileName)) {
-            throw createUserError('Diese Vorlage gibt es im Vorlagen-Ordner nicht (mehr).');
-        }
-        const fullPath = path.join(dir, fileName);
-        if (fs.statSync(fullPath).size > TEMPLATE_MAX_BYTES) {
-            throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
-        }
-        return { success: true, data: { name: fileName, content: readTemplateText(fullPath) } };
-    } catch (err) {
-        return { success: false, error: err && err.message ? err.message : String(err) };
-    }
-});
-
-// Datei zum Aendern im Vorlagen-Editor oeffnen (Dialog startet im Vorlagen-Ordner).
-ipcMain.handle('templates:open', async () => {
-    try {
-        await requireElevatedSession();
+        // Bis 4.3.0 eingestellter Vorlagen-Ordner, nur noch Startpunkt des Dialogs
+        const oldDir = (loadConfigReadOnly() || currentConfig || {}).templatesDir;
         const result = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
-            title: 'Vorlage öffnen',
-            defaultPath: getTemplatesDir() || undefined,
+            title: 'Vorlagen einlesen (.txt / .csv)',
+            defaultPath: oldDir || undefined,
             filters: [{ name: 'Vorlagen', extensions: ['txt', 'csv'] }],
-            properties: ['openFile']
+            properties: ['openFile', 'multiSelections']
         });
-        const file = !result.canceled && result.filePaths && result.filePaths[0];
-        if (!file) return { success: false, canceled: true };
-        if (fs.statSync(file).size > TEMPLATE_MAX_BYTES) throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
-        return { success: true, data: { name: path.basename(file), content: readTemplateText(file) } };
+        if (result.canceled || !result.filePaths || !result.filePaths.length) return { success: false, canceled: true };
+        const files = [];
+        const failed = [];
+        for (const file of result.filePaths) {
+            try {
+                if (fs.statSync(file).size > TEMPLATE_MAX_BYTES) throw new Error('zu groß');
+                files.push({ name: path.basename(file, path.extname(file)), content: readTemplateText(file) });
+            } catch (err) {
+                failed.push(path.basename(file));
+            }
+        }
+        return { success: true, data: { files, failed } };
     } catch (err) {
         return { success: false, error: err && err.message ? err.message : String(err) };
     }
 });
 
-// Im Vorlagen-Editor angelegten Arbeitsplan speichern. Den Ort waehlt der
-// Nutzer im Speicherdialog (Vorschlag: Vorlagen-Ordner) - die Oberflaeche
-// bestimmt nie selbst einen Pfad.
-ipcMain.handle('templates:save', async (event, { name, content } = {}) => {
+ipcMain.handle('templates:export', async (event, { name, content } = {}) => {
     try {
         await requireElevatedSession();
-        const text = String(content || '');
-        if (Buffer.byteLength(text, 'utf-8') > TEMPLATE_MAX_BYTES) throw createUserError('Die Vorlage ist zu groß (max. 2 MB).');
+        const text = checkTemplateContent(content);
         const fileName = `${String(name || '').replace(/[\\/:*?"<>|\x00-\x1f]+/g, '_').replace(/[. ]+$/, '').trim() || 'Vorlage'}.txt`;
-        const dir = getTemplatesDir();
         const result = await dialog.showSaveDialog(BrowserWindow.getFocusedWindow() || undefined, {
-            title: 'Vorlage speichern',
-            defaultPath: dir ? path.join(dir, fileName) : fileName,
+            title: 'Vorlage exportieren',
+            defaultPath: fileName,
             filters: [{ name: 'Textdatei', extensions: ['txt'] }]
         });
         if (result.canceled || !result.filePath) return { success: false, canceled: true };
@@ -3204,7 +3218,7 @@ ipcMain.handle('db:saveStammdaten', (event, payload = {}) => {
                 if (oldValue !== newValue) {
                     const row = (settings || []).find(r => r.field_key === key);
                     const label = (row && row.custom_label) || DEFAULT_STAMMDATEN_FIELD_LABELS[key];
-                    throw createUserError(`Das Feld "${label}" darf nur mit aktivem Admin Level geändert werden.`);
+                    throw createUserError(`Das Feld "${label}" darf nur mit aktivem Admin Level oder als Teamleitung geändert werden.`);
                 }
             }
         }
@@ -3284,6 +3298,43 @@ function validateEntryRole(role) {
     throw createUserError('Ungueltige Master/Slave-Rolle. Erlaubt sind nur Master, Slave oder keine Rolle.');
 }
 
+// Textfelder der Detailansicht: eigener Name, "nur mit Admin Level aenderbar",
+// Pflichtfeld; das Zusatzfeld ist erst nach dem Aktivieren sichtbar. Ohne
+// Einstellung bleibt alles wie bisher (nur der Titel ist geschuetzt).
+const DEFAULT_DETAIL_NAMES = { title: 'Titel / Kurzbeschreibung', text: 'Zusatzfeld 2', extra: 'Zusatzfeld 1' };
+const DETAIL_COLUMNS = { title: 'title', text: 'text', extra: 'extra_text' };
+
+function normalizeDetailFields(raw) {
+    const result = {};
+    for (const key of Object.keys(DETAIL_COLUMNS)) {
+        const value = (raw && raw[key]) || {};
+        result[key] = {
+            label: String(value.label || '').trim().slice(0, 60),
+            admin: value.admin === undefined ? key === 'title' : value.admin === true,
+            required: value.required === true
+        };
+    }
+    // Zusatzfeld 1 ist neu und erst nach dem Aktivieren da, Zusatzfeld 2 (Spalte text) war immer da
+    result.extra.enabled = !!(raw && raw.extra && raw.extra.enabled === true);
+    result.text.enabled = !(raw && raw.text && raw.text.enabled === false);
+    return result;
+}
+
+async function loadDetailFields() {
+    return normalizeDetailFields(await dbFunctions.getDetailFields(db));
+}
+
+ipcMain.handle('db:getDetailFields', () => {
+    return safeDbCall(() => loadDetailFields());
+});
+
+ipcMain.handle('db:updateDetailFields', (event, fields) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        return dbFunctions.setDetailFields(db, normalizeDetailFields(fields));
+    });
+});
+
 ipcMain.handle('db:addEntry', (event, payload = {}) => {
     return safeDbCall(async () => {
         await requireWriteAccess();
@@ -3304,11 +3355,31 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
         if (!current) throw createUserError('Arbeitsschritt wurde nicht gefunden.');
 
         const role = validateEntryRole(payload.role);
-        const titleChanged = String(current.title || '') !== String(payload.title || '');
         const statusChanged = String(current.status || '') !== String(payload.status || '');
         const roleChanged = (current.role || null) !== role;
-        if (titleChanged && !sessionNewEntryIds.has(id) && !await hasElevatedSession()) {
-            throw createUserError('Der Titel bestehender Arbeitsschritte darf nur mit aktivem Admin Level geändert werden.');
+        // Messwerte: nur der Ist-Wert ist aenderbar, die Vorgaben kommen aus der Vorlage
+        if (payload.measurements !== undefined) {
+            const limits = input => JSON.stringify(dbFunctions.parseMeasurements(input).map(m => [m.name, m.unit, m.min, m.max]));
+            if (limits(current.measurements) !== limits(dbFunctions.normalizeMeasurements(payload.measurements))) {
+                throw createUserError('Die Vorgaben der Messwerte lassen sich nur über Vorlagen festlegen.');
+            }
+        }
+
+        const detailFields = await loadDetailFields();
+        for (const [key, column] of Object.entries(DETAIL_COLUMNS)) {
+            if (column === 'extra_text' && payload.extra_text === undefined) continue;
+            const oldValue = String(current[column] || '');
+            const newValue = String(payload[column] || '');
+            if (oldValue === newValue) continue;
+            const field = detailFields[key];
+            const name = field.label || DEFAULT_DETAIL_NAMES[key];
+            if (field.admin && !sessionNewEntryIds.has(id) && !await hasElevatedSession()) {
+                throw createUserError(`Das Feld "${name}" bestehender Arbeitsschritte darf nur mit aktivem Admin Level oder als Teamleitung geändert werden.`);
+            }
+            // Leer gebliebene Altbestaende stoeren nicht (Statuswechsel), nur das Leeren.
+            if (field.required && oldValue.trim() && !newValue.trim()) {
+                throw createUserError(`Das Feld "${name}" ist ein Pflichtfeld.`);
+            }
         }
 
         if (roleChanged) await requireElevatedSession();
@@ -3316,7 +3387,7 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
             const freshConfig = loadConfigReadOnly();
             if (freshConfig) currentConfig = freshConfig;
             if (currentConfig && currentConfig.masterStatusRequiresAdmin === true) {
-                throw createUserError('Der Status eines Master-Arbeitsschritts darf nur mit aktivem Admin Level geaendert werden.');
+                throw createUserError('Der Status eines Master-Arbeitsschritts darf nur mit aktivem Admin Level oder als Teamleitung geaendert werden.');
             }
         }
 
@@ -4908,7 +4979,10 @@ const DEFAULT_REPORT_SETTINGS = {
     fileName: '{Titel}_{Kennung}',
     footer: '',
     pageNumbers: true,
-    creator: true
+    creator: true,
+    // false = Zusatzfeld immer ausgeben, true = beim Drucken abwaehlbar
+    extraOptional: false,
+    textOptional: false
 };
 
 function normalizeReportSettings(settings) {
@@ -4919,7 +4993,9 @@ function normalizeReportSettings(settings) {
         fileName: line(s.fileName, 150) || DEFAULT_REPORT_SETTINGS.fileName,
         footer: line(s.footer, 150),
         pageNumbers: s.pageNumbers !== false,
-        creator: s.creator !== false
+        creator: s.creator !== false,
+        extraOptional: s.extraOptional === true,
+        textOptional: s.textOptional === true
     };
 }
 
@@ -4979,6 +5055,8 @@ function normalizeReportOptions(options) {
         hideEmptyFields: o.hideEmptyFields === true,
         showRoleMarks: o.showRoleMarks !== false,
         signature: o.signature === true,
+        includeExtra: o.includeExtra !== false,
+        includeText: o.includeText !== false,
         roles: roles.length > 0 ? roles : null
     };
 }
@@ -4988,7 +5066,7 @@ function filterEntriesByRole(entries, roles) {
     return roles ? list.filter(e => roles.includes(e.role)) : list;
 }
 
-function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, creatorName) {
+function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, creatorName, detailFields) {
     // Ohne settings (nur in Tests) ohne Fusszeile, Kennung je Seite, Seitenzahl und Ersteller
     const report = normalizeReportSettings(settings || { pageNumbers: false, creator: false });
     const pageStyle = 'font-family: Arial, Helvetica, sans-serif; font-size: 9px; color: #6b7280;';
@@ -4996,8 +5074,19 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         // Kennung immer auf jeder Seite, damit lose Blaetter zuzuordnen sind
         + (settings ? ` @bottom-center { content: ${cssString('Kennung: ' + String(dataset.barcode ?? ''))}; ${pageStyle} color: #1f2937; font-weight: bold; }` : '')
         + (report.pageNumbers ? ` @bottom-right { content: "Seite " counter(page) " von " counter(pages); ${pageStyle} }` : '');
-    const { includeHistory, hideEmptyFields, showRoleMarks, signature, roles } = normalizeReportOptions(options);
+    const { includeHistory, hideEmptyFields, showRoleMarks, signature, roles, includeExtra, includeText } = normalizeReportOptions(options);
     fieldLabels = fieldLabels || DEFAULT_STAMMDATEN_FIELD_LABELS;
+    const detail = detailFields || {};
+    const detailNames = {
+        title: detail.title?.label || 'Titel',
+        text: detail.text?.label || 'Zusatzfeld 2',
+        extra: detail.extra?.label || 'Zusatzfeld 1'
+    };
+    // Abwaehlen wirkt nur, wenn die Einstellung es erlaubt
+    const showExtra = detail.extra?.enabled === true && (includeExtra || !report.extraOptional);
+    const showText = detail.text?.enabled !== false && (includeText || !report.textOptional);
+    // Stehen beide Felder in der Spalte, bekommt jeder Text seinen Namen davor
+    const showBoth = showExtra && showText;
     const heute = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: '2-digit', day: '2-digit' });
     const uhrzeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
@@ -5015,12 +5104,16 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
                 const formatted = dt.toLocaleString('de-DE', {
                     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
                 });
-                if (h.field_name === 'Text') {
-                    // Detaillierter Text bewusst ohne alten/neuen Wert - kann sehr lang sein.
-                    return `<div class="history-line">${formatted} Uhr – <b>${escapeHtml(h.initials)}</b> → Detaillierter Text geändert</div>`;
+                if (h.field_name === 'Text' || h.field_name === 'Zusatztext') {
+                    // Mehrzeilige Texte bewusst ohne alten/neuen Wert - koennen sehr lang sein.
+                    const name = h.field_name === 'Text' ? detailNames.text : detailNames.extra;
+                    return `<div class="history-line">${formatted} Uhr – <b>${escapeHtml(h.initials)}</b> → ${escapeHtml(name)} geändert</div>`;
+                }
+                if (h.field_name === 'Messwert') {
+                    return `<div class="history-line">${formatted} Uhr – <b>${escapeHtml(h.initials)}</b> → Messwert ${escapeHtml(h.new_value)}</div>`;
                 }
                 if (h.field_name === 'Titel') {
-                    return `<div class="history-line">${formatted} Uhr – <b>${escapeHtml(h.initials)}</b> → Titel geändert: "${escapeHtml(h.old_value || '(leer)')}" → "${escapeHtml(h.new_value || '(leer)')}"</div>`;
+                    return `<div class="history-line">${formatted} Uhr – <b>${escapeHtml(h.initials)}</b> → ${escapeHtml(detailNames.title)} geändert: "${escapeHtml(h.old_value || '(leer)')}" → "${escapeHtml(h.new_value || '(leer)')}"</div>`;
                 }
                 if (h.field_name === 'Sollzeit') {
                     // Gleiche Schreibweise wie formatMinutes() im Frontend.
@@ -5037,10 +5130,27 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             ? `<span class="role-dot role-${roleClass}" title="${roleClass === 'master' ? 'Master' : 'Slave'}-Arbeitsschritt">${roleClass === 'master' ? 'M' : 'S'}</span> `
             : '';
 
+        let measures = [];
+        try { measures = JSON.parse(e.measurements || '[]'); } catch (err) { /* ohne Messwerte drucken */ }
+        const measureHtml = measures.map(m => {
+            const num = v => (v === '' ? null : Number(String(v).replace(',', '.')));
+            const value = num(m.value), min = num(m.min), max = num(m.max);
+            const known = value !== null && (min !== null || max !== null);
+            const ok = known && (min === null || value >= min) && (max === null || value <= max);
+            const withUnit = v => (m.unit ? `${v} ${m.unit}` : v);
+            const range = m.min && m.max ? `${withUnit(m.min)} – ${withUnit(m.max)}` : (m.min ? `min. ${withUnit(m.min)}` : (m.max ? `max. ${withUnit(m.max)}` : ''));
+            const mark = known ? `<b style="color:${ok ? '#15803d' : '#b91c1c'}">${ok ? '✓' : '✗'} ${escapeHtml(m.value)}</b>` : escapeHtml(m.value || '______');
+            return `<div>${escapeHtml(m.name)}: ${mark} ${escapeHtml(m.unit)}${range ? ` <span style="color:#6b7280">(Soll ${escapeHtml(range)})</span>` : ''}</div>`;
+        }).join('');
+
+        const texts = [showExtra && [detailNames.extra, e.extra_text], showText && [detailNames.text, e.text]]
+            .filter(part => part && part[1])
+            .map(([name, value]) => (showBoth ? `<b>${escapeHtml(name)}:</b> ` : '') + escapeHtml(value)).join('\n\n');
+
         return `
         <tr>
             <td${roleClass ? ` class="role-cell role-cell-${roleClass}"` : ''}>${roleMark}${escapeHtml(e.title)}</td>
-            <td class="text">${escapeHtml(e.text)}</td>
+            <td class="text">${texts}${measureHtml ? `<div style="white-space:normal;${texts ? ' margin-top:6px;' : ''}">${measureHtml}</div>` : ''}</td>
             <td class="status">
                 <span class="status-badge" style="background:${colors.bg}; color:${colors.text}; border:1px solid ${colors.border};">
                     ${escapeHtml(e.status)}
@@ -5116,7 +5226,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         <h2>Arbeitsschritte</h2>
         <table class="arbeitsschritte">
             <thead>
-                <tr><th>Titel</th><th>Detaillierter Text</th><th>Status</th>${includeHistory ? '<th>Änderungsverlauf</th>' : ''}</tr>
+                <tr><th>${escapeHtml(detailNames.title)}</th><th>${escapeHtml(showBoth || (!showExtra && !showText) ? 'Details' : (showText ? detailNames.text : detailNames.extra))}</th><th>Status</th>${includeHistory ? '<th>Änderungsverlauf</th>' : ''}</tr>
             </thead>
             <tbody>
                 ${rowsOrEmpty}
@@ -5152,6 +5262,7 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
     // Feld umbenannt werden, siehe Kapitel 9.9 im Handbuch) - im Ausdruck sollen
     // dieselben (ggf. umbenannten) Bezeichnungen wie in der App erscheinen.
     const fieldLabels = await loadStammdatenFieldLabels();
+    const detailFields = await loadDetailFields();
 
     // Änderungsverlauf (Zeitpunkt + Nutzer) je Arbeitsschritt laden
     if (includeHistory) {
@@ -5174,7 +5285,7 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
 
     const settings = loadReportSettings();
     return {
-        html: buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, loggedInUsername),
+        html: buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, loggedInUsername, detailFields),
         fileName: buildReportFileName(dataset, settings)
     };
 }

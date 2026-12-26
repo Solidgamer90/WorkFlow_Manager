@@ -848,6 +848,16 @@ function initDatabase(dbPath, dbKey) {
             value TEXT
         );
 
+        -- Vorlagen fuer den Arbeitsschritte-Import (seit 4.4.0, vorher Dateien
+        -- in einem Ordner). content hat dasselbe Zeilenformat wie die TXT-Datei,
+        -- so bleiben Import und Export ohne Umwandlung moeglich.
+        CREATE TABLE IF NOT EXISTS templates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL UNIQUE,
+            content TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
         -- ZEITERFASSUNG (Beta, seit 3.25.0)
         -- Abrechnungszeitraeume: es gibt IMMER genau einen offenen Zeitraum
         -- (closed_at IS NULL). Ein "Reset" durch den Admin schliesst den
@@ -1022,6 +1032,18 @@ function initDatabase(dbPath, dbKey) {
     // ganz normaler Arbeitsschritt, wie bisher).
     if (!entryColumns.includes('role')) {
         db.exec("ALTER TABLE entries ADD COLUMN role TEXT DEFAULT NULL");
+    }
+
+    // Migration: zusaetzliches mehrzeiliges Textfeld je Arbeitsschritt (seit
+    // 4.4.0, sichtbar nur wenn in den Einstellungen aktiviert).
+    if (!entryColumns.includes('extra_text')) {
+        db.exec("ALTER TABLE entries ADD COLUMN extra_text TEXT NOT NULL DEFAULT ''");
+    }
+
+    // Migration: Messwerte je Arbeitsschritt (seit 4.4.0) als JSON, siehe
+    // normalizeMeasurements. Die Vorgaben kommen nur aus Vorlagen.
+    if (!entryColumns.includes('measurements')) {
+        db.exec("ALTER TABLE entries ADD COLUMN measurements TEXT NOT NULL DEFAULT ''");
     }
 
     // Migration: is_manual kennzeichnet Arbeitsschritte, die ueber addEntry()
@@ -1643,7 +1665,38 @@ function getMasterStatusEntries(db) {
     }, 'getMasterStatusEntries');
 }
 
-function addEntry(db, { barcode, title, text, status, role, afterEntryId }) {
+// Bis zu sechs Messwerte: [{ name, unit, min, max, value }], Zahlen als Text mit
+// Komma. '' = keine.
+const MAX_MEASUREMENTS = 6;
+const MEASUREMENT_NUMBER = /^-?\d+(,\d+)?$/;
+
+function parseMeasurements(input) {
+    if (Array.isArray(input)) return input;
+    try {
+        const list = JSON.parse(input || '[]');
+        return Array.isArray(list) ? list : [];
+    } catch (err) {
+        return [];
+    }
+}
+
+function normalizeMeasurements(input) {
+    const list = parseMeasurements(input).map(raw => {
+        const text = key => String((raw && raw[key]) ?? '').trim();
+        const number = key => text(key).replace('.', ',');
+        return { name: text('name').slice(0, 40), unit: text('unit').slice(0, 15), min: number('min'), max: number('max'), value: number('value') };
+    }).filter(m => Object.values(m).some(Boolean));
+    if (list.length > MAX_MEASUREMENTS) throw userError(`Höchstens ${MAX_MEASUREMENTS} Messwerte je Arbeitsschritt.`);
+    for (const m of list) {
+        if (!m.name) throw userError('Jeder Messwert braucht eine Bezeichnung.');
+        for (const key of ['min', 'max', 'value']) {
+            if (m[key] && !MEASUREMENT_NUMBER.test(m[key])) throw userError(`Messwert „${m.name}“: „${m[key]}“ ist keine Zahl.`);
+        }
+    }
+    return list.length ? JSON.stringify(list) : '';
+}
+
+function addEntry(db, { barcode, title, text, extra_text, measurements, status, role, afterEntryId }) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             if (!db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(barcode)) {
@@ -1677,8 +1730,8 @@ function addEntry(db, { barcode, title, text, status, role, afterEntryId }) {
 
             const now = new Date().toISOString();
             const result = db.prepare(`
-                INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, role, is_manual) VALUES (?, ?, ?, ?, ?, ?, ?, 1)
-            `).run(barcode, title || '', text || '', status || 'Offen', nextOrder, now, normalizeEntryRole(role));
+                INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, role, is_manual, extra_text, measurements) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            `).run(barcode, title || '', text || '', status || 'Offen', nextOrder, now, normalizeEntryRole(role), extra_text || '', normalizeMeasurements(measurements));
             // WICHTIG: den kompletten, frisch angelegten Datensatz zurueckgeben (inkl.
             // updated_at) - sonst kennt der Aufrufer den echten Zeitstempel nicht und
             // die Konflikt-Pruefung beim naechsten Speichern schlaegt faelschlich an.
@@ -1693,15 +1746,18 @@ function addEntry(db, { barcode, title, text, status, role, afterEntryId }) {
 // des Arbeitsschritts gesehen hat. Hat ein anderer Nutzer in der Zwischenzeit
 // gespeichert, stimmt der Zeitstempel nicht mehr überein - die UPDATE-Anweisung
 // betrifft dann 0 Zeilen, und wir melden den Konflikt statt still zu überschreiben.
-function updateEntry(db, { id, title, text, status, role, expectedUpdatedAt }) {
+// extra_text weglassen (aeltere Aufrufe, Statuswechsel) laesst das Zusatzfeld stehen.
+function updateEntry(db, { id, title, text, extra_text, measurements, status, role, expectedUpdatedAt }) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             const previous = db.prepare('SELECT role FROM entries WHERE id = ?').get(id);
             const newUpdatedAt = new Date().toISOString();
             const result = db.prepare(`
-                UPDATE entries SET title = ?, text = ?, status = ?, role = ?, updated_at = ?
+                UPDATE entries SET title = ?, text = ?, extra_text = COALESCE(?, extra_text), measurements = COALESCE(?, measurements), status = ?, role = ?, updated_at = ?
                 WHERE id = ? AND updated_at IS ?
-            `).run(title || '', text || '', status || 'Offen', normalizeEntryRole(role), newUpdatedAt, id, expectedUpdatedAt ?? null);
+            `).run(title || '', text || '', extra_text === undefined || extra_text === null ? null : String(extra_text),
+                measurements === undefined || measurements === null ? null : normalizeMeasurements(measurements),
+                status || 'Offen', normalizeEntryRole(role), newUpdatedAt, id, expectedUpdatedAt ?? null);
 
             if (result.changes === 0) {
                 const current = db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
@@ -1881,7 +1937,7 @@ function getAllDataForExport(db) {
     return withRetry(() => {
         const datasets = db.prepare('SELECT * FROM datasets ORDER BY rowid ASC').all();
         const entries = db.prepare(
-            'SELECT id, barcode, title, text, status, role, sort_order FROM entries ORDER BY barcode ASC, sort_order ASC, id ASC'
+            'SELECT id, barcode, title, text, extra_text, measurements, status, role, sort_order FROM entries ORDER BY barcode ASC, sort_order ASC, id ASC'
         ).all();
         const attachments = db.prepare(
             'SELECT id, entry_id, original_name, stored_name FROM attachments ORDER BY id ASC'
@@ -1977,7 +2033,7 @@ function importEntriesNow(db, barcode, rows) {
             const maxRow = db.prepare('SELECT MAX(sort_order) AS maxOrder FROM entries WHERE barcode = ?').get(barcode);
             let nextOrder = (maxRow.maxOrder === null ? -1 : maxRow.maxOrder) + 1;
             const now = new Date().toISOString();
-            const insert = db.prepare(`INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, target_minutes, role) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+            const insert = db.prepare(`INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, target_minutes, role, extra_text, measurements) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
             const inserted = [];
             for (const row of rows) {
                 // Die tatsaechlich gespeicherten (nicht die rohen Eingabe-)Werte
@@ -1986,13 +2042,15 @@ function importEntriesNow(db, barcode, rows) {
                 // "Offen"/'' steht (die Rueckgabe wird direkt in
                 // currentDataset.eintraege uebernommen, siehe finalizeImportWithSave).
                 const effectiveText = row.text || '';
+                const effectiveExtra = String(row.extra_text || '');
+                const measurements = normalizeMeasurements(row.measurements);
                 const effectiveStatus = row.status || 'Offen';
                 const targetMinutes = Math.max(0, Math.round(Number(row.target_minutes) || 0));
                 const role = normalizeEntryRole(row.role);
-                const result = insert.run(barcode, row.title, effectiveText, effectiveStatus, nextOrder, now, targetMinutes, role);
+                const result = insert.run(barcode, row.title, effectiveText, effectiveStatus, nextOrder, now, targetMinutes, role, effectiveExtra, measurements);
                 inserted.push({
                     id: result.lastInsertRowid, barcode, title: row.title,
-                    text: effectiveText, status: effectiveStatus,
+                    text: effectiveText, extra_text: effectiveExtra, measurements, status: effectiveStatus,
                     sort_order: nextOrder, updated_at: now, target_minutes: targetMinutes,
                     role, attachment_count: 0
                 });
@@ -2650,6 +2708,23 @@ function setReportSettings(db, settings) {
     }, 'setReportSettings');
 }
 
+// Bezeichnungen und Regeln der Textfelder in der Detailansicht (seit 4.4.0) als
+// JSON in app_settings. null = noch nie gespeichert.
+function getDetailFields(db) {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'detail_fields'").get();
+    if (!row) return null;
+    try { return JSON.parse(row.value); } catch (err) { return null; }
+}
+
+function setDetailFields(db, fields) {
+    return withRetry(() => {
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('detail_fields', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(JSON.stringify(fields));
+    }, 'setDetailFields');
+}
+
 // "Master-Arbeitsschritte nur fuer Admins anzeigen" (seit 4.3.1), Standard aus.
 function getHideMasterEntries(db) {
     const row = db.prepare("SELECT value FROM app_settings WHERE key = 'hide_master_entries'").get();
@@ -2663,6 +2738,39 @@ function setHideMasterEntries(db, hide) {
             ON CONFLICT(key) DO UPDATE SET value = excluded.value
         `).run(hide ? '1' : '0');
     }, 'setHideMasterEntries');
+}
+
+// ==========================================
+// VORLAGEN (seit 4.4.0)
+// ==========================================
+function listTemplates(db) {
+    return withRetry(() => db.prepare('SELECT id, name FROM templates').all()
+        .sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' })), 'listTemplates');
+}
+
+function getTemplate(db, id) {
+    return withRetry(() => db.prepare('SELECT id, name, content FROM templates WHERE id = ?').get(id) || null, `getTemplate(${id})`);
+}
+
+// Der Name ist der Schluessel: Gibt es ihn schon (Gross-/Kleinschreibung egal,
+// auch bei Umlauten), wird nur mit overwrite ersetzt, sonst { exists: true }.
+function saveTemplate(db, { name, content, overwrite }) {
+    return withRetry(() => db.transaction(() => {
+        const key = name.toLocaleLowerCase('de');
+        const existing = db.prepare('SELECT id, name FROM templates').all().find(t => t.name.toLocaleLowerCase('de') === key);
+        const now = new Date().toISOString();
+        if (!existing) {
+            const info = db.prepare('INSERT INTO templates (name, content, updated_at) VALUES (?, ?, ?)').run(name, content, now);
+            return { id: Number(info.lastInsertRowid) };
+        }
+        if (!overwrite) return { exists: true, id: existing.id, name: existing.name };
+        db.prepare('UPDATE templates SET name = ?, content = ?, updated_at = ? WHERE id = ?').run(name, content, now, existing.id);
+        return { id: existing.id };
+    }).immediate(), 'saveTemplate');
+}
+
+function deleteTemplate(db, id) {
+    return withRetry(() => ({ deleted: db.prepare('DELETE FROM templates WHERE id = ?').run(id).changes > 0 }), `deleteTemplate(${id})`);
 }
 
 // Mindestversion nach einem Pflichtupdate (GitHub-Quelle). Wird NUR erhoeht,
@@ -3513,6 +3621,14 @@ module.exports = {
     setReportSettings,
     getHideMasterEntries,
     setHideMasterEntries,
+    getDetailFields,
+    parseMeasurements,
+    normalizeMeasurements,
+    setDetailFields,
+    listTemplates,
+    getTemplate,
+    saveTemplate,
+    deleteTemplate,
     updateStammdatenFieldSettings,
     addStatusOption,
     renameStatusOption,

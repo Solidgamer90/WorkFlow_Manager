@@ -149,7 +149,7 @@ app.whenReady().then(async () => {
             document.getElementById('admin_barcode').value = 'L1';
             await checkAdminBarcodeExists();
             const form = ['feld1','feld2','feld3','feld4','feld5','feld6','feld7','feld8','feld9','feld10'].map(k => document.getElementById('admin_' + k).value);
-            startImportFromText('Neuer Schritt;Text;;10', 'Vorlage X.txt');
+            startImportFromText('Neuer Schritt;Text;;10', 'Vorlage X');
             const pending = !!pendingImport;
             await finalizeImportWithSave({ ...pendingImport, continueMode: false });
             return { form, pending };`);
@@ -212,7 +212,7 @@ app.whenReady().then(async () => {
         const payload = { barcode: 'L1', ...db.prepare("SELECT feld1, feld2, feld3, feld4, feld5, feld6, feld7, feld8, feld9, feld10 FROM datasets WHERE barcode = 'L1'").get(), feld4: 'verboten' };
         const denied = await handlers['db:saveStammdaten']({}, payload);
         assert.equal(denied.success, false);
-        assert.equal(denied.error, 'Das Feld "Partner" darf nur mit aktivem Admin Level geändert werden.');
+        assert.equal(denied.error, 'Das Feld "Partner" darf nur mit aktivem Admin Level oder als Teamleitung geändert werden.');
         state.unlocked = true;
         assert.equal((await handlers['db:saveStammdaten']({}, payload)).success, true, 'mit Admin Level erlaubt');
         pass('Fehlermeldung "nur mit Admin Level" nennt den Anzeigenamen statt "feld4"');

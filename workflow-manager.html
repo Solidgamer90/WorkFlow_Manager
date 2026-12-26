@@ -51,7 +51,23 @@
         /* In den Einstellungen statt der Pille: oranger Rahmen (wie in UnitHub), verschiebt
            nichts. Mit Abstand nach außen, damit der Fokusrahmen darin sichtbar bleibt. */
         .field-changed { outline: 2px solid #f97316 !important; outline-offset: 3px !important; border-radius: 8px; }
-        input[type="checkbox"].field-changed { outline-offset: 2px !important; border-radius: 4px; }
+        /* Mit Zusatzfeld darf die Zeile nicht zusammengedrueckt werden, lieber scrollen */
+        #detailRow.grow #edit_text_box { min-height: 7.25rem; }
+        #detailRow.grow #detailColumn { gap: 0.5rem; }
+        /* Lange Messwert-Namen: zwei Zeilen, erst dann abschneiden (voller Name als Tooltip) */
+        .measure-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.2rem; }
+        /* Messwerte als eigene Spalte zwischen Textfeldern und Verlauf/Anhaengen */
+        #edit_measure_box { width: 16rem; flex-shrink: 0; overflow-y: auto; min-height: 0; padding: 0 0.3rem; }
+        #edit_measure_list { display: flex; flex-direction: column; gap: 1px; padding: 0; }
+        #detailRow.with-measures #detailSidePanel { width: 14rem; }
+        body.no-detail-text .entry-preview-text { display: none; }
+        input.measure-ok { border-color: #16a34a !important; background-color: #dcfce7 !important; color: #166534 !important; }
+        input.measure-bad { border-color: #dc2626 !important; background-color: #fee2e2 !important; color: #991b1b !important; }
+        body.dark input.measure-ok { background-color: #14391f !important; color: #86efac !important; }
+        body.dark input.measure-bad { background-color: #4a2222 !important; color: #fca5a5 !important; }
+        input.measure-value.field-changed { outline-offset: 0 !important; }
+        li.field-changed { outline-offset: -2px !important; } /* Liste schneidet sonst ab */
+        input[type="radio"].field-changed, input[type="checkbox"].field-changed { outline-offset: 2px !important; border-radius: 4px; }
         .settings-dirty button[onclick^="save"], .dirty-save-btn { background-color: #f97316 !important; border-color: #ea580c !important; color: #ffffff !important; }
         .settings-dirty button[onclick^="save"]:hover, .dirty-save-btn:hover { background-color: #ea580c !important; }
         /* Seitenspalte im Arbeitsschritt: Verlauf & Anhaenge */
@@ -118,8 +134,8 @@
         /* Status als Pille: abgerundete Marke mit Farbpunkt (Farben kommen weiter
            aus den Tailwind-Klassen des Status, der Punkt uebernimmt die Textfarbe). */
         select[data-quick-status-id]:disabled, select[data-master-status-select]:disabled { cursor: default; }
-        body:not(.dark) :is(#stammdatenBody input, #edit_title, #edit_text):read-only { background-color: #f3f4f6; color: #4b5563; }
-        body.dark :is(#stammdatenBody input, #edit_title, #edit_text):read-only { background-color: #0f172a; color: #94a3b8; }
+        body:not(.dark) :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text):read-only { background-color: #f3f4f6; color: #4b5563; }
+        body.dark :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text):read-only { background-color: #0f172a; color: #94a3b8; }
         .status-pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; border: 1px solid transparent; padding: 0.125rem 0.625rem; font-weight: 700; text-transform: uppercase; }
         .status-pill::before { content: ''; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
 
@@ -778,19 +794,30 @@
                     <div class="p-4 flex-1 flex flex-col gap-4 overflow-y-auto min-h-0">
                         <input type="hidden" id="currentEntryId">
 
-                        <div class="flex-1 flex gap-4 min-h-0">
+                        <div id="detailRow" class="flex-1 flex gap-4 min-h-0">
                             <!-- Links: Titel + Detaillierter Text -->
-                            <div class="flex-1 flex flex-col gap-4 min-h-0">
+                            <div id="detailColumn" class="flex-1 flex flex-col gap-4 min-h-0">
                                 <div>
-                                    <label class="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1">Titel / Kurzbeschreibung
+                                    <label class="flex items-center gap-2 text-sm font-medium text-gray-700 mb-1"><span data-detail-label="title">Titel / Kurzbeschreibung</span>
                                     </label>
                                     <input type="text" id="edit_title" class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none">
                                 </div>
 
-                                <div class="flex-1 flex flex-col min-h-0">
-                                    <label class="block text-sm font-medium text-gray-700 mb-1">Detaillierter Text</label>
+                                <div id="edit_extra_box" class="hidden">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1" data-detail-label="extra">Zusatzfeld 1</label>
+                                    <textarea id="edit_extra" rows="2" class="w-full border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
+                                </div>
+
+                                <div id="edit_text_box" class="flex-1 flex flex-col min-h-0">
+                                    <label class="block text-sm font-medium text-gray-700 mb-1" data-detail-label="text">Zusatzfeld 2</label>
                                     <textarea id="edit_text" class="w-full flex-1 border border-gray-300 rounded p-2 focus:ring-2 focus:ring-blue-500 outline-none resize-none"></textarea>
                                 </div>
+                            </div>
+
+                            <!-- Mitte: Messwerte aus der Vorlage -->
+                            <div id="edit_measure_box" class="hidden">
+                                <span class="block text-xs font-medium text-gray-700">Messwerte</span>
+                                <div id="edit_measure_list" class="text-sm"></div>
                             </div>
 
                             <!-- Rechts: Verlauf + Anhänge, untereinander oder in Reitern (je Nutzer) -->
@@ -834,17 +861,19 @@
                             </div>
                         </div>
 
-                        <div class="entry-meta-box"><div class="flex items-center justify-between mt-2 pt-4 border-t border-gray-100 flex-wrap gap-3">
+                    </div>
+                    <!-- Ausserhalb des Scrollbereichs: Status und Speichern bleiben immer sichtbar -->
+                        <div class="entry-meta-box flex-shrink-0 px-4 pb-4"><div class="flex items-center justify-between pt-4 border-t border-gray-100 flex-wrap gap-3">
                             <div class="flex items-center gap-3 flex-wrap">
                                 <label class="pill-room text-sm font-medium text-gray-700">Status:</label>
                                 <select id="edit_status" class="border border-gray-300 rounded p-2 bg-white focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer">
                                 </select>
                                 <div class="role-room flex flex-col gap-1">
-                                    <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
+                                    <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level oder als Teamleitung änderbar">
                                         <input type="checkbox" id="edit_role_master" onchange="if(this.checked) document.getElementById('edit_role_slave').checked=false; renderStatusSelect();">
                                         Master
                                     </label>
-                                    <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level änderbar">
+                                    <label class="flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Nur mit aktivem Admin Level oder als Teamleitung änderbar">
                                         <input type="checkbox" id="edit_role_slave" onchange="if(this.checked) document.getElementById('edit_role_master').checked=false; renderStatusSelect();">
                                         Slave
                                     </label>
@@ -859,7 +888,6 @@
                                 </button>
                             </div>
                         </div></div>
-                    </div>
                 </div>
             </div>
 
@@ -887,8 +915,8 @@
             <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:64rem; margin:auto;">
                 <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
                     <i data-lucide="folder-plus" class="w-5 h-5 text-indigo-500"></i> Datensatz verwalten & Import
-                    <button type="button" id="openTemplateEditorBtn" onclick="openTemplateEditor()" title="Arbeitsplan neu anlegen und als Vorlage speichern" class="ml-auto text-sm font-medium px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
-                        <i data-lucide="list-checks" class="w-4 h-4"></i> Vorlage anlegen
+                    <button type="button" id="openTemplateEditorBtn" onclick="openTemplateEditor()" title="Vorlagen anlegen, ändern, löschen, einlesen und exportieren" class="ml-auto text-sm font-medium px-3 py-1.5 rounded flex items-center gap-2 transition btn-line">
+                        <i data-lucide="list-checks" class="w-4 h-4"></i> Vorlagen verwalten
                     </button>
                     <button type="button" onclick="closeImportModal()" title="Schließen" aria-label="Schließen" class="text-gray-400 hover:text-gray-700 transition">
                         <i data-lucide="x" class="w-5 h-5"></i>
@@ -997,23 +1025,22 @@
                             eingetragenen Kennung zugeordnet und die Stammdaten aus 2a gleichzeitig gespeichert.
                             Dafür müssen alle Pflichtfelder (mit * gekennzeichnet) ausgefüllt sein.
                             Das Feld <b>„<span data-field-label="feld6">Feld 6</span>“ wird automatisch aus dem Vorlagennamen übernommen</b>
-                            (z. B. "Vorlage A.txt" → „Vorlage A“).<br><br>
-                            Vorlagen sind .txt- oder .csv-Dateien im Vorlagen-Ordner (Einstellungen, Karte „Datenbank“).<br><br>
-                            Zeilenformat:<br>
+                            (z. B. Vorlage „Vorlage A“ → „Vorlage A“).<br><br>
+                            Vorlagen liegen in der Datenbank („Vorlagen verwalten“). Zeilenformat beim Einlesen von .txt/.csv-Dateien:<br>
                             <code class="block bg-gray-100 p-2 mt-1 rounded border border-gray-200">Titel / Kurzbeschreibung;Detailtext;Status;Sollzeit;Master/Slave</code>
-                            <span class="block text-gray-400 mt-1">Status, Sollzeit und Master/Slave sind optional: leerer Status wird zu „Offen", leere/ungültige Sollzeit wird zu 0 (Minuten), leeres Master/Slave-Feld bedeutet ein ganz normaler Arbeitsschritt. Auch die bisherigen Formen ohne das 5. bzw. 4. Feld funktionieren weiterhin.</span>
+                            <span class="block text-gray-400 mt-1">Status, Sollzeit und Master/Slave sind optional: leerer Status wird zu „Offen", leere/ungültige Sollzeit wird zu 0 (Minuten), leeres Master/Slave-Feld bedeutet ein ganz normaler Arbeitsschritt. Das zusätzliche Textfeld steht nur in Dateien, die aus dem Programm exportiert wurden. Auch die bisherigen Formen ohne das 5. bzw. 4. Feld funktionieren weiterhin.</span>
                             <span class="block text-gray-400 mt-1">Zeilen, die mit <code class="bg-gray-100 px-1 rounded">#</code> oder <code class="bg-gray-100 px-1 rounded">//</code> beginnen, werden als Kommentar ignoriert.</span>
                         </p>
-                        <!-- Vorlagen aus dem Vorlagen-Ordner (Karte "Datenbank"). Wird
+                        <!-- Vorlagen aus der Datenbank. Wird
                              beim Betreten des Admin Bereichs frisch eingelesen. Seit
                              3.39.0 der einzige Weg: die separate Dateiauswahl entfaellt. -->
                         <div class="flex gap-3 mt-auto">
                             <div id="admin_templates_block" class="flex-1 min-w-0 flex flex-col">
                                 <div class="flex items-center justify-between mb-1">
                                     <span class="text-xs font-medium text-gray-700">Vorlagen</span>
-                                    <button type="button" onclick="loadImportTemplates()" title="Vorlagen-Ordner neu einlesen"
+                                    <button type="button" onclick="loadImportTemplates()" title="Vorlagen neu laden"
                                             class="text-xs text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition">
-                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Neu einlesen
+                                        <i data-lucide="refresh-cw" class="w-3 h-3"></i> Neu laden
                                     </button>
                                 </div>
                                 <ul id="admin_template_list" role="listbox" aria-label="Vorlagen"
@@ -1111,6 +1138,20 @@
                         <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
                             <input type="checkbox" id="admin_report_creator" class="w-4 h-4 rounded border-gray-300 text-indigo-600" checked> Ersteller des Ausdrucks nennen
                         </label>
+                        <div data-report-field="extra" class="text-sm text-gray-700">
+                            <span class="block text-xs font-medium mb-1"><span data-detail-label="extra">Zusatzfeld 1</span> mit ausgeben</span>
+                            <div class="flex flex-wrap gap-4">
+                                <label class="flex items-center gap-1.5 cursor-pointer select-none"><input type="radio" name="admin_report_extra_optional" value="always" checked> immer ausgeben</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer select-none"><input type="radio" name="admin_report_extra_optional" id="admin_report_extra_optional" value="optional"> Option zum Abwählen</label>
+                            </div>
+                        </div>
+                        <div data-report-field="text" class="text-sm text-gray-700">
+                            <span class="block text-xs font-medium mb-1"><span data-detail-label="text">Zusatzfeld 2</span> mit ausgeben</span>
+                            <div class="flex flex-wrap gap-4">
+                                <label class="flex items-center gap-1.5 cursor-pointer select-none"><input type="radio" name="admin_report_text_optional" value="always" checked> immer ausgeben</label>
+                                <label class="flex items-center gap-1.5 cursor-pointer select-none"><input type="radio" name="admin_report_text_optional" id="admin_report_text_optional" value="optional"> Option zum Abwählen</label>
+                            </div>
+                        </div>
                         <p class="text-xs text-gray-400">Gilt für alle Nutzer. Der Hinweis „WorkFlow Manager“ mit der Version oben beim Titel bleibt immer stehen.</p>
                         <button onclick="saveReportSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded transition text-sm flex items-center gap-2">
                             <i data-lucide="save" class="w-4 h-4"></i> Speichern
@@ -1123,7 +1164,7 @@
             <div id="stammdatenFieldSettingsCard" class="col-span-1 lg:col-span-3 bg-white rounded-lg shadow-sm border border-gray-200 p-5">
                 <h3 class="font-semibold text-lg text-gray-700 mb-2 border-b pb-2 flex items-center justify-between">
                     <span class="flex items-center gap-2">
-                        <i data-lucide="shield" class="w-5 h-5 text-indigo-500"></i> Stammdaten Felder
+                        <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Textfelder
                     </span>
                     <span class="settings-dirty-hint">Ungespeicherte Änderungen</span>
                     <button onclick="toggleStammdatenFieldSettingsCard()" id="stammdatenFieldSettingsToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
@@ -1132,11 +1173,15 @@
                 </h3>
 
                 <div id="stammdatenFieldSettingsCardBody" class="hidden">
-                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Stammdaten-Felder auf der Startseite aktives Admin Level oder Teamleitung zum Ändern nötig ist (Häkchen = nur damit änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen einer neuen Kennung in den Einstellungen ausgefüllt sein. Die Kennung ist immer erforderlich. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
+                <p class="text-gray-500 text-sm mb-4">Legt fest, für welche Textfelder auf der Startseite aktives Admin Level oder Teamleitung zum Ändern nötig ist (Häkchen = nur damit änderbar), und mit welchem Namen das Feld überall in der App angezeigt wird. Ein leeres Namensfeld setzt den Standardnamen zurück. „Pflichtfeld“ heißt: Das Feld ist mit * gekennzeichnet und muss beim Speichern auf der Startseite und beim Anlegen einer neuen Kennung in den Einstellungen ausgefüllt sein. Die Kennung ist immer erforderlich. Alle Einstellungen gelten sofort für alle Nutzer, ohne dass dafür eine neue Version installiert werden muss.</p>
 
                 <div id="stammdatenFieldSettingsList" class="flex flex-col gap-1 mb-4 max-w-2xl">
                     <!-- Feld-Zeilen werden hier per JS eingefügt -->
                 </div>
+
+                <h4 class="font-medium text-gray-700 text-sm border-t border-gray-100 pt-4 mb-1">Detailansicht Textfelder</h4>
+                <p class="text-gray-500 text-sm mb-4">Die Textfelder eines Arbeitsschritts: Anzeigename, „nur mit Admin Level oder Teamleitung änderbar“ (neu angelegte Arbeitsschritte bleiben bis zum ersten Speichern frei) und Pflichtfeld (muss beim Speichern ausgefüllt sein). Ein leeres Namensfeld setzt den Standardnamen zurück. Zusatzfeld 1 steht in der Detailansicht über Zusatzfeld 2. Ein abgeschaltetes Feld wird nicht angezeigt, sein Inhalt bleibt gespeichert. Gilt für alle Nutzer.</p>
+                <div id="detailFieldsList" class="flex flex-col gap-1 mb-4 max-w-2xl"></div>
 
                 <button onclick="saveStammdatenFieldSettings()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded flex items-center gap-2 transition text-sm shadow-sm">
                     <i data-lucide="save" class="w-4 h-4"></i> Einstellungen speichern
@@ -1410,22 +1455,6 @@
                         <p class="text-xs text-gray-400">Startet die App danach automatisch neu. Alle Nutzer sollten denselben Ordner verwenden.</p>
 
                         <div class="border-t border-gray-200 pt-3">
-                            <label class="block text-xs font-medium text-gray-700 mb-1">Vorlagen-Ordner (Arbeitsschritte-Import)</label>
-                            <input type="text" id="admin_templates_dir" disabled placeholder="Kein Ordner eingestellt"
-                                   class="w-full border border-gray-200 bg-gray-50 rounded px-2 py-2 text-gray-500 font-mono text-xs">
-                            <p class="text-xs text-gray-400 mt-1">.txt/.csv-Dateien in diesem Ordner stehen beim Import (2b) als Vorlage zur Auswahl. Gilt für alle Nutzer.</p>
-                        </div>
-                        <div class="flex gap-2">
-                            <button onclick="chooseTemplatesDir()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
-                                <i data-lucide="folder-plus" class="w-4 h-4"></i> Vorlagen-Ordner wählen
-                            </button>
-                            <button id="clearTemplatesDirBtn" onclick="clearTemplatesDir()" title="Vorlagen-Ordner entfernen"
-                                    class="hidden bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded transition text-sm flex items-center justify-center">
-                                <i data-lucide="x" class="w-4 h-4"></i>
-                            </button>
-                        </div>
-
-                        <div class="border-t border-gray-200 pt-3">
                             <label class="block text-xs font-medium text-gray-700 mb-1">Gesamte Datenbank als CSV exportieren</label>
                             <p class="text-xs text-gray-400 mb-2">Stammdaten, Arbeitsschritte, Status, Master/Slave, Detailtext sowie Anhangname und UUID (ohne Änderungsverlauf). Semikolons im Detailtext werden durch Kommas ersetzt.</p>
                             <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
@@ -1673,6 +1702,12 @@
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-4">Drucken / PDF</h3>
                 <label id="exportHistoryRow" class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportIncludeHistory" class="cursor-pointer" checked> Änderungsverlauf mit ausgeben
+                </label>
+                <label id="exportExtraRow" class="hidden flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                    <input type="checkbox" id="exportIncludeExtra" class="cursor-pointer" checked> <span><span data-detail-label="extra">Zusatzfeld 1</span> mit ausgeben</span>
+                </label>
+                <label id="exportTextRow" class="hidden flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
+                    <input type="checkbox" id="exportIncludeText" class="cursor-pointer" checked> <span><span data-detail-label="text">Zusatzfeld 2</span> mit ausgeben</span>
                 </label>
                 <label class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportHideEmptyFields" class="cursor-pointer"> Leere Stammdaten-Felder ausblenden
@@ -2217,8 +2252,10 @@
                 <h3 class="text-lg font-bold text-center text-gray-800 mb-2">Änderungskonflikt</h3>
                 <p class="text-sm text-center text-gray-500 mb-4">Ein anderer Nutzer hat diesen Arbeitsschritt in der Zwischenzeit geändert. Aktuell in der Datenbank gespeichert:</p>
                 <div class="bg-gray-50 border border-gray-200 rounded p-3 text-sm mb-4">
-                    <div class="mb-1"><b>Titel:</b> <span id="conflictTitleText"></span></div>
-                    <div class="mb-1"><b>Text:</b> <span id="conflictTextText"></span></div>
+                    <div class="mb-1"><b data-detail-label="title">Titel</b>: <span id="conflictTitleText"></span></div>
+                    <div id="conflictMeasureRow" class="mb-1 hidden"><b>Messwerte</b>: <span id="conflictMeasureText"></span></div>
+                    <div id="conflictExtraRow" class="mb-1 hidden"><b data-detail-label="extra">Zusatzfeld 1</b>: <span id="conflictExtraText"></span></div>
+                    <div id="conflictTextRow" class="mb-1"><b data-detail-label="text">Zusatzfeld 2</b>: <span id="conflictTextText"></span></div>
                     <div class="mb-1"><b>Status:</b> <span id="conflictStatusText"></span></div>
                     <div><b>Rolle:</b> <span id="conflictRoleText"></span></div>
                 </div>
@@ -2728,7 +2765,7 @@
                             <li>Anhänge direkt am Arbeitsschritt, auch per Drag &amp; Drop</li>
                             <li>Lückenloser Änderungsverlauf: wer hat wann was geändert</li>
                             <li>Übersicht aller Datensätze mit Fortschritt</li>
-                            <li>Arbeitspläne per TXT/CSV-Datei oder aus dem Vorlagen-Ordner importieren</li>
+                            <li>Arbeitspläne als Vorlage in der Datenbank verwalten, TXT/CSV-Dateien einlesen und exportieren</li>
                             <li>Zeiterfassung mit Ist/Soll-Vergleich (wenn aktiviert)</li>
                             <li>Chat: Team-Chat für alle und Direktchats zwischen zwei Nutzern, mit Meldung bei neuen Nachrichten</li>
                             <li>PDF-Export und Druck eines Datensatzes</li>
@@ -2896,33 +2933,47 @@
     </div>
 
     <!-- Notification Toast -->
-    <!-- Vorlagen-Editor: Arbeitsplan Schritt fuer Schritt anlegen und als TXT speichern -->
-    <div id="templateEditorModal" class="fixed inset-0 bg-black/60 hidden z-50 backdrop-blur-sm" style="overflow-y:auto; padding:1.5rem;">
-        <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:48rem; margin:auto;">
+    <!-- Vorlagen verwalten: links die Vorlagen aus der Datenbank, rechts der Editor -->
+    <div id="templateEditorModal" class="fixed inset-0 bg-black/60 hidden z-50 backdrop-blur-sm" style="overflow-y:auto; padding:1.5rem;" oninput="updateTemplateDirtyMarks()" onchange="updateTemplateDirtyMarks()">
+        <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:64rem; margin:auto;">
             <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
-                <i data-lucide="list-checks" class="w-5 h-5 text-indigo-500"></i> Vorlage anlegen
-                <button type="button" onclick="closeTemplateEditor()" title="Schließen (die Eingaben bleiben stehen)" aria-label="Schließen" class="ml-auto text-gray-400 hover:text-gray-700 transition">
+                <i data-lucide="list-checks" class="w-5 h-5 text-indigo-500"></i> Vorlagen verwalten
+                <button type="button" id="tpl_close_btn" onclick="requestCloseTemplateEditor()" title="Schließen" aria-label="Schließen" class="ml-auto text-gray-400 hover:text-gray-700 transition">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </h3>
-            <label for="tpl_name" class="block text-xs font-bold text-gray-700 mb-1">Name der Vorlage *</label>
-            <div class="flex gap-2">
-                <input type="text" id="tpl_name" maxlength="100" autocomplete="off" placeholder="z.B. Vorlage A" oninput="templateDirty = true" class="flex-1 border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none" style="min-width:0;">
-                <button type="button" id="tpl_open_btn" onclick="openTemplateFile()" title="Vorhandene Vorlage öffnen und ändern" class="px-3 py-1.5 rounded flex items-center gap-2 text-sm flex-shrink-0 btn-line">
-                    <i data-lucide="folder-plus" class="w-4 h-4"></i> Datei öffnen
+            <div class="flex gap-4">
+            <div class="flex flex-col" style="width:16rem; flex-shrink:0;">
+                <span class="block text-xs font-bold text-gray-700 mb-1">Vorhandene Vorlagen</span>
+                <ul id="tpl_saved_list" role="listbox" aria-label="Vorhandene Vorlagen" class="border border-gray-300 rounded bg-white divide-y divide-gray-100 text-sm flex-1" style="height:20rem; overflow-y:auto;"></ul>
+                <p class="text-xs text-gray-400 mt-1">Anklicken lädt die Vorlage zum Ändern. Kopieren: laden, Namen ändern, speichern.</p>
+                <button type="button" id="tpl_import_btn" onclick="importTemplateFiles()" title="Vorlagen aus TXT/CSV-Dateien in die Datenbank übernehmen (Mehrfachauswahl)" class="mt-2 px-3 py-1.5 rounded flex items-center justify-center gap-2 text-sm btn-line">
+                    <i data-lucide="folder-plus" class="w-4 h-4"></i> Dateien einlesen
                 </button>
             </div>
-            <p class="text-xs text-gray-400 mt-1 mb-3">Wird zum Dateinamen und beim Import in „<span data-field-label="feld6">Feld 6</span>“ übernommen.</p>
+            <div class="flex-1" style="min-width:0;">
+            <label for="tpl_name" class="block text-xs font-bold text-gray-700 mb-1">Name der Vorlage *</label>
+            <input type="text" id="tpl_name" maxlength="100" autocomplete="off" placeholder="z.B. Vorlage A" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            <p class="text-xs text-gray-400 mt-1 mb-3">Wird beim Import in „<span data-field-label="feld6">Feld 6</span>“ übernommen.</p>
             <ul id="tpl_list" class="border border-gray-200 rounded divide-y divide-gray-200 text-sm mb-3" style="max-height:14rem; overflow-y:auto;"></ul>
             <div id="tpl_form" class="border border-gray-200 rounded p-3 bg-gray-50" onkeydown="if(event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); saveTemplateStep(); }">
-                <label for="tpl_title" class="block text-xs font-bold text-gray-700 mb-1">Titel / Kurzbeschreibung *</label>
+                <label for="tpl_title" class="block text-xs font-bold text-gray-700 mb-1"><span data-detail-label="title">Titel / Kurzbeschreibung</span> *</label>
                 <input type="text" id="tpl_title" maxlength="200" autocomplete="off" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                <label for="tpl_text" class="block text-xs font-bold text-gray-700 mb-1 mt-2">Detailtext</label>
+                <div id="tpl_extra_box" class="hidden">
+                    <label for="tpl_extra" class="block text-xs font-bold text-gray-700 mb-1 mt-2" data-detail-label="extra">Zusatzfeld 1</label>
+                    <textarea id="tpl_extra" rows="3" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                </div>
+                <label for="tpl_text" class="block text-xs font-bold text-gray-700 mb-1 mt-2" data-detail-label="text">Zusatzfeld 2</label>
                 <textarea id="tpl_text" rows="4" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
                 <div class="grid gap-3 mt-2" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
                     <div><label for="tpl_status" class="block text-xs font-bold text-gray-700 mb-1">Status</label><select id="tpl_status" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></select></div>
                     <div><label for="tpl_minutes" class="block text-xs font-bold text-gray-700 mb-1">Sollzeit (Minuten)</label><input type="number" id="tpl_minutes" min="0" step="1" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></div>
                     <div><label for="tpl_role" class="block text-xs font-bold text-gray-700 mb-1">Master/Slave</label><select id="tpl_role" onchange="fillTemplateStatusSelect()" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"><option value="">Normal</option><option value="master">Master</option><option value="slave">Slave</option></select></div>
+                </div>
+                <div id="tpl_measure_box" class="mt-3">
+                    <span class="block text-xs font-bold text-gray-700 mb-1">Messwerte (höchstens 6, Min und Max sind freiwillig)</span>
+                    <div id="tpl_measure_list"></div>
+                    <button type="button" id="tpl_measure_add" onclick="addTemplateMeasureRow()" class="px-3 py-1 rounded text-xs btn-line">+ Messwert</button>
                 </div>
                 <div class="flex justify-end gap-2 mt-3">
                     <button type="button" id="tpl_cancel_btn" onclick="resetTemplateForm()" class="hidden px-3 py-1.5 rounded text-sm btn-line">Abbrechen</button>
@@ -2930,10 +2981,30 @@
                 </div>
             </div>
             <div class="flex justify-between items-center gap-2 mt-4">
-                <button type="button" id="tpl_clear_btn" onclick="clearTemplateEditor()" class="px-3 py-1.5 rounded text-sm btn-line btn-danger">Alles leeren</button>
-                <button type="button" id="tpl_export_btn" onclick="exportTemplate()" class="px-4 py-2 rounded flex items-center gap-2 text-sm btn-main">
-                    <i data-lucide="file-down" class="w-4 h-4"></i> Als Datei speichern
-                </button>
+                <div class="flex gap-2">
+                    <button type="button" id="tpl_clear_btn" onclick="clearTemplateEditor()" title="Felder leeren für eine neue Vorlage (gespeicherte bleiben erhalten)" class="px-3 py-1.5 rounded text-sm btn-line">Alles leeren</button>
+                    <button type="button" id="tpl_delete_btn" onclick="deleteCurrentTemplate()" disabled class="px-3 py-1.5 rounded text-sm btn-line btn-danger opacity-50">Vorlage löschen</button>
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" id="tpl_export_btn" onclick="exportTemplate()" title="Angezeigte Vorlage als TXT-Datei exportieren" class="px-4 py-2 rounded flex items-center gap-2 text-sm btn-line">
+                        <i data-lucide="file-down" class="w-4 h-4"></i> Als TXT exportieren
+                    </button>
+                    <button type="button" id="tpl_save_btn" onclick="saveTemplate()" class="px-4 py-2 rounded text-sm btn-main">Speichern</button>
+                </div>
+            </div>
+            </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rueckfrage im Vorlagen-Fenster (ueberschreiben, loeschen, verwerfen) -->
+    <div id="templateConfirmModal" class="fixed inset-0 bg-black/60 hidden flex items-center justify-center" style="z-index:106; padding:1.5rem;">
+        <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:28rem;">
+            <p id="templateConfirmText" class="text-sm text-gray-700 mb-4" style="white-space:pre-line; overflow-wrap:anywhere;"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" id="templateConfirmDiscard" onclick="answerTemplateConfirm('discard')" class="hidden mr-auto px-4 py-2 rounded text-sm btn-line btn-danger"></button>
+                <button type="button" id="templateConfirmCancel" onclick="answerTemplateConfirm(false)" class="px-4 py-2 rounded text-sm btn-line">Abbrechen</button>
+                <button type="button" id="templateConfirmOk" onclick="answerTemplateConfirm(true)" class="px-4 py-2 rounded text-sm btn-main"></button>
             </div>
         </div>
     </div>
@@ -3338,7 +3409,7 @@
             if (readOnly) {
                 // Textfelder nur "readonly" statt "disabled": so bleibt der Inhalt
                 // markier- und kopierbar, tippen geht trotzdem nicht.
-                [...STAMMDATEN_FIELD_MAP.map(f => f.id), 'edit_title', 'edit_text'].forEach(id => {
+                [...STAMMDATEN_FIELD_MAP.map(f => f.id), 'edit_title', 'edit_text', 'edit_extra'].forEach(id => {
                     const el = document.getElementById(id);
                     if (el) { el.disabled = false; el.readOnly = true; }
                 });
@@ -3349,10 +3420,11 @@
             } else {
                 const saveBtn = document.getElementById('saveStammdatenBtn');
                 if (saveBtn) saveBtn.disabled = false;
-                const textField = document.getElementById('edit_text');
-                if (textField) textField.readOnly = false;
+                ['edit_text', 'edit_extra'].forEach(id => { document.getElementById(id).readOnly = false; });
                 updateAdminLevelUI(); // stellt die feldweise Sperre wieder korrekt her
             }
+
+            document.querySelectorAll('.measure-value').forEach(el => { el.readOnly = readOnly; });
 
             // Arbeitsschritt-Liste neu zeichnen, damit die Status-Dropdowns dort
             // gesperrt bzw. wieder freigegeben werden.
@@ -3671,8 +3743,8 @@
                 : '<i data-lucide="chevron-up" class="w-5 h-5"></i>';
             lucide.createIcons();
             // Ungespeicherte Aenderungen nicht durch das Nachladen ueberschreiben.
-            const dirty = stammdatenFieldSettingsFormBaseline !== null
-                && getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline;
+            const dirty = isDetailFieldsFormDirty() || (stammdatenFieldSettingsFormBaseline !== null
+                && getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline);
             if (!collapsed && !dirty) loadStammdatenFieldSettings();
         }
 
@@ -4143,7 +4215,7 @@
         function openTargetMinutesModal(entryId) {
             const entry = (currentDataset && currentDataset.eintraege || []).find(e => e.id === entryId);
             if (!canEditTargetMinutes(entry)) {
-                showToast('Die Sollzeit kann nur mit aktivem Admin Level geändert werden.');
+                showToast('Die Sollzeit kann nur mit aktivem Admin Level oder als Teamleitung geändert werden.');
                 return;
             }
             targetMinutesModalEntryId = entryId;
@@ -5523,7 +5595,7 @@
                 if (getDirtyBookingButtons().length > 0) await saveDirtyTimeBookings();
                 if (hasUnsavedStammdaten()) await saveStammdaten();
                 if (hasUnsavedEntryChanges()) await saveCurrentEntry();
-                if (hasUnsavedTemplate()) await exportTemplate();
+                if (hasUnsavedTemplate()) await saveTemplate({ askNext: false });
             } catch (err) {
                 console.error('[Update] Speichern vor dem Update fehlgeschlagen:', err);
             } finally {
@@ -5693,7 +5765,6 @@
                 return;
             }
             document.getElementById('admin_conf_dbpath').value = result.dbPath;
-            applyTemplatesDirUI(result.templatesDir || '');
             barcodeMirrorField = result.barcodeMirrorField || '';
             renderBarcodeMirrorOptions();
             // Ungespeicherte Eingaben bleiben stehen
@@ -5740,7 +5811,7 @@
                 return;
             }
             multiCopyRequiresAdmin = checkbox.checked;
-            showToast(checkbox.checked ? 'Mehrfachauswahl/Kopieren erfordert jetzt Admin Level.' : 'Mehrfachauswahl/Kopieren für alle Nutzer freigegeben.');
+            showToast(checkbox.checked ? 'Mehrfachauswahl/Kopieren erfordert jetzt Admin Level oder Teamleitung.' : 'Mehrfachauswahl/Kopieren für alle Nutzer freigegeben.');
         }
 
         async function toggleHideMasterEntries() {
@@ -5753,7 +5824,7 @@
             }
             applyHideMasterEntries(checkbox.checked);
             showToast(checkbox.checked
-                ? 'Master-Arbeitsschritte sind nur noch mit Admin Level sichtbar.'
+                ? 'Master-Arbeitsschritte sind nur noch mit Admin Level oder Teamleitung sichtbar.'
                 : 'Master-Arbeitsschritte sind wieder für alle sichtbar.');
         }
 
@@ -5768,7 +5839,7 @@
             masterStatusRequiresAdmin = checkbox.checked;
             applyMasterStatusPermissionUI();
             showToast(checkbox.checked
-                ? 'Master-Status kann manuell nur noch mit Admin Level geändert werden.'
+                ? 'Master-Status kann manuell nur noch mit Admin Level oder als Teamleitung geändert werden.'
                 : 'Master-Status ist für Nutzer mit Schreibrechten wieder freigegeben.');
         }
 
@@ -5944,23 +6015,27 @@
         // --- Kachel "Ausdruck & PDF" ---
         const REPORT_INPUTS = {
             title: 'admin_report_title', fileName: 'admin_report_filename', footer: 'admin_report_footer',
-            pageNumbers: 'admin_report_pagenumbers', creator: 'admin_report_creator'
+            pageNumbers: 'admin_report_pagenumbers', creator: 'admin_report_creator',
+            extraOptional: 'admin_report_extra_optional', textOptional: 'admin_report_text_optional'
         };
         let savedReportSettings = null;
 
         function readReportSettingsForm() {
             return Object.fromEntries(Object.entries(REPORT_INPUTS).map(([key, id]) => {
                 const el = document.getElementById(id);
-                return [key, el.type === 'checkbox' ? el.checked : el.value.trim()];
+                return [key, el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value.trim()];
             }));
         }
 
+        const withReportDefaults = settings => ({ extraOptional: false, textOptional: false, ...settings });
+
         function applyReportSettings(settings) {
-            if (settings) savedReportSettings = settings;
+            if (settings) savedReportSettings = withReportDefaults(settings);
             if (!savedReportSettings) return;
             Object.entries(REPORT_INPUTS).forEach(([key, id]) => {
                 const el = document.getElementById(id);
-                if (el.type === 'checkbox') el.checked = savedReportSettings[key];
+                if (el.type === 'radio') document.querySelector(`input[name="${el.name}"][value="${savedReportSettings[key] ? 'optional' : 'always'}"]`).checked = true;
+                else if (el.type === 'checkbox') el.checked = savedReportSettings[key];
                 else el.value = savedReportSettings[key];
             });
             renderReportFileNameEditor();
@@ -5974,7 +6049,7 @@
             const form = readReportSettingsForm();
             const kept = Object.keys(REPORT_INPUTS).filter(isReportSettingChanged);
             applyReportSettings({ ...latest, ...Object.fromEntries(kept.map(key => [key, form[key]])) });
-            savedReportSettings = latest;
+            savedReportSettings = withReportDefaults(latest);
             refreshDirtyIndicators();
         }
 
@@ -6172,8 +6247,6 @@
                 // zwischenzeitlich geändert hat.
                 loadStammdatenFieldSettings();
                 refreshReportSettings();
-                // Fuellt auch den Vorlagen-Ordner in der Karte "Datenbank".
-                loadImportTemplates();
                 // Anzahl der Konten steht auch bei zugeklappter Karte im Kopf.
                 if (isAdminLevelActive) loadUserAccounts();
                 // Aufgeklappte Karten laden wieder live nach (Timer wurden beim Verlassen gestoppt).
@@ -6323,7 +6396,7 @@
             if (!statusField) return;
             statusField.disabled = !canWrite() || isMasterStatusLocked(entry);
             statusField.title = isMasterStatusLocked(entry)
-                ? 'Statusänderung an Master-Arbeitsschritten erfordert aktives Admin Level'
+                ? 'Statusänderung an Master-Arbeitsschritten erfordert Admin Level oder Teamleitung'
                 : '';
         }
 
@@ -6367,7 +6440,7 @@
 
             if (!canUseMultiSelect() && selectedEntryIds.size > 0) {
                 clearEntrySelection();
-                showToast('Mehrfachauswahl/Kopieren erfordert jetzt Admin Level - Auswahl wurde beendet.');
+                showToast('Mehrfachauswahl/Kopieren erfordert jetzt Admin Level oder Teamleitung - Auswahl wurde beendet.');
             }
         }
 
@@ -6739,7 +6812,7 @@
                 return;
             }
             if (isMasterStatusLocked(entry)) {
-                showToast('Statusänderung an Master-Arbeitsschritten erfordert aktives Admin Level.');
+                showToast('Statusänderung an Master-Arbeitsschritten erfordert Admin Level oder Teamleitung.');
                 resetQuickStatusSelect(entryId);
                 return;
             }
@@ -6778,6 +6851,13 @@
                 return;
             }
             const fresh = freshResult.data;
+
+            if (fresh.status !== newStatus && !await confirmMeasuresBeforeDone(fresh.measurements, newStatus)) {
+                pendingQuickStatusChange = null;
+                lastEntriesListSignature = null;
+                renderList(); // setzt die Auswahl zurueck
+                return;
+            }
 
             if (fresh.status === newStatus) {
                 // Ein anderer Nutzer hat zwischenzeitlich bereits genau denselben
@@ -8135,7 +8215,7 @@
                 return;
             }
             if (!isAdminLevelActive) {
-                showToast('Für diese Ansicht ist ein aktives Admin Level erforderlich.');
+                showToast('Für diese Ansicht ist Admin Level oder Teamleitung erforderlich.');
                 return;
             }
             lastMasterStatusSignature = null;
@@ -8291,7 +8371,7 @@
                                         ${canWrite() ? '' : 'disabled'}></select>
                             </div>
                         </div>
-                        <div class="text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
+                        <div class="entry-preview-text text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
                         <div class="flex items-center gap-3 flex-wrap text-[10px] text-gray-400">
                             ${entry.attachment_count > 0 ? `<span class="flex items-center gap-1"><i data-lucide="paperclip" class="w-3 h-3"></i> ${entry.attachment_count}</span>` : ''}
                             ${masterStatusTimeHtml(entry)}
@@ -8333,7 +8413,7 @@
             const resetSelect = () => { if (select && original) select.value = original; };
             if (!requireWriteAccess()) { resetSelect(); return; }
             if (!isAdminLevelActive) {
-                showToast('Für diese Ansicht ist ein aktives Admin Level erforderlich.');
+                showToast('Für diese Ansicht ist Admin Level oder Teamleitung erforderlich.');
                 resetSelect();
                 return;
             }
@@ -8349,6 +8429,7 @@
                 await loadMasterStatusEntries();
                 return;
             }
+            if (!await confirmMeasuresBeforeDone(fresh.measurements, newStatus)) { resetSelect(); return; }
 
             const result = await window.electronAPI.db.updateEntry({
                 id: entryId, title: fresh.title, text: fresh.text, status: newStatus, role: fresh.role, expectedUpdatedAt: fresh.updated_at
@@ -8469,14 +8550,16 @@
                     // Titel-Aenderung: alten -> neuen Wert zeigen (kurz genug).
                     // entry_title ist der AKTUELLE Titel des Arbeitsschritts und
                     // waere hier redundant, daher bewusst weggelassen.
-                    detailHtml = `<span class="flex items-center gap-1 flex-wrap"><i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-400"></i> Titel geändert: „${escapeForDisplay(row.old_value) || '(leer)'}" → „${escapeForDisplay(row.new_value) || '(leer)'}"</span>`;
+                    detailHtml = `<span class="flex items-center gap-1 flex-wrap"><i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-400"></i> ${escapeForDisplay(detailHistoryName('title'))} geändert: „${escapeForDisplay(row.old_value) || '(leer)'}" → „${escapeForDisplay(row.new_value) || '(leer)'}"</span>`;
+                } else if (row.kind === 'status' && row.field_name === 'Messwert') {
+                    detailHtml = `<span class="flex items-center gap-1 flex-wrap"><i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-400"></i> Messwert bei „${escapeForDisplay(row.entry_title)}": ${escapeForDisplay(row.new_value)}</span>`;
                 } else if (row.kind === 'status' && row.field_name === 'Sollzeit') {
                     detailHtml = `<span class="flex items-center gap-1 flex-wrap"><i data-lucide="clock" class="w-3.5 h-3.5 text-gray-400"></i> Sollzeit bei „${escapeForDisplay(row.entry_title)}" geändert: ${formatMinutes(row.old_value)} → ${formatMinutes(row.new_value)}</span>`;
-                } else if (row.kind === 'status' && row.field_name === 'Text') {
+                } else if (row.kind === 'status' && (row.field_name === 'Text' || row.field_name === 'Zusatztext')) {
                     // Detaillierter Text bewusst OHNE alten/neuen Wert - kann sehr
                     // lang sein und wuerde die Uebersicht sprengen (genau wie in der
                     // Verlaufsanzeige am Arbeitsschritt selbst und im PDF-Export).
-                    detailHtml = `<span class="flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-400"></i> Detaillierter Text bei „${escapeForDisplay(row.entry_title)}" geändert</span>`;
+                    detailHtml = `<span class="flex items-center gap-1"><i data-lucide="file-text" class="w-3.5 h-3.5 text-gray-400"></i> ${escapeForDisplay(detailHistoryName(row.field_name === 'Text' ? 'text' : 'extra'))} bei „${escapeForDisplay(row.entry_title)}" geändert</span>`;
                 } else {
                     // Stammdaten-Änderung - field_name ist bereits der zum Zeitpunkt
                     // der Änderung gültige (ggf. umbenannte) Anzeigename.
@@ -8803,6 +8886,129 @@
             applyStammdatenFieldLabels();
             updateAdminLevelUI();
             renderStammdatenFieldSettingsList();
+            await loadDetailFields(!isDetailFieldsFormDirty());
+        }
+
+        // ---------- Textfelder der Detailansicht (seit 4.4.0) ----------
+        const DETAIL_FIELD_IDS = { title: 'edit_title', extra: 'edit_extra', text: 'edit_text' };
+        const DETAIL_DEFAULT_NAMES = { title: 'Titel / Kurzbeschreibung', extra: 'Zusatzfeld 1', text: 'Zusatzfeld 2' };
+        const DETAIL_TOOLTIPS = {
+            extra: 'aktiviert ein mehrzeiliges Textfeld für z.B. Hinweise oder Vorgaben',
+            text: 'aktiviert ein mehrzeiliges Textfeld für z.B. Kommentare'
+        };
+        const isDetailEnabled = key => detailFields[key].enabled !== false;
+        let detailFields = {
+            title: { label: '', admin: true, required: false },
+            extra: { label: '', admin: false, required: false, enabled: false },
+            text: { label: '', admin: false, required: false, enabled: true }
+        };
+        let lastDetailFieldsSignature = null;
+        let detailFieldsFormBaseline = null;
+
+        const detailName = key => detailFields[key].label || DETAIL_DEFAULT_NAMES[key];
+        // Kurzform fuer Verlaufszeilen ("Titel geändert")
+        const detailHistoryName = key => detailFields[key].label || (key === 'title' ? 'Titel' : DETAIL_DEFAULT_NAMES[key]);
+
+        // renderForm = false beim Polling: eine laufende Umbenennung in den
+        // Einstellungen wird nicht ueberschrieben.
+        async function loadDetailFields(renderForm = true) {
+            const result = await window.electronAPI.db.getDetailFields();
+            if (!result.success || !result.data || !result.data.title) return;
+            const signature = JSON.stringify(result.data);
+            const changed = signature !== lastDetailFieldsSignature;
+            lastDetailFieldsSignature = signature;
+            detailFields = result.data;
+            if (changed) applyDetailFields();
+            if (renderForm) renderDetailFieldsForm();
+        }
+
+        function applyDetailFields() {
+            document.querySelectorAll('[data-detail-label]').forEach(el => {
+                const key = el.dataset.detailLabel;
+                if (el.dataset.defaultText === undefined) el.dataset.defaultText = el.textContent.trim();
+                const star = detailFields[key].required && el.closest('#detailColumn') ? ' *' : '';
+                el.textContent = (detailFields[key].label || el.dataset.defaultText) + star;
+            });
+            document.getElementById('edit_extra_box').classList.toggle('hidden', !detailFields.extra.enabled);
+            const textOff = !isDetailEnabled('text');
+            ['edit_text_box', 'conflictTextRow', 'tpl_text'].forEach(id => document.getElementById(id).classList.toggle('hidden', textOff));
+            document.querySelector('label[for="tpl_text"]').classList.toggle('hidden', textOff);
+            document.body.classList.toggle('no-detail-text', textOff); // Vorschauzeile in Liste und Kanban
+            document.querySelectorAll('[data-report-field]').forEach(el => el.classList.toggle('hidden', !isDetailEnabled(el.dataset.reportField)));
+            updateDetailRowHeight();
+            // Abgeschaltet bleibt das Feld unsichtbar, ein Inhalt aus der Vorlage aber erhalten
+            document.getElementById('tpl_extra_box').classList.toggle('hidden', !detailFields.extra.enabled);
+            const id = parseInt(document.getElementById('currentEntryId').value);
+            const entry = currentDataset && currentDataset.eintraege.find(e => e.id === id);
+            if (entry) applyTitleFieldLock(entry);
+            lastEntriesListSignature = null;
+        }
+
+        // Pflichtfelder pruefen, aber nur was dieser Nutzer auch ausfuellen kann
+        function findMissingDetailField() {
+            return Object.keys(DETAIL_FIELD_IDS).find(key => {
+                const field = document.getElementById(DETAIL_FIELD_IDS[key]);
+                return detailFields[key].required && isDetailEnabled(key)
+                    && !field.disabled && !field.readOnly && !field.value.trim();
+            });
+        }
+
+        // undefined = Feld abgeschaltet, gespeicherten Inhalt stehen lassen
+        function readEditExtra() {
+            return detailFields.extra.enabled ? document.getElementById('edit_extra').value : undefined;
+        }
+
+        function renderDetailFieldsForm() {
+            const list = document.getElementById('detailFieldsList');
+            list.innerHTML = ['title', 'extra', 'text'].map(key => {
+                const field = detailFields[key];
+                const box = (attr, checked, text, title, width) => `
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="${title}" style="width: ${width};">
+                        <input type="checkbox" data-detail-${attr}="${key}" ${checked ? 'checked' : ''} class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        <span class="text-xs text-gray-500">${text}</span>
+                    </label>`;
+                return `
+                    <div class="flex items-center flex-wrap gap-4 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2">
+                        ${box('admin', field.admin, 'Admin / Teamleitung', 'Nur mit Admin Level oder als Teamleitung änderbar', '10rem')}
+                        ${box('required', field.required, 'Pflichtfeld', 'Pflichtfeld: muss beim Speichern ausgefüllt sein', '7rem')}
+                        <div class="flex flex-col gap-1" style="width: 12rem;">
+                            <span class="text-xs text-gray-400" style="white-space: nowrap;" title="${DETAIL_TOOLTIPS[key] || ''}">${DETAIL_DEFAULT_NAMES[key]}</span>
+                            <input type="text" data-detail-name="${key}" maxlength="60" value="${escapeForAttribute(detailName(key))}" title="${DETAIL_TOOLTIPS[key] || 'Anzeigename dieses Feldes'}"
+                                   class="w-full border border-gray-300 rounded px-2 py-1 text-sm focus:ring-1 focus:ring-indigo-500 outline-none">
+                        </div>
+                        ${DETAIL_TOOLTIPS[key] ? box('enabled', isDetailEnabled(key), 'Feld anzeigen', DETAIL_TOOLTIPS[key], '7.5rem') : ''}
+                    </div>`;
+            }).join('');
+            detailFieldsFormBaseline = JSON.stringify(readDetailFieldsForm());
+            refreshDirtyIndicators();
+        }
+
+        function readDetailFieldsForm() {
+            const q = (attr, key) => document.querySelector(`#detailFieldsList [data-detail-${attr}="${key}"]`);
+            const result = {};
+            ['title', 'extra', 'text'].forEach(key => {
+                const typed = q('name', key).value.trim();
+                result[key] = {
+                    label: typed === DETAIL_DEFAULT_NAMES[key] ? '' : typed,
+                    admin: q('admin', key).checked,
+                    required: q('required', key).checked
+                };
+            });
+            result.extra.enabled = q('enabled', 'extra').checked;
+            result.text.enabled = q('enabled', 'text').checked;
+            return result;
+        }
+
+        function isDetailFieldsFormDirty() {
+            return detailFieldsFormBaseline !== null && JSON.stringify(readDetailFieldsForm()) !== detailFieldsFormBaseline;
+        }
+
+        // Teil von saveStammdatenFieldSettings (ein Knopf fuer die ganze Kachel)
+        async function saveDetailFields() {
+            const result = await window.electronAPI.db.updateDetailFields(readDetailFieldsForm());
+            if (!result.success) { showToast(result.error); return false; }
+            await loadDetailFields();
+            return true;
         }
 
         let lastStammdatenFieldSettingsSignature = null; // verhindert unnoetige Arbeit beim Polling
@@ -8816,6 +9022,7 @@
         // nicht durch den Poll ueberschrieben wird - nur Startseite/Sperr-Zustand
         // werden live nachgezogen.
         async function refreshStammdatenFieldSettingsLive() {
+            await loadDetailFields(false);
             const result = await window.electronAPI.db.getStammdatenFieldSettings();
             if (!result.success) return;
 
@@ -8854,10 +9061,10 @@
                 const row = document.createElement('div');
                 row.className = 'flex items-center gap-4 text-sm text-gray-700 py-2 px-3 border border-gray-200 rounded-lg mb-2';
                 row.innerHTML = `
-                    <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Admin Level zum Ändern nötig" style="width: 8rem;">
+                    <label class="flex items-center gap-1.5 cursor-pointer select-none flex-shrink-0" title="Nur mit Admin Level oder als Teamleitung änderbar" style="width: 10rem;">
                         <input type="checkbox" data-field-key="${key}" ${checked}
                                class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 stammdaten-field-admin-checkbox">
-                        <span class="text-xs text-gray-500">Admin Level</span>
+                        <span class="text-xs text-gray-500">Admin / Teamleitung</span>
                     </label>
                     <label class="flex items-center gap-1.5 select-none flex-shrink-0 cursor-pointer" title="${requiredTitle}" style="width: 7rem;">
                         <input type="checkbox" data-field-key-required="${key}" ${requiredChecked}
@@ -8944,10 +9151,10 @@
         }
 
         // Zeigt bzw. entfernt die Pille "geändert" an einem Feld (bei Haken an der Beschriftung).
-        // In den Einstellungen bekommt stattdessen das Feld selbst den orangen Rahmen.
+        // In den Einstellungen und bei Messwerten bekommt stattdessen das Feld den orangen Rahmen.
         function setDirtyPill(field, dirty) {
             if (!field) return;
-            if (field.closest('#view-admin')) {
+            if (field.closest('#view-admin') || field.classList.contains('measure-value')) {
                 field.classList.toggle('field-changed', dirty);
                 return;
             }
@@ -8997,7 +9204,12 @@
             const master = byId('edit_role_master'), slave = byId('edit_role_slave');
             setDirtyPill(byId('edit_title'), !!entry && (entry.title || '') !== byId('edit_title').value);
             setDirtyPill(byId('edit_text'), !!entry && (entry.text || '') !== byId('edit_text').value);
+            setDirtyPill(byId('edit_extra'), !!entry && detailFields.extra.enabled && (entry.extra_text || '') !== byId('edit_extra').value);
             setDirtyPill(byId('edit_status'), !!entry && (entry.status || '') !== byId('edit_status').value);
+            const savedMeasures = entry ? parseMeasures(entry.measurements) : [];
+            document.querySelectorAll('#edit_measure_list .measure-value').forEach((input, i) => {
+                setDirtyPill(input, !!savedMeasures[i] && (savedMeasures[i].value || '') !== input.value.trim().replace('.', ','));
+            });
             setDirtyPill(master, !!entry && master.checked !== (entry.role === 'master'));
             setDirtyPill(slave, !!entry && slave.checked !== (entry.role === 'slave'));
 
@@ -9016,6 +9228,18 @@
                     box('data-field-key-overview', overview);
                     const name = q('data-field-key-label');
                     setDirtyPill(name, writable && !!name && name.value.trim() !== label);
+                });
+            }
+
+            if (detailFieldsFormBaseline !== null) {
+                const saved = JSON.parse(detailFieldsFormBaseline);
+                Object.entries(saved).forEach(([key, values]) => {
+                    Object.entries(values).forEach(([name, old]) => {
+                        const el = document.querySelector(`#detailFieldsList [data-detail-${name === 'label' ? 'name' : name}="${key}"]`);
+                        const current = el && (name === 'label' ? el.value.trim() : el.checked);
+                        const before = name === 'label' ? old || DETAIL_DEFAULT_NAMES[key] : old;
+                        setDirtyPill(el, writable && !!el && current !== before);
+                    });
                 });
             }
 
@@ -9041,8 +9265,8 @@
 
             const fieldsCard = document.getElementById('stammdatenFieldSettingsCard');
             if (fieldsCard && stammdatenFieldSettingsFormBaseline !== null) {
-                fieldsCard.classList.toggle('settings-dirty',
-                    writable && getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline);
+                fieldsCard.classList.toggle('settings-dirty', writable
+                    && (getStammdatenFieldSettingsFormState() !== stammdatenFieldSettingsFormBaseline || isDetailFieldsFormDirty()));
             }
 
             const stammdatenDirty = writable && hasUnsavedStammdaten();
@@ -9060,7 +9284,7 @@
         const SETTINGS_SECTIONS = [
             { cardId: 'headerInfoCard', title: 'Header Text', save: () => saveHeaderInfo() },
             { cardId: 'reportCard', title: 'Ausdruck & PDF', save: () => saveReportSettings() },
-            { cardId: 'stammdatenFieldSettingsCard', title: 'Stammdaten Felder', save: () => saveStammdatenFieldSettings() }
+            { cardId: 'stammdatenFieldSettingsCard', title: 'Textfelder', save: () => saveStammdatenFieldSettings() }
         ];
         let pendingSettingsProceed = null;
 
@@ -9105,6 +9329,7 @@
             document.getElementById('admin_header_info').value = document.getElementById('headerInfoText').textContent;
             applyReportSettings();
             renderStammdatenFieldSettingsList(); // setzt auf den gespeicherten Stand zurueck
+            renderDetailFieldsForm();
             if (proceedFn) proceedFn();
         }
 
@@ -9149,6 +9374,8 @@
                 showToast(result.error);
                 return;
             }
+
+            if (!await saveDetailFields()) return;
 
             await loadStammdatenFieldSettings();
             // Sofort auf die gerade sichtbaren Stammdaten-Felder auf der Startseite
@@ -9268,12 +9495,15 @@
                     // verlassen und neu anklicken zu muessen.
                     const titleInput = document.getElementById('edit_title');
                     const textInput = document.getElementById('edit_text');
+                    const extraInput = document.getElementById('edit_extra');
                     const statusInput = document.getElementById('edit_status');
                     const roleMasterInput = document.getElementById('edit_role_master');
                     const roleSlaveInput = document.getElementById('edit_role_slave');
 
                     const editingTitle = titleInput.value !== (selectedEntry.title || '');
                     const editingText = textInput.value !== (selectedEntry.text || '');
+                    const editingExtra = extraInput.value !== (selectedEntry.extra_text || '');
+                    const editingMeasures = readEditMeasures() !== (selectedEntry.measurements || '');
                     const editingStatus = statusInput.value !== (selectedEntry.status || '');
                     const editorRole = roleMasterInput.checked ? 'master' : (roleSlaveInput.checked ? 'slave' : null);
                     const editingRole = editorRole !== (selectedEntry.role || null);
@@ -9287,6 +9517,14 @@
                     if (!editingText) {
                         merged.text = freshSelected.text;
                         textInput.value = freshSelected.text;
+                    }
+                    if (!editingExtra) {
+                        merged.extra_text = freshSelected.extra_text || '';
+                        extraInput.value = merged.extra_text;
+                    }
+                    if (!editingMeasures && (freshSelected.measurements || '') !== (selectedEntry.measurements || '')) {
+                        merged.measurements = freshSelected.measurements;
+                        renderEditMeasures(merged.measurements);
                     }
                     // Rolle VOR dem Status uebernehmen: die Status-Auswahl wird
                     // nach der Rolle im Editor gefiltert (seit 3.44.8).
@@ -9309,6 +9547,8 @@
                     const realConflict =
                         (editingTitle && freshSelected.title !== selectedEntry.title) ||
                         (editingText && freshSelected.text !== selectedEntry.text) ||
+                        (editingExtra && (freshSelected.extra_text || '') !== (selectedEntry.extra_text || '')) ||
+                        (editingMeasures && (freshSelected.measurements || '') !== (selectedEntry.measurements || '')) ||
                         (editingStatus && freshSelected.status !== selectedEntry.status) ||
                         (editingRole && (freshSelected.role || null) !== (selectedEntry.role || null));
 
@@ -9546,6 +9786,14 @@
             exportOptionsOpen = {};
             let prefs = null;
             try { prefs = await window.electronAPI.getUiPrefs(); } catch (err) { /* Standard */ }
+            const opened = exportOptionsOpen;
+            await refreshReportSettings(); // Ein Admin kann die Auswahl inzwischen erlaubt oder gesperrt haben
+            if (exportOptionsOpen !== opened) return;
+            [['extra', 'Extra'], ['text', 'Text']].forEach(([key, part]) => {
+                const offered = isDetailEnabled(key) && !!(savedReportSettings && savedReportSettings[key + 'Optional']);
+                document.getElementById(`export${part}Row`).classList.toggle('hidden', !offered);
+                document.getElementById(`exportInclude${part}`).checked = !prefs || prefs[`exportInclude${part}`] !== false;
+            });
             document.getElementById('exportIncludeHistory').checked = !prefs || prefs.exportIncludeHistory !== false;
             document.getElementById('exportHideEmptyFields').checked = !!(prefs && prefs.exportHideEmptyFields);
             document.getElementById('exportSignature').checked = !!(prefs && prefs.exportSignature);
@@ -9623,6 +9871,11 @@
                 showRoleMarks: document.getElementById('exportShowRoleMarks').checked,
                 signature: document.getElementById('exportSignature').checked
             };
+            ['Extra', 'Text'].forEach(part => {
+                if (!document.getElementById(`export${part}Row`).classList.contains('hidden')) {
+                    options[`include${part}`] = document.getElementById(`exportInclude${part}`).checked;
+                }
+            });
             const roles = [];
             if (document.getElementById('exportRoleMaster').checked) roles.push('master');
             if (document.getElementById('exportRoleSlave').checked) roles.push('slave');
@@ -9643,6 +9896,10 @@
             Promise.resolve(window.electronAPI.setUiPref('exportHideEmptyFields', options.hideEmptyFields)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportSignature', options.signature)).catch(() => {});
             Promise.resolve(window.electronAPI.setUiPref('exportShowRoleMarks', options.showRoleMarks)).catch(() => {});
+            ['exportIncludeExtra', 'exportIncludeText'].forEach(key => {
+                const option = key.replace('exportI', 'i');
+                if (option in options) Promise.resolve(window.electronAPI.setUiPref(key, options[option])).catch(() => {});
+            });
             if (mode === 'pdf') await exportDatasetPdf(options); else await printDataset(options);
         }
 
@@ -9820,6 +10077,8 @@
                 title: e.title,
                 status: e.status,
                 text: e.text,
+                extra: e.extra_text,
+                measures: e.measurements,
                 ac: e.attachment_count,
                 // Beide Werte werden direkt in der Arbeitsschritt-Liste angezeigt
                 // und muessen deshalb Teil der Render-Signatur sein. Ohne `ownTime`
@@ -9845,7 +10104,7 @@
 
             list.innerHTML = '';
             if (!displayEntries.length && currentDataset.eintraege.length) {
-                list.innerHTML = '<li class="text-sm text-gray-400 italic p-3">Hier gibt es nur Master-Arbeitsschritte. Sie sind nur mit Admin Level sichtbar.</li>';
+                list.innerHTML = '<li class="text-sm text-gray-400 italic p-3">Hier gibt es nur Master-Arbeitsschritte. Sie sind nur mit Admin Level oder Teamleitung sichtbar.</li>';
             }
 
             displayEntries.forEach((entry) => {
@@ -9876,14 +10135,14 @@
                                 <select data-quick-status-id="${entry.id}"
                                         class="text-[10px] uppercase font-bold py-1 border cursor-pointer outline-none ${escapeForAttribute(statusColor)}"
                                         style="appearance: auto; border-radius: 9999px; padding-left: 0.625rem; padding-right: 1.25rem;"
-                                        title="${entry._isNew ? 'Erst nach dem ersten Speichern dieser Neuanlage änderbar' : (isMasterStatusLocked(entry) ? 'Master-Status erfordert aktives Admin Level' : (canWrite() ? 'Status direkt ändern' : 'Nur Leserechte - Status kann nicht geändert werden'))}"
+                                        title="${entry._isNew ? 'Erst nach dem ersten Speichern dieser Neuanlage änderbar' : (isMasterStatusLocked(entry) ? 'Master-Status erfordert Admin Level oder Teamleitung' : (canWrite() ? 'Status direkt ändern' : 'Nur Leserechte - Status kann nicht geändert werden'))}"
                                         ${canChangeEntryStatus(entry) ? '' : 'disabled'}
                                         onclick="event.stopPropagation()"
                                         onmousedown="event.stopPropagation()"
                                         onchange="handleQuickStatusChange(event, ${entry.id})"></select>
                             </div>
                         </div>
-                        <div class="text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || "Kein Text..."}</div>
+                        <div class="entry-preview-text text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || "Kein Text..."}</div>
                         <div class="flex items-center gap-3 flex-wrap" ${entry.role ? 'style="padding-right: 1.75rem;"' : ''}>
                             ${entry.attachment_count > 0 ? `
                             <div class="flex items-center gap-1 text-[10px] text-gray-400">
@@ -9904,7 +10163,7 @@
                             ${timeTrackingEnabled && canEditTargetMinutes(entry) ? `
                             <button onclick="event.stopPropagation(); openTargetMinutesModal(${entry.id})"
                                     onmousedown="event.stopPropagation()"
-                                    title="Sollzeit ändern (Admin Level)"
+                                    title="Sollzeit ändern (Admin Level oder Teamleitung)"
                                     class="text-[10px] px-1.5 py-0.5 rounded border border-dashed border-gray-300 text-gray-500 hover:bg-gray-50 hover:border-indigo-300 hover:text-indigo-700 transition">
                                 Soll: ${entry.target_minutes > 0 ? formatMinutes(entry.target_minutes) : '–'}
                             </button>` : (timeTrackingEnabled && entry.target_minutes > 0 ? `
@@ -10226,7 +10485,7 @@
             const signature = JSON.stringify({
                 columns: columns.map(c => c.name),
                 entries: visibleEntries.map(e => ({
-                    id: e.id, title: e.title, status: e.status, text: e.text, ac: e.attachment_count, role: e.role || null
+                    id: e.id, title: e.title, status: e.status, text: e.text, extra: e.extra_text, measures: e.measurements, ac: e.attachment_count, role: e.role || null
                 })),
                 write: canWrite(),
                 admin: isAdminLevelActive,
@@ -10270,7 +10529,8 @@
                             ${entry.role === 'master' ? '<span class="role-dot role-dot-master flex-shrink-0" title="Master-Arbeitsschritt">M</span>' : ''}
                             ${entry.role === 'slave' ? '<span class="role-dot role-dot-slave flex-shrink-0" title="Slave-Arbeitsschritt">S</span>' : ''}
                         </div>
-                        <div class="text-xs text-gray-500 line-clamp-2 mt-1 break-words">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
+                        <div class="entry-preview-text text-xs text-gray-500 line-clamp-2 mt-1 break-words">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
+                        ${hasBadMeasure(entry.measurements) ? '<div class="text-[10px] font-bold text-red-600 mt-1.5">✗ Messwert außerhalb</div>' : ''}
                         ${entry.attachment_count > 0 ? `
                         <div class="flex items-center gap-1 text-[10px] text-gray-400 mt-1.5">
                             <i data-lucide="paperclip" class="w-3 h-3"></i> ${entry.attachment_count}
@@ -10361,7 +10621,7 @@
 
             if (!requireWriteAccess()) return;
             if (isMasterStatusLocked(entry)) {
-                showToast('Statusänderung an Master-Arbeitsschritten erfordert aktives Admin Level.');
+                showToast('Statusänderung an Master-Arbeitsschritten erfordert Admin Level oder Teamleitung.');
                 return;
             }
             if (newStatus === entry.status) return;
@@ -10421,7 +10681,7 @@
 
         function reorderByDragDrop(draggedId, targetId) {
             if (!requireWriteAccess()) return;
-            if (!isAdminLevelActive) { showToast('Umsortieren erfordert aktives Admin Level.'); return; }
+            if (!isAdminLevelActive) { showToast('Umsortieren erfordert Admin Level oder Teamleitung.'); return; }
             const arr = currentDataset.eintraege;
             const fromIdx = arr.findIndex(e => e.id === draggedId);
             const toIdx = arr.findIndex(e => e.id === targetId);
@@ -10587,7 +10847,7 @@
 
             for (const copiedEntry of action.entries) {
                 const result = await window.electronAPI.db.addEntry({
-                    barcode: currentBarcode, renameMarker: currentDataset.rename_marker, title: copiedEntry.title, text: copiedEntry.text, status: "NEUANLAGE",
+                    barcode: currentBarcode, renameMarker: currentDataset.rename_marker, title: copiedEntry.title, text: copiedEntry.text, extra_text: copiedEntry.extra_text, measurements: copiedEntry.measurements, status: "NEUANLAGE",
                     afterEntryId: insertAfterId
                 });
                 if (!result.success) {
@@ -10613,8 +10873,117 @@
         // Setzt die Sperre des Titel-Felds situativ: frisch angelegte, noch nicht
         // gespeicherte/verlassene Arbeitsschritte lassen sich AUCH ohne Admin Level
         // im Titel bearbeiten - alle anderen nur mit aktivem Admin Level.
+        // ---------- Messwerte (seit 4.4.0, Vorgaben nur aus Vorlagen) ----------
+        const MAX_MEASUREMENTS = 6;
+        const MEASURE_KEYS = ['name', 'unit', 'min', 'max', 'value'];
+        let editMeasures = []; // Messwerte des geoeffneten Arbeitsschritts
+
+        function parseMeasures(stored) {
+            try {
+                const list = JSON.parse(stored || '[]');
+                return Array.isArray(list) ? list : [];
+            } catch (err) {
+                return [];
+            }
+        }
+
+        // Gleiche Schreibweise wie normalizeMeasurements in db.js, damit sich Staende vergleichen lassen
+        function measureString(list) {
+            const clean = list.map(m => Object.fromEntries(MEASURE_KEYS.map(key => {
+                const text = String(m[key] ?? '').trim();
+                return [key, key === 'name' || key === 'unit' ? text : text.replace('.', ',')];
+            }))).filter(m => Object.values(m).some(Boolean));
+            return clean.length ? JSON.stringify(clean) : '';
+        }
+
+        // Zahl mit Komma oder Punkt; null = leer oder keine Zahl
+        function measureNumber(text) {
+            const value = String(text ?? '').trim().replace(',', '.');
+            return /^-?\d+(\.\d+)?$/.test(value) ? Number(value) : null;
+        }
+
+        const isBadNumber = text => String(text ?? '').trim() !== '' && measureNumber(text) === null;
+
+        // true = in den Grenzen (Grenzwerte zaehlen dazu), false = ausserhalb, null = nicht bewertbar
+        function measureState(m) {
+            const value = measureNumber(m.value), min = measureNumber(m.min), max = measureNumber(m.max);
+            if (value === null || (min === null && max === null)) return null;
+            return (min === null || value >= min) && (max === null || value <= max);
+        }
+
+        const hasBadMeasure = stored => parseMeasures(stored).some(m => measureState(m) === false);
+
+        function measureRange(m) {
+            const unit = m.unit ? ` ${m.unit}` : '';
+            if (m.min && m.max) return `${m.min} – ${m.max}${unit}`;
+            if (m.min) return `min. ${m.min}${unit}`;
+            return m.max ? `max. ${m.max}${unit}` : '';
+        }
+
+        function renderEditMeasures(stored) {
+            editMeasures = parseMeasures(stored);
+            const list = document.getElementById('edit_measure_list');
+            list.textContent = '';
+            editMeasures.forEach((m, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex flex-wrap items-center px-2 border border-gray-200 rounded';
+                row.style.columnGap = '0.375rem';
+                row.title = [m.name, measureRange(m)].filter(Boolean).join('\n'); // gilt fuer die ganze Zeile
+                row.innerHTML = `
+                    <span class="measure-name text-xs text-gray-700" style="width:100%;">${escapeForDisplay(m.name)}</span>
+                    <span class="flex-1 truncate text-xs text-gray-500" style="min-width:0;">${escapeForDisplay(measureRange(m))}</span>
+                    <input type="text" inputmode="decimal" maxlength="20" autocomplete="off" data-measure-index="${index}" value="${escapeForAttribute(m.value || '')}" aria-label="Ist-Wert ${escapeForAttribute(m.name)}"
+                           class="measure-value border border-gray-300 rounded px-2 text-sm text-right focus:ring-2 focus:ring-blue-500 outline-none" style="width:4rem; padding-block:0; margin-bottom:1px;">
+                    <span class="truncate text-xs text-gray-500" style="width:2.25rem;">${escapeForDisplay(m.unit)}</span>
+                    <span class="measure-mark font-bold" style="width:1rem;"></span>`;
+                const input = row.querySelector('input');
+                input.readOnly = !canWrite();
+                const paint = () => {
+                    const state = measureState({ ...m, value: input.value });
+                    input.classList.toggle('measure-ok', state === true);
+                    input.classList.toggle('measure-bad', state === false || isBadNumber(input.value));
+                    const mark = row.querySelector('.measure-mark');
+                    mark.textContent = state === null ? '' : (state ? '✓' : '✗');
+                    mark.className = 'measure-mark font-bold ' + (state ? 'text-green-700' : 'text-red-600');
+                };
+                input.addEventListener('input', paint);
+                paint();
+                list.appendChild(row);
+            });
+            document.getElementById('edit_measure_box').classList.toggle('hidden', !editMeasures.length);
+            updateDetailRowHeight();
+        }
+
+        // Stand der Eingaben, in der Schreibweise der Datenbank
+        function readEditMeasures() {
+            return measureString(editMeasures.map((m, index) => ({ ...m,
+                value: document.querySelector(`#edit_measure_list [data-measure-index="${index}"]`).value })));
+        }
+
+        // Mit Zusatzfeld darf die Zeile nicht zusammengedrueckt werden, lieber scrollen
+        function updateDetailRowHeight() {
+            const row = document.getElementById('detailRow');
+            const extra = detailFields.extra.enabled, measures = editMeasures.length > 0;
+            row.classList.toggle('grow', extra);
+            row.classList.toggle('with-measures', measures);
+            row.style.minHeight = extra || measures ? '17rem' : '';
+        }
+
+        // Auf "erledigt" mit fehlenden oder abweichenden Werten erst nach Rueckfrage
+        async function confirmMeasuresBeforeDone(stored, status) {
+            if (!statusOptions.some(s => s.name === status && s.counts_as_done === 1)) return true;
+            const list = parseMeasures(stored);
+            const missing = list.filter(m => !m.value).map(m => m.name);
+            const bad = list.filter(m => measureState(m) === false).map(m => m.name);
+            if (!missing.length && !bad.length) return true;
+            const lines = [missing.length && `Ohne Wert: ${missing.join(', ')}`, bad.length && `Außerhalb der Grenzen: ${bad.join(', ')}`].filter(Boolean);
+            return !!await askTemplateConfirm(`${lines.join('\n')}\n\nTrotzdem auf „${status}“ setzen?`, 'Trotzdem setzen');
+        }
+
+        // Gilt fuer alle Textfelder der Detailansicht, je Feld nach Einstellung.
         function applyTitleFieldLock(entry) {
-            const titleField = document.getElementById('edit_title');
+            Object.entries(DETAIL_FIELD_IDS).forEach(([key, id]) => {
+            const titleField = document.getElementById(id);
             // Ohne Schreibrechte ist das Titel-Feld IMMER gesperrt - auch bei einer
             // frisch angelegten Neuanlage, die sonst kurzzeitig bearbeitbar waere.
             // (Praktisch kann ein Nutzer mit reinen Leserechten gar keine Neuanlage
@@ -10625,7 +10994,8 @@
                 titleField.disabled = false; // markieren und kopieren bleibt moeglich
                 return;
             }
-            titleField.disabled = !(entry && entry._isNew) && !isAdminLevelActive;
+            titleField.disabled = detailFields[key].admin && !(entry && entry._isNew) && !isAdminLevelActive;
+            });
         }
 
         // Master/Slave-Checkboxen: nur mit Schreibrechten UND aktivem Admin Level
@@ -10726,7 +11096,8 @@
                 .filter(id => selectedEntryIds.has(id))
                 .map(id => entriesById.get(id))
                 .filter(Boolean)
-                .map(e => ({ title: e.title, text: e.text }));
+                .map(e => ({ title: e.title, text: e.text, extra_text: e.extra_text || '',
+                    measurements: measureString(parseMeasures(e.measurements).map(m => ({ ...m, value: '' }))) }));
 
             const count = copiedEntriesBuffer.length;
             selectedEntryIds.clear();
@@ -10743,7 +11114,7 @@
             hideEntryContextMenu();
             if (!currentDataset || !currentBarcode || copiedEntriesBuffer.length === 0) return;
             if (!canUseMultiSelect()) {
-                showToast('Dafür ist Admin Level nötig.');
+                showToast('Dafür ist Admin Level oder Teamleitung nötig.');
                 return;
             }
             startNewEntryCreation({ mode: 'pasteBelow', targetEntryId, entries: copiedEntriesBuffer.slice() });
@@ -10752,7 +11123,7 @@
         async function selectEntry(id, { scrollIntoList = false } = {}) {
             // z.B. Klick auf einen Master-Schritt im Aenderungsverlauf
             if (isEntryHidden(currentDataset.eintraege.find(e => e.id === id))) {
-                showToast('Master-Arbeitsschritte sind nur mit Admin Level sichtbar.');
+                showToast('Master-Arbeitsschritte sind nur mit Admin Level oder Teamleitung sichtbar.');
                 return;
             }
             const selectionRequestId = ++entrySelectionRequestId;
@@ -10800,7 +11171,7 @@
             entry._isNew = currentDataset.eintraege[entryIndex]._isNew; // Sonderstatus-Markierung beibehalten
             currentDataset.eintraege[entryIndex] = entry;
             if (isEntryHidden(entry)) { // inzwischen zum Master geworden
-                showToast('Master-Arbeitsschritte sind nur mit Admin Level sichtbar.');
+                showToast('Master-Arbeitsschritte sind nur mit Admin Level oder Teamleitung sichtbar.');
                 renderList();
                 return;
             }
@@ -10828,6 +11199,8 @@
             document.getElementById('noSelectionOverlay').classList.add('hidden');
             document.getElementById('edit_title').value = entry.title;
             document.getElementById('edit_text').value = entry.text;
+            document.getElementById('edit_extra').value = entry.extra_text || '';
+            renderEditMeasures(entry.measurements);
             applyTitleFieldLock(entry);
             document.getElementById('edit_role_master').checked = entry.role === 'master';
             document.getElementById('edit_role_slave').checked = entry.role === 'slave';
@@ -10891,21 +11264,28 @@
                 const li = document.createElement('li');
                 li.className = "text-xs border border-gray-200 rounded p-2 bg-gray-50";
 
-                if (h.field_name === 'Text') {
-                    // Detaillierter Text: bewusst OHNE alten/neuen Wert anzeigen -
+                if (h.field_name === 'Text' || h.field_name === 'Zusatztext') {
+                    // Mehrzeilige Texte: bewusst OHNE alten/neuen Wert anzeigen -
                     // kann sehr lang sein und würde unnötig viel Platz wegnehmen.
                     li.innerHTML = `
-                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">Detaillierter Text geändert</div>
+                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">${escapeForDisplay(detailHistoryName(h.field_name === 'Text' ? 'text' : 'extra'))} geändert</div>
                         <div class="text-gray-500">${formatted} Uhr</div>
                         <div class="text-gray-700 font-semibold">Nutzer: ${escapeForDisplay(h.initials)}</div>
                     `;
                 } else if (h.field_name === 'Titel') {
                     // Titel-Änderung: alten -> neuen Wert anzeigen (kurz genug, um Platz zu sparen)
                     li.innerHTML = `
-                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">Titel geändert</div>
+                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">${escapeForDisplay(detailHistoryName('title'))} geändert</div>
                         <div class="text-gray-600" style="margin-bottom:4px;">
                             "${escapeForDisplay(h.old_value) || '(leer)'}" → "${escapeForDisplay(h.new_value) || '(leer)'}"
                         </div>
+                        <div class="text-gray-500">${formatted} Uhr</div>
+                        <div class="text-gray-700 font-semibold">Nutzer: ${escapeForDisplay(h.initials)}</div>
+                    `;
+                } else if (h.field_name === 'Messwert') {
+                    li.innerHTML = `
+                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">Messwert geändert</div>
+                        <div class="text-gray-600" style="margin-bottom:4px;">${escapeForDisplay(h.new_value)}</div>
                         <div class="text-gray-500">${formatted} Uhr</div>
                         <div class="text-gray-700 font-semibold">Nutzer: ${escapeForDisplay(h.initials)}</div>
                     `;
@@ -11990,8 +12370,19 @@
 
         // Ermittelt, welche Felder sich gegenüber dem zuletzt geladenen Stand
         // geändert haben - liefert ein Array von { fieldName, oldValue, newValue }.
-        function computeEntryChanges(oldEntry, title, text, status, role) {
+        function computeEntryChanges(oldEntry, title, text, status, role, extra, measurements) {
             const changes = [];
+            if (measurements !== undefined) {
+                const before = parseMeasures(oldEntry.measurements);
+                parseMeasures(measurements).forEach((m, i) => {
+                    const old = (before[i] && before[i].value) || '';
+                    if (old === m.value) return;
+                    changes.push({ fieldName: 'Messwert', oldValue: old, newValue: `${m.name}: ${old || '(leer)'} → ${m.value || '(leer)'} ${m.unit}`.trim() });
+                });
+            }
+            if (extra !== undefined && (oldEntry.extra_text || '') !== extra) {
+                changes.push({ fieldName: 'Zusatztext', oldValue: oldEntry.extra_text || '', newValue: extra });
+            }
             if ((oldEntry.title || '') !== (title || '')) {
                 changes.push({ fieldName: 'Titel', oldValue: oldEntry.title, newValue: title });
             }
@@ -12037,7 +12428,7 @@
             const status = document.getElementById('edit_status').value;
             const role = document.getElementById('edit_role_master').checked ? 'master'
                 : (document.getElementById('edit_role_slave').checked ? 'slave' : null);
-            return computeEntryChanges(entry, title, text, status, role).length > 0;
+            return computeEntryChanges(entry, title, text, status, role, readEditExtra(), readEditMeasures()).length > 0;
         }
 
         // `proceedFn` wird sofort ausgefuehrt, wenn nichts Ungespeichertes vorliegt.
@@ -12114,7 +12505,7 @@
             // angestossen werden.
             if (!saved) return;
             if (pendingLeaveIncludesTemplate) {
-                await exportTemplate();
+                await saveTemplate({ askNext: false });
                 // Abgebrochen oder unvollstaendig: hierbleiben und den Entwurf zeigen
                 if (hasUnsavedTemplate()) { openTemplateEditor(); return; }
             }
@@ -12184,7 +12575,21 @@
                     : (document.getElementById('edit_role_slave').checked ? 'slave' : null);
 
                 const oldEntry = currentDataset.eintraege[entryIndex];
-                const changes = computeEntryChanges(oldEntry, title, text, status, role);
+                const extra_text = readEditExtra();
+                const measurements = readEditMeasures();
+                const changes = computeEntryChanges(oldEntry, title, text, status, role, extra_text, measurements);
+                const invalid = parseMeasures(measurements).find(m => isBadNumber(m.value));
+                if (invalid) {
+                    showToast(`Messwert „${invalid.name}“: „${invalid.value}“ ist keine Zahl.`);
+                    return false;
+                }
+
+                const missing = findMissingDetailField();
+                if (missing) {
+                    showToast(`Bitte das Pflichtfeld „${detailName(missing)}“ ausfüllen.`);
+                    document.getElementById(DETAIL_FIELD_IDS[missing]).focus();
+                    return false;
+                }
 
                 const username = resolveIdentity();
 
@@ -12192,8 +12597,9 @@
                 // stimmt er beim Speichern nicht mehr mit der Datenbank überein, hat
                 // zwischenzeitlich jemand anderes gespeichert (siehe updateEntry in db.js).
                 const expectedUpdatedAt = currentDataset.eintraege[entryIndex].updated_at;
+                if (status !== oldEntry.status && !await confirmMeasuresBeforeDone(measurements, status)) return false;
 
-                const result = await window.electronAPI.db.updateEntry({ id, title, text, status, role, expectedUpdatedAt });
+                const result = await window.electronAPI.db.updateEntry({ id, title, text, extra_text, measurements, status, role, expectedUpdatedAt });
                 if (!result.success) {
                     showToast(result.error);
                     return false;
@@ -12202,13 +12608,18 @@
                 if (result.data.conflict) {
                     if (result.data.deleted) {
                         showToast("Dieser Arbeitsschritt wurde inzwischen von einem anderen Nutzer gelöscht.");
-                        currentDataset.eintraege.splice(entryIndex, 1);
+                        currentDataset.eintraege = currentDataset.eintraege.filter(e => e.id !== id);
                         renderList();
                         document.getElementById('noSelectionOverlay').classList.remove('hidden');
                         return false;
                     }
 
-                    pendingConflict = { id, title, text, status, role, changes, username, current: result.data.current };
+                    pendingConflict = { id, title, text, extra_text, measurements, status, role, changes, username, current: result.data.current };
+                    document.getElementById('conflictExtraRow').classList.toggle('hidden', !detailFields.extra.enabled);
+                    document.getElementById('conflictExtraText').textContent = result.data.current.extra_text || '(leer)';
+                    const theirs = parseMeasures(result.data.current.measurements);
+                    document.getElementById('conflictMeasureRow').classList.toggle('hidden', !theirs.length);
+                    document.getElementById('conflictMeasureText').textContent = theirs.map(m => `${m.name}: ${m.value || '(leer)'} ${m.unit}`).join(', ');
                     document.getElementById('conflictTitleText').textContent = result.data.current.title || '(leer)';
                     document.getElementById('conflictTextText').textContent = result.data.current.text || '(leer)';
                     document.getElementById('conflictStatusText').textContent = result.data.current.status;
@@ -12241,6 +12652,9 @@
                 }
             }
 
+            // Neu suchen: waehrend einer Rueckfrage kann das Polling die Liste geaendert haben
+            entryIndex = currentDataset.eintraege.findIndex(e => e.id === id);
+            if (entryIndex === -1) return;
             currentDataset.eintraege[entryIndex] = { ...currentDataset.eintraege[entryIndex], ...updatedEntry };
             currentDataset.eintraege[entryIndex]._isNew = false; // Speichern beendet die Neuanlage-Freigabe
             applyTitleFieldLock(currentDataset.eintraege[entryIndex]);
@@ -12267,11 +12681,11 @@
             document.getElementById('editConflictModal').classList.add('hidden');
             if (!pendingConflict) return;
 
-            const { id, title, text, status, role, changes, username, current } = pendingConflict;
+            const { id, title, text, extra_text, measurements, status, role, changes, username, current } = pendingConflict;
             pendingConflict = null;
 
             const result = await window.electronAPI.db.updateEntry({
-                id, title, text, status, role, expectedUpdatedAt: current.updated_at
+                id, title, text, extra_text, measurements, status, role, expectedUpdatedAt: current.updated_at
             });
             if (!result.success) {
                 showToast(result.error);
@@ -12558,7 +12972,8 @@
             const text = document.getElementById('reuseEntriesBannerText');
             if (reuseEntriesMode) {
                 banner.classList.remove('hidden');
-                const vorlage = selectedTemplateName ? `„${selectedTemplateName.replace(/\.[^/.]+$/, '')}“` : 'die Vorlage';
+                const selected = importTemplates.find(t => t.id === selectedTemplateId);
+                const vorlage = selected ? `„${selected.name}“` : 'die Vorlage';
                 text.textContent = `Modus "weitere Anlage" aktiv: Die Stammdaten bleiben stehen. Für den nächsten Datensatz die Kennung eingeben und ${vorlage} erneut importieren (${reuseEntriesList.length} Arbeitsschritt(e)).`;
             } else {
                 banner.classList.add('hidden');
@@ -12574,56 +12989,58 @@
         }
 
         // ==========================================
-        // VORLAGEN (Vorlagen-Ordner, seit 3.37.0)
+        // VORLAGEN (seit 4.4.0 in der Datenbank)
         // ==========================================
-        // Vorlage aus dem zentral eingestellten Vorlagen-Ordner - seit 3.39.0 der
-        // einzige Weg, Arbeitsschritte (und damit neue Eintraege) anzulegen. Der
-        // Inhalt laeuft durch startImportFromText (Auswertung + Hinweis-Fenster).
+        // Die Auswahl im Import-Fenster ist seit 3.39.0 der einzige Weg,
+        // Arbeitsschritte (und damit neue Eintraege) anzulegen. Der Inhalt
+        // laeuft durch startImportFromText (Auswertung + Hinweis-Fenster).
         let importTemplates = [];
+        let selectedTemplateId = null;
 
-        function applyTemplatesDirUI(dir) {
-            document.getElementById('admin_templates_dir').value = dir || '';
-            document.getElementById('clearTemplatesDirBtn').classList.toggle('hidden', !dir);
-        }
-
-        let selectedTemplateName = '';
-
-        // Zeichnet die Vorlagen-Liste (Klick = auswaehlen, Doppelklick/Enter =
-        // direkt importieren). Namen nur per textContent - Dateinamen kommen
-        // vom Netzlaufwerk und werden nie als HTML eingesetzt.
-        function renderTemplateList() {
-            const list = document.getElementById('admin_template_list');
-            list.innerHTML = '';
+        // Eine Zeile je Vorlage, fuer Import- und Verwaltungsliste. Namen nur per
+        // textContent - sie werden nie als HTML eingesetzt.
+        function fillTemplateList(listId, activeId, onPick, onRun) {
+            const list = document.getElementById(listId);
+            list.textContent = '';
             importTemplates.forEach(t => {
                 const li = document.createElement('li');
-                const selected = t.name === selectedTemplateName;
+                const selected = t.id === activeId;
                 li.className = 'px-3 py-2 cursor-pointer truncate transition '
                     + (selected ? 'bg-indigo-50 text-indigo-700 font-medium' : 'text-gray-700 hover:bg-gray-50');
                 li.setAttribute('role', 'option');
                 li.setAttribute('aria-selected', selected ? 'true' : 'false');
                 li.tabIndex = 0;
                 li.title = t.name;
-                li.textContent = t.name.replace(/\.[^/.]+$/, '');
-                li.onclick = () => selectTemplate(t.name);
-                li.ondblclick = () => { selectTemplate(t.name); importSelectedTemplate(); };
+                li.textContent = t.name;
+                li.onclick = () => onPick(t.id);
+                if (onRun) li.ondblclick = () => onRun(t.id);
                 li.onkeydown = (e) => {
-                    if (e.key === 'Enter') { selectTemplate(t.name); importSelectedTemplate(); }
-                    else if (e.key === ' ') { e.preventDefault(); selectTemplate(t.name); }
+                    if (e.key === 'Enter') (onRun || onPick)(t.id);
+                    else if (e.key === ' ') { e.preventDefault(); onPick(t.id); }
                 };
                 list.appendChild(li);
             });
         }
 
-        function selectTemplate(name) {
-            selectedTemplateName = name;
+        // Import-Liste: Klick = auswaehlen, Doppelklick/Enter = direkt importieren
+        function renderTemplateList() {
+            fillTemplateList('admin_template_list', selectedTemplateId, selectTemplate,
+                id => { selectTemplate(id); importSelectedTemplate(); });
+            fillTemplateList('tpl_saved_list', editorTemplateId, loadTemplateIntoEditor);
+            const deleteBtn = document.getElementById('tpl_delete_btn');
+            const stored = importTemplates.some(t => t.id === editorTemplateId);
+            deleteBtn.disabled = !stored;
+            deleteBtn.classList.toggle('opacity-50', !stored);
+        }
+
+        function selectTemplate(id) {
+            selectedTemplateId = id;
             renderTemplateList();
             updateTemplateImportButton();
         }
 
         async function loadImportTemplates() {
             const info = document.getElementById('admin_templates_info');
-            const previous = selectedTemplateName;
-            importTemplates = [];
             let result;
             try {
                 result = await window.electronAPI.templates.list();
@@ -12631,37 +13048,33 @@
                 result = { success: false, error: err.message };
             }
             if (result.success) {
-                applyTemplatesDirUI(result.data.dir);
-                importTemplates = result.data.templates || [];
-                info.textContent = !result.data.dir
-                    ? 'Kein Vorlagen-Ordner eingestellt (Einstellungen, Karte „Datenbank“).'
-                    : (importTemplates.length ? `${importTemplates.length} ${importTemplates.length === 1 ? 'Vorlage' : 'Vorlagen'}` : 'Keine .txt/.csv-Dateien im Ordner.');
-                info.title = result.data.dir || '';
+                importTemplates = result.data || [];
+                info.textContent = importTemplates.length
+                    ? `${importTemplates.length} ${importTemplates.length === 1 ? 'Vorlage' : 'Vorlagen'}`
+                    : 'Noch keine Vorlagen („Vorlagen verwalten“).';
             } else {
-                info.textContent = result.error || 'Vorlagen konnten nicht eingelesen werden.';
+                importTemplates = [];
+                info.textContent = result.error || 'Vorlagen konnten nicht geladen werden.';
             }
             // Auswahl beibehalten, solange es die Vorlage noch gibt
-            selectedTemplateName = previous && importTemplates.some(t => t.name === previous) ? previous : '';
+            if (!importTemplates.some(t => t.id === selectedTemplateId)) selectedTemplateId = null;
             renderTemplateList();
-            // Die Liste bleibt immer sichtbar (einziger Import-Weg); ohne Ordner
-            // erklaert der Hinweis darunter, wo er eingestellt wird.
             updateTemplateImportButton();
         }
 
         function updateTemplateImportButton() {
             const btn = document.getElementById('admin_template_import_btn');
-            const enabled = !!selectedTemplateName;
+            const enabled = selectedTemplateId !== null;
             btn.disabled = !enabled;
             btn.classList.toggle('opacity-50', !enabled);
         }
 
         async function importSelectedTemplate() {
-            const name = selectedTemplateName;
-            if (!name) return;
-            const result = await window.electronAPI.templates.read(name);
+            if (selectedTemplateId === null) return;
+            const result = await window.electronAPI.templates.read(selectedTemplateId);
             if (!result.success) {
                 showToast(result.error);
-                loadImportTemplates(); // z.B. inzwischen geloescht/umbenannt
+                loadImportTemplates(); // z.B. inzwischen geloescht
                 return;
             }
             startImportFromText(result.data.content, result.data.name);
@@ -12671,21 +13084,91 @@
         // Steht diese Zeile in einer Datei, sind im Detailtext "\n" Zeilenumbrueche und
         // "\\" ein Backslash. Dateien ohne sie werden unveraendert gelesen.
         const TEMPLATE_MULTILINE_MARK = '# Mehrzeilig: \\n im Detailtext ist ein Zeilenumbruch';
+        // Steht diese Zeile in einer Datei, ist die LETZTE Spalte das Zusatzfeld ("\s" =
+        // Semikolon, "\n" und "\\" wie oben). Ohne sie gilt das bisherige Format.
+        const TEMPLATE_EXTRA_MARK = '# Zusatzfeld: letzte Spalte, \\s ist ein Semikolon';
+        // Steht diese Zeile in einer Datei, beschreiben Zeilen "@M;Name;Einheit;Min;Max"
+        // die Messwerte des Schritts davor.
+        const TEMPLATE_MEASURE_MARK = '# Messwerte: Zeilen mit @M gehoeren zum Schritt davor';
         // Der Entwurf bleibt beim Schliessen des Fensters stehen, nach dem Speichern wird geleert.
         let templateSteps = [];
         let templateEditIndex = -1;
-        let templateDirty = false; // ungespeicherter Entwurf
+        let templateSaved = { name: '', steps: [] }; // gespeicherter Stand zum Vergleich
+        let editorTemplateId = null; // geladene Vorlage (Markierung in der Liste, Loeschen)
+        let templateConfirmResolve = null;
+
+        // Antwort: true, false (Abbrechen) oder 'discard' (dritter Knopf, nur mit discardLabel)
+        function askTemplateConfirm(text, okLabel, cancelLabel = 'Abbrechen', discardLabel = '') {
+            answerTemplateConfirm(false); // eine noch offene Rueckfrage gilt als abgelehnt
+            const discard = document.getElementById('templateConfirmDiscard');
+            discard.textContent = discardLabel;
+            discard.classList.toggle('hidden', !discardLabel);
+            document.getElementById('templateConfirmText').textContent = text;
+            document.getElementById('templateConfirmOk').textContent = okLabel;
+            document.getElementById('templateConfirmCancel').textContent = cancelLabel;
+            document.getElementById('templateConfirmModal').classList.remove('hidden');
+            document.getElementById('templateConfirmCancel').focus();
+            return new Promise(resolve => { templateConfirmResolve = resolve; });
+        }
+
+        function answerTemplateConfirm(answer) {
+            document.getElementById('templateConfirmModal').classList.add('hidden');
+            const resolve = templateConfirmResolve;
+            templateConfirmResolve = null;
+            if (resolve) resolve(answer);
+        }
 
         function openTemplateEditor() {
             if (!isAdminLevelActive) return;
             document.getElementById('templateEditorModal').classList.remove('hidden');
             fillTemplateStatusSelect();
             renderTemplateSteps();
+            loadImportTemplates(); // Liste frisch, andere Nutzer aendern sie mit
             setTimeout(() => document.getElementById(document.getElementById('tpl_name').value ? 'tpl_title' : 'tpl_name').focus(), 50);
         }
 
         function closeTemplateEditor() {
+            answerTemplateConfirm(false);
             document.getElementById('templateEditorModal').classList.add('hidden');
+        }
+
+        // Schliessen ueber das X: Ungespeichertes erst speichern oder verwerfen
+        async function requestCloseTemplateEditor() {
+            if (hasUnsavedTemplate()) {
+                const answer = await askTemplateConfirm('Die Vorlage ist noch nicht gespeichert.', 'Speichern', 'Abbrechen', 'Verwerfen');
+                if (!answer) return;
+                if (answer === 'discard') emptyTemplateEditor();
+                else if (!await saveTemplate({ askNext: false })) return;
+            }
+            closeTemplateEditor();
+        }
+
+        function markTemplateSaved() {
+            templateSaved = { name: document.getElementById('tpl_name').value.trim(), steps: templateSteps.map(s => JSON.stringify(s)) };
+            renderTemplateSteps();
+        }
+
+        function hasTemplateChanges() {
+            return document.getElementById('tpl_name').value.trim() !== templateSaved.name
+                || templateSteps.length !== templateSaved.steps.length
+                || templateSteps.some((s, i) => JSON.stringify(s) !== templateSaved.steps[i]);
+        }
+
+        // Oranger Rahmen um alles, was vom gespeicherten Stand abweicht
+        function updateTemplateDirtyMarks() {
+            const byId = id => document.getElementById(id);
+            const mark = (el, dirty) => el.classList.toggle('field-changed', dirty);
+            mark(byId('tpl_name'), byId('tpl_name').value.trim() !== templateSaved.name);
+            const step = templateSteps[templateEditIndex];
+            ['title', 'extra', 'text', 'minutes', 'role', 'status'].forEach(key => {
+                const field = byId(`tpl_${key}`);
+                const before = step ? String((key === 'minutes' ? step.minutes || '' : step[key])) : '';
+                // Neuer Schritt: Status hat immer einen Vorgabewert
+                mark(field, (!!step || key !== 'status') && field.value !== before);
+            });
+            mark(byId('tpl_measure_box'), readTemplateMeasures() !== (step ? step.measures : ''));
+            [...byId('tpl_list').children].forEach((li, i) => mark(li, !!templateSteps[i] && JSON.stringify(templateSteps[i]) !== templateSaved.steps[i]));
+            byId('tpl_save_btn').classList.toggle('dirty-save-btn', hasUnsavedTemplate());
         }
 
         // Nur Status, die fuer die gewaehlte Art (Master/Slave/Normal) freigegeben sind
@@ -12698,10 +13181,66 @@
             select.value = names.includes(previous) ? previous : (names.includes('Offen') ? 'Offen' : (names[0] || ''));
         }
 
+        function addTemplateMeasureRow(measure = {}) {
+            const list = document.getElementById('tpl_measure_list');
+            if (list.children.length >= MAX_MEASUREMENTS) return;
+            const row = document.createElement('div');
+            row.className = 'flex gap-2 mb-1';
+            [['name', 'Bezeichnung', 40, ''], ['unit', 'Einheit', 15, '5rem'], ['min', 'Min', 20, '5rem'], ['max', 'Max', 20, '5rem']].forEach(([key, label, length, width]) => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.maxLength = length;
+                input.autocomplete = 'off';
+                input.placeholder = label;
+                input.setAttribute('aria-label', label);
+                input.dataset.measure = key;
+                input.value = measure[key] || '';
+                input.className = 'border border-gray-300 rounded px-2 py-1 text-sm focus:ring-2 focus:ring-indigo-500 outline-none' + (width ? '' : ' flex-1');
+                input.style.cssText = width ? `width:${width};` : 'min-width:0;';
+                row.appendChild(input);
+            });
+            const remove = document.createElement('button');
+            remove.type = 'button';
+            remove.textContent = '✕';
+            remove.title = 'Messwert entfernen';
+            remove.className = 'px-2 text-gray-400 hover:text-gray-700';
+            remove.onclick = () => { row.remove(); updateTemplateMeasureButton(); updateTemplateDirtyMarks(); };
+            row.appendChild(remove);
+            list.appendChild(row);
+            updateTemplateMeasureButton();
+        }
+
+        function updateTemplateMeasureButton() {
+            document.getElementById('tpl_measure_add').classList.toggle('hidden', document.getElementById('tpl_measure_list').children.length >= MAX_MEASUREMENTS);
+        }
+
+        function fillTemplateMeasures(stored) {
+            document.getElementById('tpl_measure_list').textContent = '';
+            parseMeasures(stored).forEach(addTemplateMeasureRow);
+            updateTemplateMeasureButton();
+        }
+
+        function readTemplateMeasures() {
+            return measureString([...document.getElementById('tpl_measure_list').children].map(row =>
+                Object.fromEntries([...row.querySelectorAll('input')].map(input => [input.dataset.measure, input.value.replace(/;/g, ',')]))));
+        }
+
+        // Fehlertext oder '' - leere Zeilen zaehlen nicht
+        function checkTemplateMeasures(stored) {
+            for (const m of parseMeasures(stored)) {
+                if (!m.name) return 'Jeder Messwert braucht eine Bezeichnung.';
+                const wrong = [m.min, m.max].find(isBadNumber);
+                if (wrong) return `Messwert „${m.name}“: „${wrong}“ ist keine Zahl.`;
+                if (m.min && m.max && measureNumber(m.min) > measureNumber(m.max)) return `Messwert „${m.name}“: Min ist größer als Max.`;
+            }
+            return '';
+        }
+
         function resetTemplateForm() {
             templateEditIndex = -1;
-            ['tpl_title', 'tpl_text', 'tpl_minutes', 'tpl_role', 'tpl_status'].forEach(id => { document.getElementById(id).value = ''; });
+            ['tpl_title', 'tpl_extra', 'tpl_text', 'tpl_minutes', 'tpl_role', 'tpl_status'].forEach(id => { document.getElementById(id).value = ''; });
             fillTemplateStatusSelect();
+            fillTemplateMeasures('');
             document.getElementById('tpl_add_btn').textContent = 'Schritt hinzufügen';
             document.getElementById('tpl_cancel_btn').classList.add('hidden');
             renderTemplateSteps();
@@ -12711,21 +13250,25 @@
             const byId = id => document.getElementById(id);
             // ";" trennt in der Datei die Felder, "#" und "//" beginnen Kommentarzeilen
             const title = byId('tpl_title').value.replace(/;/g, ',').trim();
-            if (!title || title.startsWith('#') || title.startsWith('//')) {
+            if (!title || title.startsWith('#') || title.startsWith('//') || title === '@M') {
                 showToast(title ? 'Der Titel darf nicht mit „#“ oder „//“ beginnen.' : 'Bitte einen Titel eingeben.');
                 byId('tpl_title').focus();
                 return;
             }
+            const measures = readTemplateMeasures();
+            const problem = checkTemplateMeasures(measures);
+            if (problem) { showToast(problem); return; }
             const step = {
                 title,
                 text: byId('tpl_text').value.replace(/\r\n?/g, '\n').trim(),
+                extra: byId('tpl_extra').value.replace(/\r\n?/g, '\n').trim(),
                 status: byId('tpl_status').value,
                 minutes: Math.max(0, Math.round(Number(byId('tpl_minutes').value) || 0)),
-                role: byId('tpl_role').value
+                role: byId('tpl_role').value,
+                measures
             };
             if (templateEditIndex < 0) templateSteps.push(step);
             else templateSteps[templateEditIndex] = step;
-            templateDirty = true;
             resetTemplateForm();
             byId('tpl_list').scrollTop = byId('tpl_list').scrollHeight;
             byId('tpl_title').focus();
@@ -12737,10 +13280,12 @@
             setTemplateEditIndex(index);
             byId('tpl_title').value = step.title;
             byId('tpl_text').value = step.text;
+            byId('tpl_extra').value = step.extra;
             byId('tpl_minutes').value = step.minutes || '';
             byId('tpl_role').value = step.role;
             fillTemplateStatusSelect(step.status); // vorhandenen Status nicht verlieren
             byId('tpl_status').value = step.status;
+            fillTemplateMeasures(step.measures);
             byId('tpl_cancel_btn').classList.remove('hidden');
             renderTemplateSteps();
             byId('tpl_title').focus();
@@ -12750,7 +13295,6 @@
             const target = index + offset;
             if (target < 0 || target >= templateSteps.length) return;
             [templateSteps[index], templateSteps[target]] = [templateSteps[target], templateSteps[index]];
-            templateDirty = true;
             // Eingaben im Formular bleiben stehen, ein bearbeiteter Schritt wandert mit
             if (templateEditIndex === index) setTemplateEditIndex(target);
             else if (templateEditIndex === target) setTemplateEditIndex(index);
@@ -12759,7 +13303,6 @@
 
         function removeTemplateStep(index) {
             templateSteps.splice(index, 1);
-            templateDirty = true;
             if (templateEditIndex === index) { resetTemplateForm(); return; }
             if (templateEditIndex > index) setTemplateEditIndex(templateEditIndex - 1);
             renderTemplateSteps();
@@ -12774,15 +13317,15 @@
         function hasPendingTemplateInput() {
             const value = id => document.getElementById(id).value;
             const step = templateSteps[templateEditIndex];
-            if (!step) return ['tpl_title', 'tpl_text', 'tpl_minutes'].some(id => value(id).trim() !== '');
-            return value('tpl_title') !== step.title || value('tpl_text') !== step.text || value('tpl_minutes') !== String(step.minutes || '')
+            if (!step) return !!readTemplateMeasures() || ['tpl_title', 'tpl_extra', 'tpl_text', 'tpl_minutes'].some(id => value(id).trim() !== '');
+            return readTemplateMeasures() !== step.measures || value('tpl_title') !== step.title || value('tpl_text') !== step.text || value('tpl_extra') !== step.extra || value('tpl_minutes') !== String(step.minutes || '')
                 || value('tpl_role') !== step.role || value('tpl_status') !== step.status;
         }
 
         // Ginge beim Schliessen, Abmelden oder Update etwas verloren?
         function hasUnsavedTemplate() {
             return hasPendingTemplateInput()
-                || (templateDirty && (templateSteps.length > 0 || document.getElementById('tpl_name').value.trim() !== ''));
+                || (hasTemplateChanges() && (templateSteps.length > 0 || document.getElementById('tpl_name').value.trim() !== ''));
         }
 
         function renderTemplateSteps() {
@@ -12808,7 +13351,7 @@
                     return b;
                 };
                 const main = button(`${index + 1}. ${step.title}`, 'Bearbeiten', () => editTemplateStep(index), 'flex-1 min-w-0 text-left truncate text-gray-700 py-1');
-                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : '')].filter(Boolean).join(' · ');
+                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : ''), step.measures ? `${parseMeasures(step.measures).length} Messwert(e)` : ''].filter(Boolean).join(' · ');
                 const meta = document.createElement('span');
                 meta.className = 'ml-2 text-xs text-gray-400';
                 meta.textContent = info;
@@ -12818,33 +13361,67 @@
                 button('✕', 'Schritt entfernen', () => removeTemplateStep(index));
                 list.appendChild(li);
             });
+            updateTemplateDirtyMarks();
         }
 
-        // Ein ungespeicherter Entwurf wird erst beim zweiten Klick ersetzt
-        let templateOpenTimer = null;
-        async function openTemplateFile() {
-            const button = document.getElementById('tpl_open_btn');
-            const confirmed = templateOpenTimer !== null;
-            clearTimeout(templateOpenTimer);
-            templateOpenTimer = null;
-            const label = text => { button.lastChild.textContent = ` ${text}`; };
-            label('Datei öffnen');
-            if ((templateDirty || hasPendingTemplateInput()) && !confirmed) {
-                label('Entwurf verwerfen?');
-                templateOpenTimer = setTimeout(() => { templateOpenTimer = null; label('Datei öffnen'); }, 4000);
-                return;
+        // Gespeicherte Vorlage zum Aendern oder Kopieren in die Felder laden
+        async function loadTemplateIntoEditor(id) {
+            if (hasUnsavedTemplate()) {
+                if (!await askTemplateConfirm('Die Änderungen in den Feldern sind noch nicht gespeichert.', 'Verwerfen')) return;
             }
-            const result = await window.electronAPI.templates.open();
-            if (result.canceled) return;
-            if (!result.success) { showToast(result.error); return; }
+            const result = await window.electronAPI.templates.read(id);
+            if (!result.success) { showToast(result.error); loadImportTemplates(); return; }
             const entries = parseTemplateText(result.data.content);
-            if (!entries.length) { showToast('In der Datei stehen keine Arbeitsschritte.'); return; }
             const statusName = value => (statusOptions.find(s => s.name.toLowerCase() === value.toLowerCase()) || { name: value }).name;
-            templateSteps = entries.map(e => ({ title: e.title.replace(/;/g, ','), text: e.text, status: statusName(e.status), minutes: e.target_minutes, role: e.role || '' }));
-            document.getElementById('tpl_name').value = result.data.name.replace(/\.[^/.]+$/, '');
-            templateDirty = false;
+            templateSteps = entries.map(e => ({ title: e.title.replace(/;/g, ','), text: e.text, extra: e.extra_text || '', status: statusName(e.status), minutes: e.target_minutes, role: e.role || '', measures: e.measurements || '' }));
+            document.getElementById('tpl_name').value = result.data.name;
+            editorTemplateId = result.data.id;
             resetTemplateForm();
+            markTemplateSaved();
+            renderTemplateList();
             document.getElementById('tpl_list').scrollTop = 0;
+        }
+
+        async function deleteCurrentTemplate() {
+            const template = importTemplates.find(t => t.id === editorTemplateId);
+            if (!template) return;
+            if (!await askTemplateConfirm(`Vorlage „${template.name}“ wirklich löschen?\nBereits angelegte Datensätze bleiben unverändert.`, 'Löschen')) return;
+            const result = await window.electronAPI.templates.delete(template.id);
+            if (!result.success) { showToast(result.error); return; }
+            emptyTemplateEditor();
+            showToast('Vorlage gelöscht.');
+            await loadImportTemplates();
+        }
+
+        // TXT/CSV-Dateien (auch die frueheren Vorlagen-Dateien) in die Datenbank uebernehmen
+        async function importTemplateFiles() {
+            const picked = await window.electronAPI.templates.pickFiles();
+            if (picked.canceled) return;
+            if (!picked.success) { showToast(picked.error); return; }
+            const { files, failed } = picked.data;
+            const skipped = [...failed];
+            const existing = [];
+            let saved = 0;
+            const store = async (file, overwrite) => {
+                const result = await window.electronAPI.templates.save({ name: file.name, content: file.content, overwrite });
+                if (!result.success) skipped.push(file.name);
+                else if (result.data.exists) existing.push(file);
+                else saved++;
+            };
+            for (const file of files) {
+                if (parseTemplateText(file.content).length) await store(file, false);
+                else skipped.push(file.name);
+            }
+            if (existing.length) {
+                const names = existing.slice(0, 10).map(f => `„${f.name}“`).join(', ') + (existing.length > 10 ? ` und ${existing.length - 10} weitere` : '');
+                if (await askTemplateConfirm(`Diese Vorlagen gibt es schon:\n${names}\n\nMit den eingelesenen Dateien überschreiben?`, 'Überschreiben', 'Überspringen')) {
+                    for (const file of existing.splice(0)) await store(file, true);
+                }
+            }
+            showToast(`${saved} ${saved === 1 ? 'Vorlage' : 'Vorlagen'} eingelesen.`
+                + (existing.length ? ` ${existing.length} übersprungen (schon vorhanden).` : '')
+                + (skipped.length ? ` Nicht eingelesen: ${skipped.join(', ')}` : ''));
+            await loadImportTemplates();
         }
 
         // Zweiter Klick bestaetigt
@@ -12865,31 +13442,71 @@
 
         function emptyTemplateEditor() {
             templateSteps = [];
-            templateDirty = false;
+            editorTemplateId = null;
             document.getElementById('tpl_name').value = '';
             resetTemplateForm();
+            markTemplateSaved();
+            renderTemplateList();
         }
 
-        async function exportTemplate() {
+        // Name und Inhalt aus den Feldern, null (mit Hinweis) solange etwas fehlt
+        function readTemplateEditor() {
             const name = document.getElementById('tpl_name').value.trim();
-            if (!name) { showToast('Bitte einen Namen für die Vorlage eingeben.'); document.getElementById('tpl_name').focus(); return; }
+            if (!name) { showToast('Bitte einen Namen für die Vorlage eingeben.'); document.getElementById('tpl_name').focus(); return null; }
             // Angefangenen oder geaenderten Schritt nicht stillschweigend weglassen
-            if (templateEditIndex >= 0) { showToast('Bitte den Schritt zuerst übernehmen oder abbrechen.'); return; }
+            if (templateEditIndex >= 0) { showToast('Bitte den Schritt zuerst übernehmen oder abbrechen.'); return null; }
             if (hasPendingTemplateInput()) {
                 showToast('Der Schritt im Formular ist noch nicht hinzugefügt.');
-                return;
+                return null;
             }
-            if (!templateSteps.length) { showToast('Bitte mindestens einen Arbeitsschritt hinzufügen.'); return; }
+            if (!templateSteps.length) { showToast('Bitte mindestens einen Arbeitsschritt hinzufügen.'); return null; }
             const encode = text => text.replace(/\\/g, '\\\\').replace(/\n/g, '\\n');
-            const lines = [TEMPLATE_MULTILINE_MARK, '# Titel;Detailtext;Status;Sollzeit;Master/Slave',
-                ...templateSteps.map(s => [s.title, encode(s.text), s.status, s.minutes || '', s.role].join(';'))];
-            const result = await window.electronAPI.templates.save({ name, content: `\uFEFF${lines.join('\r\n')}\r\n` });
-            if (result.canceled) return;
-            if (!result.success) { showToast(result.error); return; }
-            emptyTemplateEditor();
+            // Die Zusatzspalte nur, wenn sie gebraucht wird: sonst bleibt die Datei
+            // auch fuer aeltere Programme und Instanzen lesbar.
+            const withExtra = templateSteps.some(s => s.extra);
+            const withMeasures = templateSteps.some(s => s.measures);
+            const lines = [TEMPLATE_MULTILINE_MARK, ...(withExtra ? [TEMPLATE_EXTRA_MARK] : []), ...(withMeasures ? [TEMPLATE_MEASURE_MARK] : []),
+                `# Titel;Detailtext;Status;Sollzeit;Master/Slave${withExtra ? ';Zusatzfeld' : ''}`,
+                ...templateSteps.flatMap(s => [[s.title, encode(s.text), s.status, s.minutes || '', s.role,
+                    ...(withExtra ? [encode(s.extra).replace(/;/g, '\\s')] : [])].join(';'),
+                    ...parseMeasures(s.measures).map(m => ['@M', m.name, m.unit, m.min, m.max].join(';'))])];
+            return { name, content: `\uFEFF${lines.join('\r\n')}\r\n` };
+        }
+
+        // true = gespeichert. askNext: danach fragen, ob die Felder stehen bleiben sollen
+        // (nicht beim Speichern auf dem Weg nach draussen).
+        async function saveTemplate({ askNext = true } = {}) {
+            const template = readTemplateEditor();
+            if (!template) return false;
+            let result = await window.electronAPI.templates.save({ ...template, overwrite: false });
+            if (result.success && result.data.exists) {
+                if (!await askTemplateConfirm(`Die Vorlage „${result.data.name}“ gibt es schon. Überschreiben?`, 'Überschreiben')) return false;
+                result = await window.electronAPI.templates.save({ ...template, overwrite: true });
+            }
+            if (!result.success) { showToast(result.error); return false; }
+            editorTemplateId = result.data.id;
+            markTemplateSaved();
             showToast('Vorlage gespeichert.');
-            closeTemplateEditor();
             await loadImportTemplates();
+            if (!askNext) return true;
+            const name = document.getElementById('tpl_name');
+            if (await askTemplateConfirm(`Vorlage „${template.name}“ ist gespeichert.\nFelder leeren oder als Grundlage für eine weitere Vorlage verwenden?`, 'Felder leeren', 'Weiterverwenden')) {
+                emptyTemplateEditor();
+                name.focus();
+            } else {
+                name.focus();
+                name.select(); // neuen Namen gleich eintippen
+            }
+            return true;
+        }
+
+        // TXT fuer andere Instanzen oder Abteilungen - aendert nichts in der Datenbank
+        async function exportTemplate() {
+            const template = readTemplateEditor();
+            if (!template) return;
+            const result = await window.electronAPI.templates.export(template);
+            if (result.canceled) return;
+            showToast(result.success ? 'Vorlage exportiert.' : result.error);
         }
 
         async function exportDatabaseCsv() {
@@ -12908,27 +13525,6 @@
                 msg += d.attachmentsMissing ? `, ${d.attachmentsMissing} nicht gefunden.` : '.';
             }
             showToast(msg);
-        }
-
-        async function chooseTemplatesDir() {
-            const result = await window.electronAPI.templates.chooseDir();
-            if (result.canceled) return;
-            if (!result.success) {
-                showToast(result.error);
-                return;
-            }
-            showToast('Vorlagen-Ordner gespeichert.');
-            await loadImportTemplates();
-        }
-
-        async function clearTemplatesDir() {
-            const result = await window.electronAPI.templates.clearDir();
-            if (!result.success) {
-                showToast(result.error);
-                return;
-            }
-            showToast('Vorlagen-Ordner entfernt.');
-            await loadImportTemplates();
         }
 
         // Zeilen einer Vorlage auswerten (Import und Vorlagen-Editor)
@@ -12968,6 +13564,8 @@
                 };
 
                 const multiline = lines.some(l => l.trim() === TEMPLATE_MULTILINE_MARK);
+                const hasExtraColumn = lines.some(l => l.trim() === TEMPLATE_EXTRA_MARK);
+                const hasMeasureLines = lines.some(l => l.trim() === TEMPLATE_MEASURE_MARK);
 
                 lines.forEach((line) => {
                     let trimmedLine = line.trim();
@@ -12978,6 +13576,18 @@
                     // Damit lassen sich TXT/CSV-Dateien mit Erklaerungen oder
                     // temporaer auskommentierten Zeilen versehen.
                     if (trimmedLine.startsWith('#') || trimmedLine.startsWith('//')) return;
+
+                    if (hasMeasureLines && trimmedLine.startsWith('@M;')) {
+                        const [, name, unit, min, max] = trimmedLine.split(';');
+                        const entry = parsedEntries[parsedEntries.length - 1];
+                        const list = entry ? parseMeasures(entry.measurements) : [];
+                        // Von Hand verbogene Angaben duerfen den Import nicht verhindern
+                        const number = v => (measureNumber(v) === null ? '' : v.trim());
+                        if (entry && (name || '').trim() && list.length < MAX_MEASUREMENTS) {
+                            entry.measurements = measureString([...list, { name: name.slice(0, 40), unit: (unit || '').slice(0, 15), min: number(min), max: number(max), value: '' }]);
+                        }
+                        return;
+                    }
 
                     // Kopfzeile ignorieren (alte wie neue Variante der Beschriftung)
                     const normalizedLine = trimmedLine.toLowerCase().replace(/\s/g, '');
@@ -12993,9 +13603,16 @@
                     let statusRaw = "";
                     let sollzeitRaw = "";
                     let roleRaw = "";
+                    let extraText = "";
 
                     if (sep) {
                         const parts = trimmedLine.split(sep);
+                        // Zusatzfeld zuerst abtrennen. Kuerzere (von Hand ergaenzte)
+                        // Zeilen haben keins.
+                        if (hasExtraColumn && parts.length >= 6) {
+                            extraText = parts.pop().trim()
+                                .replace(/\\([ns\\])/g, (all, c) => (c === 'n' ? '\n' : (c === 's' ? ';' : '\\')));
+                        }
                         title = (parts[0] || '').trim();
 
                         // Von HINTEN her abtrennen, aber nur, was auch wirklich
@@ -13030,8 +13647,13 @@
 
                         if (end >= 3) {
                             const statusCandidate = (parts[end - 1] || '').trim();
+                            // Dateien aus dem Programm haben die Statusspalte immer: ein hier
+                            // unbekannter Status (umbenannt, andere Abteilung) wird zu "Offen".
+                            const hasStatusColumn = multiline && parts.length >= 5 && end === parts.length - 2;
                             if (statusCandidate === '' || isKnownStatusName(statusCandidate)) {
                                 statusRaw = statusCandidate;
+                                end--;
+                            } else if (hasStatusColumn) {
                                 end--;
                             }
                         }
@@ -13050,7 +13672,9 @@
                     if (isNaN(targetMinutes) || targetMinutes < 0) targetMinutes = 0;
 
                     if (title) {
-                        parsedEntries.push({ title: title, text: detailText, status: status, target_minutes: targetMinutes, role: roleRaw || null });
+                        const entry = { title: title, text: detailText, status: status, target_minutes: targetMinutes, role: roleRaw || null };
+                        if (extraText) entry.extra_text = extraText;
+                        parsedEntries.push(entry);
                     }
                 });
 
@@ -13059,7 +13683,7 @@
 
         // Vorlage importieren: Pflichtfelder pruefen, feld6 aus dem Namen
         // setzen, Zeilen auswerten und Hinweis-Fenster anzeigen.
-        function startImportFromText(content, fileName) {
+        function startImportFromText(content, templateName) {
 
             const targetBc = document.getElementById('admin_barcode').value.trim();
             const feld1 = document.getElementById('admin_feld1').value.trim();
@@ -13079,9 +13703,8 @@
                 return;
             }
 
-            // feld6 wird aus dem Dateinamen übernommen (ohne Dateiendung),
-            // z.B. "Vorlage A.txt" -> "Vorlage A".
-            const feld6 = fileName.replace(/\.[^/.]+$/, '');
+            // feld6 wird aus dem Vorlagennamen übernommen
+            const feld6 = templateName;
             document.getElementById('admin_feld6').value = feld6; // zur Kontrolle sichtbar machen
 
             {

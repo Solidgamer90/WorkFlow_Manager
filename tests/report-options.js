@@ -10,6 +10,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
+// Sonst bleibt Electron nach einem Fehler vor app.whenReady offen stehen
+process.on('uncaughtException', err => { console.error(err); app.exit(1); });
+
 const root = path.join(__dirname, '..');
 const norm = s => s.replace(/\r\n/g, '\n');
 function loadBuilder(text) {
@@ -32,7 +35,8 @@ const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, optio
     .replace(/\.report-logo \{[^}]*\}/, '') // Logo-Groesse gehoert zum neuen, breiteren Logo
     .replace(/\s*\.footer \{[^\n]*/, '').replace(/\s*<p class="footer">[^\n]*?<\/p>/, '').replace(/ · WorkFlow Manager[^<]*(?=<\/p>)/, '') // Version steht seit 4.4.0 oben beim Titel
     .replace('<h1>Arbeitsschrittprotokoll</h1>', '<h1>Workflow Manager - Datensatz-Export</h1>') // Titel seit 4.3.1
-    .replace('<td class="label">Barcode</td>', '<td class="label">Kennung</td>'); // seit 4.3.1
+    .replace('<td class="label">Barcode</td>', '<td class="label">Kennung</td>') // seit 4.3.1
+    .replace('<th>Zusatzfeld 2</th>', '<th>Detaillierter Text</th>'); // Name seit 4.4.0
 const labelCells = html => [...html.matchAll(/<td class="label">([^<]*)<\/td>/g)].map(m => m[1]);
 
 assert.equal(build(current), build(before), 'Standard ohne Optionen muss wie bisher aussehen');

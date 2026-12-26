@@ -287,7 +287,7 @@ app.whenReady().then(async () => {
             return o;`);
         assert.deepEqual(r, {
             ohneAenderung: [false, false],
-            gefragt: [true, true, 'Header Text, Stammdaten Felder'],
+            gefragt: [true, true, 'Header Text, Textfelder'],
             abgebrochen: [false, true, 'Neu', 'Neuer Name'],
             logo: [true, true],
             verworfen: [false, false, true, true],

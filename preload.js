@@ -64,12 +64,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
     changeDataDir: () => ipcRenderer.invoke('settings:changeDataDir'),
     setBarcodeMirrorField: (field) => ipcRenderer.invoke('config:setBarcodeMirrorField', field),
     templates: {
-        chooseDir: () => ipcRenderer.invoke('templates:chooseDir'),
-        clearDir: () => ipcRenderer.invoke('templates:clearDir'),
         list: () => ipcRenderer.invoke('templates:list'),
-        read: (name) => ipcRenderer.invoke('templates:read', name),
+        read: (id) => ipcRenderer.invoke('templates:read', id),
         save: (payload) => ipcRenderer.invoke('templates:save', payload),
-        open: () => ipcRenderer.invoke('templates:open')
+        delete: (id) => ipcRenderer.invoke('templates:delete', id),
+        pickFiles: () => ipcRenderer.invoke('templates:pickFiles'),
+        export: (payload) => ipcRenderer.invoke('templates:export', payload)
     },
     getUiPrefs: () => ipcRenderer.invoke('settings:getUiPrefs'),
     setUiPref: (key, value) => ipcRenderer.invoke('settings:setUiPref', { key, value }),
@@ -134,7 +134,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
         setStatusVisibility: (payload) => ipcRenderer.invoke('db:setStatusVisibility', payload),
         getMasterStatusEntries: () => ipcRenderer.invoke('db:getMasterStatusEntries'),
         getStammdatenFieldSettings: () => ipcRenderer.invoke('db:getStammdatenFieldSettings'),
-        updateStammdatenFieldSettings: (settings) => ipcRenderer.invoke('db:updateStammdatenFieldSettings', settings)
+        updateStammdatenFieldSettings: (settings) => ipcRenderer.invoke('db:updateStammdatenFieldSettings', settings),
+        getDetailFields: () => ipcRenderer.invoke('db:getDetailFields'),
+        updateDetailFields: (fields) => ipcRenderer.invoke('db:updateDetailFields', fields)
     },
 
     trash: {

@@ -29,13 +29,35 @@ app.whenReady().then(async () => {
         const db = dbFunctions.initDatabase(path.join(tmp, 'test.sqlite'), 'e'.repeat(64));
         assert.equal(dbFunctions.getReportSettings(db), null);
         assert.deepEqual(normalizeReportSettings(null),
-            { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true });
+            { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true, extraOptional: false, textOptional: false });
         const settings = { title: 'Mein <Protokoll>', fileName: '{Kennung} {Feld2} {Titel}', footer: 'Firma "A" </style> \\ Ende', pageNumbers: true, creator: true };
         await dbFunctions.setReportSettings(db, settings);
         await dbFunctions.setReportSettings(db, settings);
         assert.deepEqual(dbFunctions.getReportSettings(db), settings);
         db.close();
         console.log('PASS: Einstellungen liegen in der Datenbank');
+
+        {
+        // Zusatzfelder: nur abwaehlbar, wenn die Einstellung es erlaubt; Grenzen mit Einheit
+        const one = { barcode: '1', eintraege: [{ title: 't', text: 'KOMMENTAR', extra_text: 'HINWEIS', status: 'OFFEN',
+            measurements: JSON.stringify([{ name: 'Druck', unit: 'bar', min: '5', max: '6', value: '' }]) }] };
+        const fields = { extra: { enabled: true }, text: { enabled: true } };
+        const html = (options, report, detail = fields) => buildReportHtml(one, {}, null, '1', 'a', null, options, report, '', detail);
+        const has = text => [text.includes('HINWEIS'), text.includes('KOMMENTAR')];
+        const off = { includeExtra: false, includeText: false };
+        assert.deepEqual(has(html(off, {})), [true, true], 'immer ausgeben');
+        assert.deepEqual(has(html(off, { extraOptional: true, textOptional: true })), [false, false]);
+        assert.deepEqual(has(html({}, { extraOptional: true, textOptional: true })), [true, true]);
+        assert.deepEqual(has(html({}, {}, { extra: { enabled: true }, text: { enabled: false } })), [true, false]);
+        assert.match(html({}, {}), /Soll 5 bar – 6 bar/);
+        // Spaltenkopf passt zum Inhalt, Namen nur bei beiden Feldern, keine leere Beschriftung
+        const head = text => text.match(/<th>Titel<\/th><th>([^<]*)</)[1];
+        const only = html(off, { textOptional: true });
+        assert.deepEqual([head(html({}, {})), head(only), only.includes('Zusatzfeld 1:')], ['Details', 'Zusatzfeld 1', false]);
+        one.eintraege[0].text = '';
+        assert.ok(html({}, {}).includes('<b>Zusatzfeld 1:</b> HINWEIS') && !html({}, {}).includes('Zusatzfeld 2:'));
+        console.log('PASS: Zusatzfelder abwaehlbar, Messwert-Grenzen mit Einheit');
+        }
 
         const dataset = { barcode: 'A/1', feld2: 'Kunde', eintraege: Array.from({ length: 60 }, (x, i) => ({ title: 'Schritt ' + i, text: 'Text', status: 'OFFEN' })) };
         assert.equal(buildReportFileName(dataset, settings), 'A_1 Kunde Mein _Protokoll_');
@@ -137,7 +159,7 @@ app.whenReady().then(async () => {
             await new Promise(r => setTimeout(r, 300));
             return { kept, saved, reopened: $('admin_report_title').value, dirty: getDirtySettingsSections().length };`);
         assert.deepEqual(merged.kept, ['Meins', 'Mein Kopf', 'Kopf', ['Header Text', 'Ausdruck & PDF']]);
-        assert.deepEqual(merged.saved, [{ title: 'Neu', fileName: '{Titel}', footer: 'Meins', pageNumbers: true, creator: false }]);
+        assert.deepEqual(merged.saved, [{ title: 'Neu', fileName: '{Titel}', footer: 'Meins', pageNumbers: true, creator: false, extraOptional: false, textOptional: false }]);
         assert.equal(merged.reopened, 'Noch neuer');
         assert.equal(merged.dirty, 0);
         console.log('PASS: Neuladen behaelt Eingaben, zwei Admins ueberschreiben sich nicht');
