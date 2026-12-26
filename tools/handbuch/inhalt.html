@@ -116,7 +116,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <ol><li>Schritt in der Liste anklicken.</li><li>Texte, Messwerte oder Status ändern.</li><li><b>Arbeitsschritt Speichern</b> klicken.</li></ol>
 <p>Hat jemand anderes denselben Schritt in der Zwischenzeit geändert, zeigt das Programm den aktuellen Stand. Du entscheidest dann, ob du deine Änderungen trotzdem speicherst (die andere Änderung wird überschrieben) oder die aktuelle Version lädst (deine Eingaben gehen verloren).</p>
 <h2>Messwerte</h2>
-<p>Hat ein Schritt Messwerte, stehen sie in der mittleren Spalte mit den erlaubten Grenzen. Trage den gemessenen Wert ein, Komma und Punkt funktionieren beide.</p>
+<p>Hat ein Schritt Messwerte, stehen sie in der mittleren Spalte mit den erlaubten Grenzen. Trage den gemessenen Wert ein, Komma und Punkt funktionieren beide. Zeiten gibst du als einfache Zahl ein, zum Beispiel „1,5“ bei Minuten. „1:30“ gilt nicht als Zahl.</p>
 <ul><li><b>Grün mit ✓:</b> Der Wert liegt innerhalb der Grenzen. Die Grenzwerte selbst zählen dazu.</li>
 <li><b>Rot mit ✗:</b> Der Wert liegt außerhalb oder ist keine Zahl.</li>
 <li><b>Ohne Farbe:</b> Es ist noch nichts eingetragen oder es gibt keine Grenzen.</li></ul>
@@ -160,7 +160,9 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <ul><li><b>Streuung</b> ist die Standardabweichung: So weit liegen die Werte üblicherweise vom Mittelwert entfernt. Unter etwa 20 Werten sagt sie noch wenig aus.</li>
 <li><b>Außerhalb</b> zählt die Werte, die über oder unter ihren Grenzen liegen.</li>
 <li>Gezählt werden nur Anlagen mit mindestens einem Messwert, archivierte sind dabei. Der Zeitraum richtet sich nach dem Tag, an dem die Anlage angelegt wurde. Anlagen von vor Version 4.4.0 haben kein Anlegedatum und fehlen dort.</li>
-<li>In der CSV-Datei steht je Anlage eine Zeile und je Maß eine Spalte, darüber die Grenzen. Nutzernamen sind nicht enthalten.</li></ul>
+<li>In der CSV-Datei steht je Anlage eine Zeile und je Maß eine Spalte, darüber die Grenzen. Fehlende Werte bleiben leer und zählen nicht mit. Nutzernamen sind nicht enthalten.</li>
+<li><b>Verschiedene Einheiten:</b> Spannungen, Ströme oder Zeiten lassen sich mischen. Jedes Maß wird mit seiner Einheit getrennt ausgewertet, zum Beispiel „Motorstrom [A]“ und „Hochlaufzeit [s]“. Ändert sich die Einheit in der Vorlage, entsteht eine zweite Spalte.</li>
+<li><b>Gleiches Maß in mehreren Schritten:</b> Der Titel des Schritts steht davor, zum Beispiel „Vorne – Breite [mm]“.</li></ul>
 <h2 style="break-before:page">Verlauf über alle Datensätze</h2>
 <p>Der Knopf <b>Verlauf</b> in der oberen Leiste listet die Änderungen aus allen Datensätzen auf, die neuesten zuerst. Ein Klick auf eine Zeile öffnet den Datensatz und, wenn es um einen Schritt geht, gleich diesen Schritt.</p>
 <figure class="k">{{img:verlauf}}<figcaption>Änderungsverlauf aller Datensätze</figcaption></figure>
@@ -214,6 +216,11 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <p>Änderungen an einer Vorlage wirken nur auf Datensätze, die du danach anlegst.</p>
 <p>Schreibst du eine Datei selbst, steht jeder Schritt in einer Zeile. Alles nach dem Titel ist freiwillig, die Sollzeit wird in Minuten angegeben:</p>
 <p><code>Titel;Detailtext;Status;Sollzeit;Master/Slave</code></p>
+<h2 style="break-before:page">Messwerte gut anlegen</h2>
+<ul><li><b>Eindeutige Namen:</b> „Motorstrom“ und „Leckstrom“ statt zweimal „Strom“. Der Name wird im Export zur Spalte.</li>
+<li><b>Einheit immer gleich schreiben:</b> „mm“ und „MM“ gelten als zwei verschiedene Einheiten.</li>
+<li><b>Min und Max eintragen:</b> Das Programm rechnet keine Einheiten um. Mit Grenzen fällt ein Wert in der falschen Einheit meist sofort rot auf.</li>
+<li><b>Mehr als sechs Werte:</b> Verteil sie auf mehrere Schritte. Im Export stehen sie trotzdem in einer Zeile.</li></ul>
 <h2>Master Status</h2>
 <p><b>Master Status</b> sammelt aus allen Datensätzen die fertigen Master-Schritte und alle Schritte, deren Status dafür markiert ist. So siehst du auf einen Blick, was als Nächstes weiterbearbeitet werden kann.</p>
 <figure class="k">{{img:master}}<figcaption>Fenster „Master Status“</figcaption></figure>
@@ -223,7 +230,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <p><b>Löschen</b> entfernt einen Schritt, <b>Datensatz löschen</b> den ganzen Datensatz. Beides landet im Papierkorb und lässt sich dort 30 Tage lang wiederherstellen. Danach wird es endgültig entfernt.</p>
 <p>Öffne den Papierkorb über das Symbol mit der Tonne in der oberen Leiste. <b>Wiederherstellen</b> und <b>Endgültig löschen</b> bestätigst du jeweils mit einem zweiten Klick.</p>
 <p>Ist eine Kennung inzwischen neu vergeben, stellt das Programm den Datensatz unter einer anderen Kennung wieder her und zeigt ihn dir an.</p>
-<h2>Zeiten verwalten</h2>
+<h2 style="break-before:page">Zeiten verwalten</h2>
 <p>Im Fenster <b>Zeiten</b> wählst du oben einen Nutzer aus, um dessen Buchungen anzusehen. Hinter dem Zahnrad kannst du</p>
 <ul><li>Summen je Nutzer sehen und Werte korrigieren,</li><li>Zeiten als CSV exportieren, zusammengefasst oder im Detail,</li><li>festlegen, ob nur für neu eingefügte Schritte gebucht wird und ob der Zeitstempel frei wählbar ist,</li><li>den Abrechnungszeitraum abschließen und einen neuen starten.</li></ul>
 <div class="warn"><p><b>Abschließen ist endgültig.</b> Danach kann niemand mehr Zeiten dieses Zeitraums ändern, auch kein Admin.</p></div>
