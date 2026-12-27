@@ -1104,7 +1104,7 @@
                             <input type="text" id="admin_header_info" maxlength="200" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                             <p class="text-xs text-gray-400 mt-1">Wird fett in der Kopfzeile bei ALLEN Nutzern angezeigt (zentral gespeichert).</p>
                         </div>
-                        <button onclick="saveHeaderInfo()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                        <button onclick="saveHeaderInfo()" class="w-fit bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
                             <i data-lucide="save" class="w-4 h-4"></i> Speichern
                         </button>
                     </div>
@@ -1465,7 +1465,7 @@
                         <span class="text-sm text-gray-700">Chat für alle Nutzer aktiviert</span>
                     </label>
                     <p class="text-xs text-gray-500 mb-3">Löscht den Verlauf des Team-Chats für ALLE Nutzer unwiderruflich. Direktchats bleiben erhalten.</p>
-                    <button onclick="promptClearChat()" class="w-full bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                    <button onclick="promptClearChat()" class="w-fit bg-red-100 hover:bg-red-200 text-red-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
                         <i data-lucide="trash-2" class="w-4 h-4"></i> Team-Chat löschen
                     </button>
                     </div>
@@ -1513,7 +1513,7 @@
                     <div id="adminPasswordCardBody" class="hidden">
                     <div class="flex flex-col gap-2">
                         <input type="password" id="new_admin_pw" placeholder="Neues System-Kennwort" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
-                        <button onclick="changeAdminPassword()" class="w-full bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded transition shadow-sm">
+                        <button onclick="changeAdminPassword()" class="w-fit bg-gray-800 hover:bg-gray-700 text-white px-4 py-2 rounded transition shadow-sm">
                             Admin-Passwort speichern
                         </button>
                         <p class="text-xs text-gray-500"><span data-min-password></span> Gib am besten zwei Konten Adminlevel, dann kommst du auch ohne dieses Kennwort in die Einstellungen.</p>
@@ -1538,7 +1538,7 @@
                             <input type="text" id="admin_conf_dbpath" disabled class="w-full border border-gray-200 bg-gray-50 rounded px-2 py-2 text-gray-500 font-mono text-xs">
                             <p class="text-xs text-gray-400 mt-1">Die Daten werden in einer SQLite Datenbank gespeichert</p>
                         </div>
-                        <button onclick="changeDataDir()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                        <button onclick="changeDataDir()" class="w-fit bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
                             <i data-lucide="folder-plus" class="w-4 h-4"></i> Datenordner ändern
                         </button>
                         <p class="text-xs text-gray-400">Startet die App danach automatisch neu. Alle Nutzer sollten denselben Ordner verwenden.</p>
@@ -1550,7 +1550,7 @@
                                 <input type="checkbox" id="exportDbIncludeAttachments" class="rounded border-gray-300">
                                 Anhänge mit exportieren (unter ihrer UUID im Ordner „Attachment“ neben der CSV)
                             </label>
-                            <button onclick="exportDatabaseCsv()" class="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
+                            <button onclick="exportDatabaseCsv()" class="w-fit bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded transition text-sm flex items-center justify-center gap-2">
                                 <i data-lucide="download" class="w-4 h-4"></i> Datenbank als CSV exportieren
                             </button>
                         </div>
