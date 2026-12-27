@@ -136,8 +136,9 @@
            aus den Tailwind-Klassen des Status, der Punkt uebernimmt die Textfarbe). */
         select[data-quick-status-id]:disabled, select[data-master-status-select]:disabled { cursor: default; }
         #edit_title:disabled, #edit_extra:disabled, #edit_text:disabled { cursor: default; }
-        body:not(.dark) :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text):read-only { background-color: #f3f4f6; color: #4b5563; }
-        body.dark :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text):read-only { background-color: #0f172a; color: #94a3b8; }
+        /* Gesperrt: leicht getoente Flaeche, Rahmen bleibt, Schrift voll lesbar */
+        body:not(.dark) :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text, #edit_status):is(:disabled, :read-only):not(select:enabled) { background-color: #f3f4f6; border-color: #d1d5db; color: #1f2937; opacity: 1; }
+        body.dark :is(#stammdatenBody input, #edit_title, #edit_extra, #edit_text, #edit_status):is(:disabled, :read-only):not(select:enabled) { background-color: #2a384c; border-color: #475569; color: #e2e8f0; opacity: 1; }
         .status-pill { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; border: 1px solid transparent; padding: 0.125rem 0.625rem; font-weight: 700; text-transform: uppercase; }
         .status-pill::before { content: ''; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: currentColor; flex-shrink: 0; }
 
@@ -296,7 +297,7 @@
             color-scheme: dark;
             caret-color: #e2e8f0;
         }
-        body.dark input:disabled, body.dark textarea:disabled, body.dark select:disabled,
+        body.dark input:disabled, body.dark textarea:disabled, body.dark select:disabled:not([data-quick-status-id], [data-master-status-select]),
         body.dark input[readonly], body.dark textarea[readonly] { background-color: #0f172a; color: #94a3b8; }
         body.dark select { background-color: #1e293b; color-scheme: dark; }
         body.dark select option { background-color: #1e293b; color: #e2e8f0; }
@@ -1413,14 +1414,14 @@
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
                     <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Status von Master-Arbeitsschritten manuell nur mit aktivem Admin Level oder Teamleitung änderbar</span>
+                    <span class="text-sm text-gray-700">Master Status ändern nur mit Teamleitung / Admin Level</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
                        title="Ohne aktives Admin Level oder Teamleitung fehlen Master-Arbeitsschritte in Liste, Kanban und Verlauf, so bleiben nur Slaves und normale Schritte übrig. Ausdruck und PDF enthalten sie weiterhin. Gilt für alle Nutzer.">
                     <input type="checkbox" id="admin_hide_master_entries" onchange="toggleHideMasterEntries()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master-Arbeitsschritte nur für Admins und Teamleitung anzeigen</span>
+                    <span class="text-sm text-gray-700">Master-Arbeitsschritte anzeigen nur mit Teamleitung / Admin Level</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"

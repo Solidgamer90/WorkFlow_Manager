@@ -1,3 +1,14 @@
+Version 4.4.2
+
+Geändert:
+- Gesperrte Felder sind besser lesbar, vor allem im Dunkelmodus.
+- Status-Optionen: Die Texte der beiden Master-Einstellungen sind kürzer und einheitlich.
+
+Behoben:
+- Leserechte: Die Status-Marken behalten im Dunkelmodus ihre Farbe.
+
+----------------------------------------
+
 Version 4.4.1
 
 Geändert:

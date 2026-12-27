@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
             onAdminLevelActivated(); print.push(printIds.filter(isVisible)); onAdminLevelDeactivated(); print.push(printIds.filter(isVisible));
             return { print, saveShown, saveAdmin, saveAfter, timesButton, historyButton, historyShown, light, dark, open, unselectable, listPills, kanban: [cards.length > 0, cards.every(c => !c.draggable)] };
         })()`);
-        assert.deepEqual(state, { print: [['exportBtn', 'centralPrintBtn'], ['centralPrintBtn'], ['exportBtn'], [], [false, Array(2).fill('Dafür sind mindestens Schreibrechte nötig.')], ['exportBtn', 'centralPrintBtn'], []], saveShown: [], saveAdmin: 4, saveAfter: [], timesButton: false, historyButton: false, historyShown: [], light: ['rgb(243, 244, 246)'], dark: ['rgb(15, 23, 42)'], open: [], unselectable: [], listPills: [true, true], kanban: [true, true] });
+        assert.deepEqual(state, { print: [['exportBtn', 'centralPrintBtn'], ['centralPrintBtn'], ['exportBtn'], [], [false, Array(2).fill('Dafür sind mindestens Schreibrechte nötig.')], ['exportBtn', 'centralPrintBtn'], []], saveShown: [], saveAdmin: 4, saveAfter: [], timesButton: false, historyButton: false, historyShown: [], light: ['rgb(243, 244, 246)'], dark: ['rgb(42, 56, 76)'], open: [], unselectable: [], listPills: [true, true], kanban: [true, true] });
         console.log('PASS: Nur Leserechte - Felder, Status und Kanban gesperrt');
     } catch (err) { console.error(err); code = 1; }
     app.exit(code);
