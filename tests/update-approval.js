@@ -33,7 +33,7 @@ function sliceFunction(name) {
 const decideStart = main.indexOf("ipcMain.handle('update:decide'");
 const source = [
     main.match(/\nconst githubUpdate = \{[\s\S]*?\n\};/)[0].replace('const', 'var'),
-    ...['refreshGithubManifest', 'syncMinVersion', 'loadMinVersionManifest', 'getDecisionFor', 'requireUpdateAdmin', 'readMinAppVersion',
+    ...['refreshGithubManifest', 'syncMinVersion', 'readRequiredVersion', 'loadMinVersionManifest', 'getDecisionFor', 'requireUpdateAdmin', 'readMinAppVersion',
         'readGithubPlan', 'evaluateGithubManifest', 'checkGithubStatus', 'approveForMandatory', 'installGithubUpdate', 'confirmStartupApproval', 'createUserError'].map(sliceFunction),
     main.slice(decideStart, main.indexOf('\n}));\n', decideStart) + 5)
 ].join('\n');
@@ -163,6 +163,24 @@ async function testMinVersion() {
     console.log('PASS: Programme unter der Mindestversion bekommen genau diese');
 }
 
+// Pflichtupdate und kurz danach eine Freigabe, ohne dass hier jemand das Pflichtupdate gestartet hat
+async function testHiddenMandatory() {
+    const w = await createWorld('verdeckt');
+    w.release('4.4.0', 'pflicht');
+    await w.client('4.4.0', 'max').status();
+    w.release('4.5.1', 'pflicht');
+    w.release('4.6.0', 'freigabe');
+    const max = w.client('4.4.0', 'max'), chef = w.client('4.4.0', 'chef');
+    assert.deepEqual([await max.status(), await chef.status(), w.min()], [['4.5.1', true, null], ['4.5.1', true, null], '4.4.0']);
+    assert.match((await chef.decide('4.6.0', 'skipped')).error, /Stand des Updates/, 'erst das Pflichtupdate');
+    assert.deepEqual([(await max.install()).success, max.installed, dbFunctions.getUpdateDecision(w.usersDb)], [true, ['4.5.1'], null]);
+    // Danach wie gewohnt: Die Freigabe sehen nur Admins
+    const maxNew = w.client('4.5.1', 'max'), chefNew = w.client('4.5.1', 'chef');
+    assert.deepEqual([await maxNew.start(), await maxNew.status(), await chefNew.status(), w.min()], [true, null, ['4.6.0', false, 'open'], '4.5.1']);
+    w.close();
+    console.log('PASS: Pflichtupdate hinter einer Freigabe wird trotzdem verlangt');
+}
+
 async function testStartup() {
     const w = await createWorld('start');
     w.kindsOf['4.5.0'] = { pflicht: [], freigabe: ['4.5.0'] };
@@ -192,7 +210,7 @@ async function testStartup() {
 // und erst danach die neueste Version.
 async function testRuntimeBase() {
     const NEW_BASE = updateShared.makeRuntimeKey({ electron: '44.0.0', sqlite: '12.11.1', revision: 5 });
-    for (const later of ['4.5.1', '4.5.2']) {
+    for (const later of ['4.5.1', '4.5.2', '4.6.0']) {
         const w = await createWorld('basis-' + later);
         const release = (version, kind) => {
             w.release(version, kind);
@@ -215,13 +233,15 @@ async function testRuntimeBase() {
         assert.equal(await max.status(), null);
         release('4.5.1', 'pflicht');
         if (later === '4.5.2') release('4.5.2', 'normal'); // eine kleine Version danach hebt die Pflicht nicht auf
+        if (later === '4.6.0') release('4.6.0', 'freigabe'); // auch nicht eine neue Freigabe
         assert.deepEqual(await max.status(), ['4.5.0', true, null]);
         assert.equal(dbFunctions.getUpdateDecision(w.usersDb).decision, 'skipped');
         assert.deepEqual([(await max.install()).success, max.installed], [true, ['4.5.0']]);
         const decision = dbFunctions.getUpdateDecision(w.usersDb);
         assert.deepEqual([decision.version, decision.decision, decision.by], ['4.5.0', 'approved', 'Pflichtupdate']);
         const next = pc('4.5.0', 'max');
-        assert.deepEqual([await next.start(), next.prompts.length, await next.status(), w.min()], [true, 0, [later, true, null], '4.5.0']);
+        const wanted = later === '4.6.0' ? '4.5.1' : later;
+        assert.deepEqual([await next.start(), next.prompts.length, await next.status(), w.min()], [true, 0, [wanted, true, null], '4.5.0']);
         w.close();
     }
     console.log('PASS: neue Programmbasis, spaeteres Pflichtupdate sperrt niemanden aus');
@@ -297,6 +317,7 @@ app.whenReady().then(async () => {
         await testMinVersion();
         await testStartup();
         await testRuntimeBase();
+        await testHiddenMandatory();
         await testUi();
     } catch (err) {
         console.error(err);

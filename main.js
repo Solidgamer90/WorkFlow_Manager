@@ -5664,10 +5664,22 @@ async function syncMinVersion(manifest) {
     }
 }
 
-// Diese App liegt unter der Mindestversion, die neueste Version wartet aber noch
-// auf die Freigabe: Dann wird genau die Mindestversion angeboten.
-async function loadMinVersionManifest() {
+// Version, die diese App haben MUSS, solange die neueste noch auf eine Freigabe wartet:
+// die Mindestversion aus der Datenbank - oder ein neueres Pflichtupdate, das hinter der
+// Freigabe steckt und hier noch auf keinem PC gestartet wurde.
+function readRequiredVersion() {
     const minVersion = readMinAppVersion();
+    const manifest = githubUpdate.manifest;
+    const { plan } = manifest ? evaluateGithubManifest(manifest) : {};
+    if (!plan || !plan.approval) return minVersion;
+    const mandatory = updateShared.highestMandatory(manifest);
+    return mandatory && updateShared.compareVersions(mandatory, minVersion || '0.0.0') === 1 ? mandatory : minVersion;
+}
+
+// Diese App liegt unter der verlangten Version, die neueste Version wartet aber noch
+// auf die Freigabe: Dann wird genau die verlangte Version angeboten.
+async function loadMinVersionManifest() {
+    const minVersion = readRequiredVersion();
     if (!updateShared.isBelowMinVersion(app.getVersion(), minVersion)) return;
     const { plan } = evaluateGithubManifest(githubUpdate.manifest);
     if (!plan || !plan.approval || updateShared.compareVersions(minVersion, plan.approval) !== -1) return;
@@ -5808,7 +5820,7 @@ function readGithubPlan() {
     const latest = evaluateGithubManifest(githubUpdate.manifest);
     if (!latest.plan || !latest.plan.approval) return latest;
 
-    const minVersion = readMinAppVersion();
+    const minVersion = readRequiredVersion();
     if (!updateShared.isBelowMinVersion(app.getVersion(), minVersion)) return latest; // wartet auf die Freigabe
     // Freigegeben und auf einem PC schon gestartet: ab jetzt Pflicht fuer alle.
     if (updateShared.compareVersions(minVersion, latest.plan.approval) !== -1) {
@@ -5888,7 +5900,7 @@ async function checkGithubStatus() {
         await Promise.race([refreshGithubManifest(), delayMs(GITHUB_FIRST_CHECK_WAIT_MS)]);
     }
 
-    const minVersion = readMinAppVersion();
+    const minVersion = readRequiredVersion();
     const forced = updateShared.isBelowMinVersion(app.getVersion(), minVersion);
     let { plan, reason, problem } = readGithubPlan();
     // Gesperrt, aber das gemerkte Manifest (bis zu eine Stunde alt) kennt das

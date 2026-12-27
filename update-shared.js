@@ -179,6 +179,11 @@ function evaluateKinds(kinds, from, to) {
     return { mandatory: false, approval };
 }
 
+// Hoechste als Pflicht veroeffentlichte Version, die im Manifest steckt, sonst null.
+function highestMandatory(manifest) {
+    return highestBetween(readKinds(manifest && manifest.kinds).pflicht, '0.0.0', manifest && manifest.version);
+}
+
 // Mindestversion, die eine App der Version "running" eintragen darf: die hoechste
 // als Pflicht oder mit Freigabe VEROEFFENTLICHTE Version, die in ihr steckt.
 function minVersionFor(manifest, running) {
@@ -469,6 +474,7 @@ module.exports = {
     readKinds,
     evaluateKinds,
     minVersionFor,
+    highestMandatory,
     CHANGELOG_MAX_CHARS,
     truncateChangelog,
     PRESERVED_INSTALL_ITEMS,
