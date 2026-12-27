@@ -43,5 +43,6 @@ def write(pages):
     k=len(d); d.close()
     return out,k
 p,_=write({}); q,n=write(p); assert p==q and list(q)==heads and list(q.values())==sorted(q.values()),(p,q,heads)
-for f in ('Benutzerhandbuch.html','Benutzerhandbuch.pdf'): shutil.copyfile(f'{S}/{f}',f'{ROOT}/{f}')
+# Die HTML-Datei bleibt hier im Ordner (nicht im Repo), nur die PDF wird veroeffentlicht.
+shutil.copyfile(S+'/Benutzerhandbuch.pdf',ROOT+'/Benutzerhandbuch.pdf')
 print(n,'Seiten',q)
