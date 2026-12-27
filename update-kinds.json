@@ -1,4 +1,6 @@
 {
-  "pflicht": [],
+  "pflicht": [
+    "4.4.0"
+  ],
   "freigabe": []
 }
