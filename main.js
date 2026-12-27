@@ -6320,6 +6320,19 @@ async function installRuntimeUpdate(plan) {
     return { success: true };
 }
 
+// Ein spaeteres Pflichtupdate kann ein Paket erzwingen, in dem eine noch nicht
+// freigegebene Version steckt (neue Programmbasis: erst das grosse Paket, dann die
+// neueste Version). Das installierte Programm weiss davon nichts und wuerde nicht
+// starten, deshalb vermerkt das alte vorher die Freigabe.
+async function approveForMandatory(plan) {
+    if (plan.approval) return; // nicht erzwungen, hier entscheidet ein Admin
+    const minVersion = readMinAppVersion();
+    const from = updateShared.compareVersions(minVersion || '0.0.0', app.getVersion()) === 1 ? minVersion : app.getVersion();
+    const { approval } = updateShared.evaluateKinds(githubUpdate.manifest.kinds, from, plan.version);
+    if (!approval || getDecisionFor(approval).state === 'approved') return;
+    await dbFunctions.setUpdateDecision(usersDb, { version: approval, decision: 'approved', by: 'Pflichtupdate' });
+}
+
 // GitHub-Modus: frisches Manifest holen, das Paket in einen Temp-Ordner laden
 // (Groesse + SHA-256 aus dem signierten Manifest) und dann wie beim Ordner-Update
 // installieren - ab hier ist der Ablauf identisch.
@@ -6348,6 +6361,7 @@ async function installGithubUpdate() {
         } catch (err) {
             return { success: false, error: `${err.message}\n\nDie aktuell installierte Version läuft unverändert weiter.` };
         }
+        await approveForMandatory(plan); // scheitert das, wird nichts installiert
         return plan.kind === 'runtime' ? await installRuntimeUpdate(plan) : await installAsarUpdate(plan);
     } finally {
         // Beide install-Funktionen haben die Datei bis hierher bereits kopiert.

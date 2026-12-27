@@ -35,6 +35,15 @@ Einheit
 - Schreibrechte auf den Programmordner, weil dort `local-settings.json` liegt und
   Updates die `resources/app.asar` tauschen
 
+## Neu installieren
+
+Die `runtime-<Version>.zip` im GitHub-Release ist das komplette Programm für neue
+Installationen: in einen lokalen Ordner mit Schreibrechten entpacken und
+`Workflow Manager.exe` starten. Die `app-<Version>.asar` allein reicht dafür nicht, sie
+aktualisiert nur eine bestehende Installation. Kommt der PC zu einem Datenordner dazu, in
+dem die neueste Version noch nicht freigegeben ist (siehe „Updates“), nimm die Version,
+die dort verwendet wird.
+
 ## Erster Start
 
 1. Die App fragt nach einem Datenordner, z. B. einem Ordner auf dem
@@ -58,8 +67,8 @@ im gemeinsamen Datenordner kopiert. Benötigt werden:
 
 - `app-<Version>.asar` (das normale Update)
 - `manifest.json`
-- `runtime-<Version>.zip`, nur wenn das Release eine enthält (Änderung an Electron oder
-  am SQLCipher-Modul)
+- `runtime-<Version>.zip`, wenn das Release eine enthält (nötig für Programme, bei denen sich
+  Electron oder das SQLCipher-Modul geändert hat)
 
 `manifest.sig` wird für das Netzlaufwerk nicht gebraucht. Die `manifest.json` immer
 **zuletzt** kopieren, weil die App sie als Startsignal für das Update liest. Alte Dateien

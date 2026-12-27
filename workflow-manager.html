@@ -5699,10 +5699,12 @@
                 : 'Ein Update steht bereit - hier klicken, um es zu installieren';
             if (!pending) return;
             const { approval, newVersion } = pendingUpdateInfo;
+            // Entschieden wurde ueber approval.version, installiert wird immer die neueste.
+            const newer = newVersion === approval.version ? '' : ` Installiert wird dabei die neueste Version ${newVersion}.`;
             document.getElementById('updateApprovalText').textContent = {
                 open: `Version ${newVersion} wartet auf die Freigabe durch einen Admin.`,
-                skipped: `Version ${newVersion} wurde${approvalDecidedText(approval)} übersprungen. Du kannst sie trotzdem noch freigeben.`,
-                approved: `Version ${newVersion} wurde${approvalDecidedText(approval)} freigegeben, läuft aber noch auf keinem PC.`
+                skipped: `Version ${approval.version} wurde${approvalDecidedText(approval)} übersprungen. Du kannst sie trotzdem noch freigeben.${newer}`,
+                approved: `Version ${approval.version} wurde${approvalDecidedText(approval)} freigegeben, läuft aber noch auf keinem PC.${newer}`
             }[approval.state];
         }
 

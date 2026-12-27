@@ -246,9 +246,12 @@ function evaluateManifest(manifest, ctx) {
 
     // Eine eigene Angabe als Pflicht geht immer vor. Auf dem Netzlaufwerk ist das
     // Kopieren der Dateien schon die Freigabe, dort gilt es fuer alle als Pflicht.
+    // Beim grossen Paket (neue Programmbasis) kann erst die neueste Version ein Pflichtupdate
+    // enthalten - dann ist auch der Zwischenschritt Pflicht.
     const kinds = evaluateKinds(manifest.kinds, ctx.installedVersion, version);
+    const target = evaluateKinds(manifest.kinds, ctx.installedVersion, manifest.version);
     let mandatory = readMandatory(manifest);
-    if (!mandatory && (kinds.mandatory || (kinds.approval && !ctx.remoteFiles))) {
+    if (!mandatory && (kinds.mandatory || target.mandatory || (kinds.approval && !ctx.remoteFiles))) {
         mandatory = readMandatory({ mandatory: { graceDays: 0 }, publishedAt: manifest.publishedAt });
     }
 

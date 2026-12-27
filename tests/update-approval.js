@@ -34,7 +34,7 @@ const decideStart = main.indexOf("ipcMain.handle('update:decide'");
 const source = [
     main.match(/\nconst githubUpdate = \{[\s\S]*?\n\};/)[0].replace('const', 'var'),
     ...['refreshGithubManifest', 'syncMinVersion', 'loadMinVersionManifest', 'getDecisionFor', 'requireUpdateAdmin', 'readMinAppVersion',
-        'readGithubPlan', 'evaluateGithubManifest', 'checkGithubStatus', 'installGithubUpdate', 'confirmStartupApproval', 'createUserError'].map(sliceFunction),
+        'readGithubPlan', 'evaluateGithubManifest', 'checkGithubStatus', 'approveForMandatory', 'installGithubUpdate', 'confirmStartupApproval', 'createUserError'].map(sliceFunction),
     main.slice(decideStart, main.indexOf('\n}));\n', decideStart) + 5)
 ].join('\n');
 
@@ -188,6 +188,45 @@ async function testStartup() {
     console.log('PASS: von Hand installierte Version startet erst nach der Freigabe');
 }
 
+// Neue Programmbasis: Wer noch die alte hat, bekommt zuerst das grosse Paket (4.5.0)
+// und erst danach die neueste Version.
+async function testRuntimeBase() {
+    const NEW_BASE = updateShared.makeRuntimeKey({ electron: '44.0.0', sqlite: '12.11.1', revision: 5 });
+    for (const later of ['4.5.1', '4.5.2']) {
+        const w = await createWorld('basis-' + later);
+        const release = (version, kind) => {
+            w.release(version, kind);
+            w.latest.runtimeKey = NEW_BASE;
+            w.latest.runtime = { version: '4.5.0', runtimeKey: NEW_BASE, releaseTag: 'v4.5.0', file: 'runtime-4.5.0.zip', size: 10, sha256: HASH };
+        };
+        const pc = (version, username) => {
+            const c = w.client(version, username);
+            c.context.getRunningRuntimeKey = () => (version === '4.4.0' ? RUNTIME : NEW_BASE);
+            c.context.installRuntimeUpdate = async plan => { c.installed.push(plan.version); return { success: true }; };
+            return c;
+        };
+        w.release('4.4.0', 'pflicht');
+        await pc('4.4.0', 'max').status();
+        release('4.5.0', 'freigabe');
+        const chef = pc('4.4.0', 'chef'), max = pc('4.4.0', 'max');
+        await chef.status();
+        await chef.decide('4.5.0', 'skipped');
+        // Ohne Pflicht bleibt es bei der Entscheidung der Admins
+        assert.equal(await max.status(), null);
+        release('4.5.1', 'pflicht');
+        if (later === '4.5.2') release('4.5.2', 'normal'); // eine kleine Version danach hebt die Pflicht nicht auf
+        assert.deepEqual(await max.status(), ['4.5.0', true, null]);
+        assert.equal(dbFunctions.getUpdateDecision(w.usersDb).decision, 'skipped');
+        assert.deepEqual([(await max.install()).success, max.installed], [true, ['4.5.0']]);
+        const decision = dbFunctions.getUpdateDecision(w.usersDb);
+        assert.deepEqual([decision.version, decision.decision, decision.by], ['4.5.0', 'approved', 'Pflichtupdate']);
+        const next = pc('4.5.0', 'max');
+        assert.deepEqual([await next.start(), next.prompts.length, await next.status(), w.min()], [true, 0, [later, true, null], '4.5.0']);
+        w.close();
+    }
+    console.log('PASS: neue Programmbasis, spaeteres Pflichtupdate sperrt niemanden aus');
+}
+
 async function testUi() {
     const win = new BrowserWindow({ width: 1200, height: 900, show: false,
         webPreferences: { preload: path.join(root, 'tools/preview/stub-preload.js'), contextIsolation: false, sandbox: false, offscreen: true } });
@@ -233,6 +272,12 @@ async function testUi() {
     r = await page(`upd.approval = { version: '4.5.0', state: 'open', by: '', at: null }; await checkForUpdate(); decideResult = { success: false, error: 'Nein' }; calls.length = 0; $$('installUpdateBtn').click(); await new Promise(r => setTimeout(r, 100));
         return [calls, $$('updateErrorText').textContent, $$('installUpdateBtn').textContent];`);
     assert.deepEqual(r, [[['4.5.0', 'approved']], 'Nein', 'Freigeben und installieren']);
+    // Nach einer kleinen Version danach: Die Karte nennt die Version, ueber die entschieden wurde
+    r = await page(`decideResult = null; const texts = []; for (const state of ['skipped', 'approved', 'open']) { upd = { ...upd, newVersion: '4.5.1', approval: { version: '4.5.0', state, by: 'chef', at: null } }; await checkForUpdate(); texts.push($$('updateApprovalText').textContent); }
+        upd = { ...upd, newVersion: '4.5.0' }; return texts;`);
+    assert.deepEqual(r, ['Version 4.5.0 wurde von chef übersprungen. Du kannst sie trotzdem noch freigeben. Installiert wird dabei die neueste Version 4.5.1.',
+        'Version 4.5.0 wurde von chef freigegeben, läuft aber noch auf keinem PC. Installiert wird dabei die neueste Version 4.5.1.',
+        'Version 4.5.1 wartet auf die Freigabe durch einen Admin.']);
     // Admin Level aus: Fenster und Knopf verschwinden. Danach ein normales Update und ein Pflichtupdate wie bisher
     r = await page(`const good = upd; upd = { available: false }; await checkForUpdate(); const weg = state();
         upd = { ...good, approval: null }; await checkForUpdate(); const normal = [state(), $$('updateAvailableTitle').textContent]; $$('updateLaterBtn').click();
@@ -251,6 +296,7 @@ app.whenReady().then(async () => {
         await testFlow();
         await testMinVersion();
         await testStartup();
+        await testRuntimeBase();
         await testUi();
     } catch (err) {
         console.error(err);
