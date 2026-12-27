@@ -25,7 +25,8 @@ app.whenReady().then(async () => { try {
   await shot('messwerte', M('measureExportModal'), `isAdminLevelActive=true; await openMeasureExportModal();`, 700);
   await shot('verlauf', M('globalActivityModal'), `await openGlobalActivityModal();`, 700);
   await shot('master', M('masterStatusModal'), `await openMasterStatusModal();`, 700);
-  await shot('drucken', M('exportOptionsModal'), `document.getElementById('exportBtn').click();`);
+  await shot('drucken', M('exportOptionsModal'), `document.getElementById('exportBtn').click(); await new Promise(r=>setTimeout(r,400)); document.getElementById('exportNameField').click(); document.getElementById('exportSignName').value='Max Mustermann'; document.activeElement.blur();`);
+  await shot('protokoll', M('exportOptionsModal'), `document.getElementById('centralPrintBtn').click(); await new Promise(r=>setTimeout(r,400)); document.getElementById('exportSignName').value='Max Mustermann'; document.activeElement.blur();`);
   await shot('papierkorb', M('trashModal'), `await openTrashModal();`);
   await shot('zeiten', M('myTimesModal'), `document.getElementById('myTimesBtn').click();`, 700);
   await shot('zeitbuchen', M('timeEntryModal'), `await openTimeEntryModal(104);`, 700);

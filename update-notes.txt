@@ -17,6 +17,8 @@ Neu:
 - Chat: Datensätze lassen sich teilen, ein Klick auf die Kennung in der Nachricht öffnet sie.
 - Chat: Smileys lassen sich über einen Knopf neben dem Eingabefeld einfügen.
 - Drucken und PDF: Eine Vorschau zeigt den Ausdruck mit den gewählten Optionen.
+- Ausdruck und PDF: Statt des Unterschriftsfelds lassen sich Datum und Name eintragen, die Bezeichnung des Namensfelds legt ein Admin fest.
+- Ausdruck und PDF: Ein Admin kann einen zentralen Ausdruck mit eigenem Knopf und festem Inhalt einrichten, die Nutzer tragen nur noch ihren Namen ein.
 - Benutzerhandbuch: Es ist auf GitHub einsehbar, der Link steht im Fenster „Über“ (Klick auf die Versionsnummer).
 
 Geändert:

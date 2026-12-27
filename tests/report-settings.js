@@ -14,8 +14,10 @@ const dbFunctions = require('../db');
 const root = path.join(__dirname, '..');
 const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8').replace(/\r\n/g, '\n');
 const slice = main.slice(main.indexOf('function escapeHtml('), main.indexOf('// Lädt Datensatz, Status-Farben'));
-const { buildReportHtml, buildReportFileName, normalizeReportSettings } =
-    new Function(slice + ';return { buildReportHtml, buildReportFileName, normalizeReportSettings }')();
+const { buildReportHtml, buildReportFileName, normalizeReportSettings, resolveCentralReport } =
+    new Function(slice + ';return { buildReportHtml, buildReportFileName, normalizeReportSettings, resolveCentralReport }')();
+const CENTRAL = { centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
+    centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', centralSign: 'name', centralNameLabel: 'Name' };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wm-report-settings-'));
 app.setPath('userData', path.join(tmp, 'userdata'));
@@ -29,7 +31,7 @@ app.whenReady().then(async () => {
         const db = dbFunctions.initDatabase(path.join(tmp, 'test.sqlite'), 'e'.repeat(64));
         assert.equal(dbFunctions.getReportSettings(db), null);
         assert.deepEqual(normalizeReportSettings(null),
-            { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true, extraOptional: false, textOptional: false });
+            { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true, extraOptional: false, textOptional: false, nameField: false, nameFieldLabel: 'Name', ...CENTRAL });
         const settings = { title: 'Mein <Protokoll>', fileName: '{Kennung} {Feld2} {Titel}', footer: 'Firma "A" </style> \\ Ende', pageNumbers: true, creator: true };
         await dbFunctions.setReportSettings(db, settings);
         await dbFunctions.setReportSettings(db, settings);
@@ -76,7 +78,48 @@ app.whenReady().then(async () => {
         const signed = buildReportHtml(dataset, {}, null, '4.3.1', '', undefined, { signature: true }, settings, 'max');
         assert.ok(signed.includes('>Datum</div>') && signed.includes('>Unterschrift</div>'));
         assert.match(signed, /padding-top: 56px; break-inside: avoid/, 'Platz zum Unterschreiben bleibt auch nach einem Seitenumbruch');
-        console.log('PASS: Titel, Dateiname, Fusszeile, Seitenzahl und Ersteller');
+        // Namensfeld: ersetzt das Unterschriftsfeld, wirkt nur mit der Einstellung
+        const named = (options, more) => buildReportHtml(dataset, {}, null, '4.4.0', '', undefined, options, { ...settings, nameField: true, nameFieldLabel: 'Geprüft <von>', ...more }, 'max');
+        const today = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: '2-digit', day: '2-digit' });
+        const both = named({ signature: true, signName: '  M.  <Muster> ' });
+        assert.ok(both.includes('>M. &lt;Muster&gt;</div>') && both.includes('>Geprüft &lt;von&gt;</div>') && both.includes('>' + today + '</div>') && !both.includes('>Unterschrift<'));
+        assert.equal(both.split('>Datum</div>').length, 2, 'nur ein Datumsfeld');
+        assert.ok(named({ signature: true, signName: ' ' }).includes('>Unterschrift</div>') && !named({}).includes('>Datum</div>'));
+        const locked = named({ signName: 'M. Muster' }, { nameField: false });
+        assert.ok(!locked.includes('M. Muster') && !locked.includes('>Datum</div>'), 'ohne Einstellung kein Namensfeld');
+        assert.equal(normalizeReportSettings({ nameField: 'ja', nameFieldLabel: '  ' }).nameFieldLabel, 'Name');
+        assert.equal(normalizeReportSettings({ nameField: 'ja' }).nameField, false);
+        fs.writeFileSync(path.join(outDir, 'namensfeld.html'), both);
+        console.log('PASS: Titel, Dateiname, Fusszeile, Seitenzahl, Ersteller und Namensfeld');
+
+        {
+        // Zentraler Ausdruck: nur der Name kommt vom Nutzer
+        const base = { ...settings, extraOptional: false, textOptional: false, centralEnabled: true, centralTitle: 'Prüfprotokoll', centralNameLabel: 'Prüfer' };
+        const one = { barcode: '7', feld1: '', feld2: 'Kunde', eintraege: [
+            { title: 'M1', text: 'KOMMENTAR', extra_text: 'HINWEIS', status: 'OFFEN', role: 'master', history: [] }, { title: 'N1', text: '', status: 'OFFEN', history: [] }] };
+        const print = (more, requested, mayRead = true) => {
+            const r = resolveCentralReport({ ...base, ...more }, requested, mayRead);
+            return { ...r, file: buildReportFileName(one, r.settings), html: buildReportHtml(one, {}, null, '1', '', undefined, r.options, r.settings, 'max', { extra: { enabled: true }, text: { enabled: true } }) };
+        };
+        const std = print({}, { signName: 'Max' });
+        assert.ok(std.html.includes('<h1>Prüfprotokoll</h1>') && std.html.includes('>Max</div>') && std.html.includes('>Prüfer</div>') && std.html.includes('<th>Änderungsverlauf</th>'));
+        assert.equal(std.file, '7 Kunde Prüfprotokoll');
+        assert.ok(!print({ creator: true }, { signName: 'Max' }).html.includes('>Ersteller<'), 'zentraler Ausdruck nennt keinen Ersteller');
+        const strict = { centralHistory: false, centralExtra: false, centralText: false, centralHideEmpty: true, centralRoles: 'master', centralRoleMarks: false, centralSign: 'signature' };
+        const forged = { signName: 'Max', includeHistory: true, includeExtra: true, includeText: true, hideEmptyFields: false, roles: ['slave'], signature: false, title: 'Falsch' };
+        const s = print(strict, forged).html;
+        assert.deepEqual(['HINWEIS', 'KOMMENTAR', '<th>Änderungsverlauf', 'N1', '>Feld 1<', 'role-dot role', '>Max<', 'Falsch'].filter(t => s.includes(t)), [], 'Wuensche des Nutzers wirken nicht');
+        assert.ok(s.includes('M1') && s.includes('>Unterschrift</div>'));
+        assert.deepEqual(['all', 'slave', 'both'].map(centralRoles => print({ centralRoles }, { signName: 'x' }).options.roles), [['all'], ['slave'], ['master', 'slave']]);
+        assert.ok(std.html.includes('N1') && std.html.includes('M1'), 'alle Schritte');
+        assert.ok(!print({ centralSign: 'none' }, {}).html.includes('>Datum</div>'));
+        assert.ok(!print({}, { signName: 'x' }, false).html.includes('<th>Änderungsverlauf'), 'reine Leserechte: kein Verlauf');
+        assert.throws(() => print({}, { signName: '  ' }), /Namen eintragen/);
+        assert.throws(() => print({ centralEnabled: false }, { signName: 'x' }), /nicht mehr eingeschaltet/);
+        const odd = normalizeReportSettings({ centralRoles: 'x', centralSign: 5, centralButton: ' ', centralTitle: 'a\nb' });
+        assert.deepEqual([odd.centralRoles, odd.centralSign, odd.centralButton, odd.centralTitle], ['all', 'name', 'Protokoll', 'a b']);
+        console.log('PASS: Zentraler Ausdruck folgt nur den Einstellungen');
+        }
 
         const pdfWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
         await pdfWin.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(html));
@@ -159,9 +202,30 @@ app.whenReady().then(async () => {
             await new Promise(r => setTimeout(r, 300));
             return { kept, saved, reopened: $('admin_report_title').value, dirty: getDirtySettingsSections().length };`);
         assert.deepEqual(merged.kept, ['Meins', 'Mein Kopf', 'Kopf', ['Header Text', 'Ausdruck & PDF']]);
-        assert.deepEqual(merged.saved, [{ title: 'Neu', fileName: '{Titel}', footer: 'Meins', pageNumbers: true, creator: false, extraOptional: false, textOptional: false }]);
+        assert.deepEqual(merged.saved, [{ title: 'Neu', fileName: '{Titel}', footer: 'Meins', pageNumbers: true, creator: false, extraOptional: false, textOptional: false, nameField: false, nameFieldLabel: 'Name', ...CENTRAL }]);
         assert.equal(merged.reopened, 'Noch neuer');
         assert.equal(merged.dirty, 0);
+        const central = await page(`
+            const $ = id => document.getElementById(id), seen = id => $(id).offsetHeight > 0;
+            let remote = { title: 'T', fileName: '{Titel}', footer: '', pageNumbers: true, creator: true };
+            const stub = window.electronAPI; window.__saved = [];
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'getConfig' ? async () => ({ ...(await stub.getConfig()), reportSettings: { ...remote } })
+                : p === 'setReportSettings' ? async s => { window.__saved.push(s); remote = { ...s, centralButton: s.centralButton || 'Protokoll' }; return { success: true }; } : stub[p] });
+            await refreshReportSettings();
+            const button = () => [!$('centralPrintBtn').classList.contains('hidden'), $('centralPrintText').textContent];
+            const out = { zu: seen('admin_central_options'), knopf: [button()] };
+            $('admin_central_enabled').click(); out.auf = [seen('admin_central_options'), seen('admin_central_name_box')];
+            $('admin_central_sign').value = 'none'; $('admin_central_sign').onchange(); out.ohneName = seen('admin_central_name_box');
+            $('admin_central_button').value = 'Abnahme'; $('admin_central_title').value = ''; $('admin_central_roles').value = 'both'; $('admin_central_history').click();
+            out.knopf.push(button()); // noch nicht gespeichert
+            await saveReportSettings(); out.knopf.push(button());
+            const s = window.__saved[0]; out.saved = [s.centralEnabled, s.centralButton, s.centralRoles, s.centralSign, s.centralHistory];
+            out.titel = $('admin_central_title').value; out.dirty = getDirtySettingsSections().length;
+            $('reportCardBody').scrollIntoView({ block: 'end' });
+            return out;`);
+        assert.deepEqual(central, { zu: false, knopf: [[false, 'Protokoll'], [false, 'Protokoll'], [true, 'Abnahme']], auf: [true, true], ohneName: false,
+            saved: [true, 'Abnahme', 'both', 'none', false], titel: 'Protokoll', dirty: 0 });
+        console.log('PASS: Kachel legt den zentralen Ausdruck fest, Knopf erscheint nach dem Speichern');
         console.log('PASS: Neuladen behaelt Eingaben, zwei Admins ueberschreiben sich nicht');
 
         await wait(500);

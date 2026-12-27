@@ -63,17 +63,68 @@ app.whenReady().then(async () => {
             answer = async () => { await wait(200); return { success: true, data: bytes }; };
             $('exportPreviewBtn').click(); o.gesperrt = $('exportPreviewBtn').disabled; closeExportOptions(); await wait(350); o.abgebrochen = shown();
             await openExportOptions(); $('exportPreviewBtn').click(); closeExportOptions(); await openExportOptions(); await wait(350); o.neuGeoeffnet = shown(); closeExportOptions();
+            // Namensfeld: nur mit der Einstellung, Name ist Pflicht, nie zusammen mit dem Unterschriftsfeld
+            answer = async () => ({ success: true, data: bytes });
+            const signs = () => [$('exportSignature').checked, $('exportNameField').checked, $('exportSignName').disabled];
+            const prefs = {}, settings = (await stub.getConfig()).reportSettings;
+            let report = settings;
+            Object.assign(own, { setUiPref: async (k, v) => { prefs[k] = v; return { success: true }; }, getUiPrefs: async () => ({ ...prefs }), getConfig: async () => ({ ...(await stub.getConfig()), reportSettings: report }) });
+            prefs.exportSignature = true; prefs.exportNameField = true;
+            await openExportOptions(); o.nameAus = [$('exportNameRow').offsetHeight, signs(), 'signName' in readExportOptions()]; closeExportOptions();
+            prefs.exportNameField = false; report = { ...settings, nameField: true, nameFieldLabel: 'Geprüft von' };
+            await openExportOptions(); o.nameAn = [$('exportNameRow').offsetHeight > 0, $('exportNameLabel').textContent, signs()];
+            $('exportNameField').click(); o.nurName = [signs(), document.activeElement.id];
+            $('exportSignature').click(); o.nurUnterschrift = signs(); $('exportNameField').click();
+            calls.length = 0; toasts.length = 0; $('exportSignName').value = '  ';
+            $('exportPreviewBtn').click(); $('exportPdfBtn').click(); $('exportPrintBtn').click(); await wait();
+            o.pflicht = [calls.length, [...toasts], shown()];
+            $('exportSignName').value = ' M. Muster '; $('exportPreviewBtn').click(); await wait(); $('exportPreviewPdfBtn').click(); await wait();
+            o.mitName = [calls.map(c => [c[0], c[2].signName, c[2].signature]), prefs.exportNameField, prefs.exportSignName, prefs.exportSignature];
+            await openExportOptions(); o.gemerkt = [signs(), $('exportSignName').value]; $('exportNameField').click(); $('exportSignName').value = ''; calls.length = 0;
+            $('exportPrintBtn').click(); await wait(); o.ohneBeides = [calls[0][2].signName, calls[0][2].signature, prefs.exportNameField, prefs.exportSignName];
+            // Nutzernamen uebernehmen: Feld gesperrt, der eigene Eintrag bleibt erhalten
+            await openExportOptions(); const use = $('exportUseUsername'); o.nutzerZu = use.disabled; $('exportNameField').click();
+            const field = () => [$('exportSignName').value === windowsUsername, $('exportSignName').disabled, use.checked];
+            use.click(); o.nutzerAn = [windowsUsername.length > 0, field()]; use.click(); o.nutzerAus = [$('exportSignName').value, field()]; use.click();
+            calls.length = 0; $('exportPrintBtn').click(); await wait(); o.nutzerDruck = [calls[0][2].signName === windowsUsername, prefs.exportUseUsername, prefs.exportSignName];
+            await openExportOptions(); o.nutzerGemerkt = field(); use.click(); o.wiederEigener = $('exportSignName').value; closeExportOptions();
+            // Zentraler Ausdruck: nur der Name ist zu sehen, Pflicht und nicht abwaehlbar
+            const visible = () => [...$('exportOptionsModal').querySelectorAll('input')].filter(i => i.offsetHeight > 0).map(i => i.id);
+            for (const k of Object.keys(prefs)) delete prefs[k]; prefs.exportSignature = true;
+            report = { ...settings, centralEnabled: true, centralButton: 'Abnahme', centralSign: 'name', centralNameLabel: 'Prüfer' };
+            await performLoadDataset('TEST1'); await wait(); o.knopf = [$('centralPrintBtn').offsetHeight > 0, $('centralPrintBtn').textContent.trim()];
+            $('centralPrintBtn').click(); await wait(); o.zentral = [visible(), $('exportOptionsTitle').textContent, $('exportNameLabel').textContent, document.activeElement.id];
+            $('exportNameLabel').click(); calls.length = 0; toasts.length = 0; $('exportPrintBtn').click(); $('exportPreviewBtn').click(); await wait(); o.zentralPflicht = [calls.length, toasts[0]];
+            $('exportSignName').value = 'Eva'; $('exportPreviewBtn').click(); await wait(); $('exportPreviewPrintBtn').click(); await wait();
+            o.zentralDruck = [calls.map(c => [c[0], c[2]]), prefs];
+            // Danach wieder der eigene Ausdruck, unveraendert
+            await openExportOptions(); o.eigener = [visible().length, $('exportOptionsTitle').textContent, signs(), $('exportNameField').disabled]; closeExportOptions();
+            report = { ...report, centralSign: 'none' }; await openExportOptions(true); o.ohneName = visible(); calls.length = 0; $('exportPdfBtn').click(); await wait(); o.ohneNameDruck = calls[0][2];
+            report = { ...report, centralEnabled: false }; toasts.length = 0; $('centralPrintBtn').click(); await wait(); o.abgeschaltet = [shown(), toasts, $('centralPrintBtn').offsetHeight];
             return o;
         })()`);
         assert.deepEqual(r, {
-            offen: [[true, true], 1, true, true], zurueck: [[true, false], true, true, 0, 'frei'],
+            offen: [[true, true], 2, true, true], zurueck: [[true, false], true, true, 0, 'frei'],
             gedruckt: [[false, false], ['preview', 'preview', 'print'], true, ['master']],
             pdf: [['preview', 'pdf'], [false, false]], direkt: [['pdf', 'print'], [false, false]],
             spaet: [['preview', 'print'], null],
-            fehler: [[true, false], 'Vorschau fehlgeschlagen: x', false], gesperrt: true, abgebrochen: [false, false], neuGeoeffnet: [true, false]
+            fehler: [[true, false], 'Vorschau fehlgeschlagen: x', false], gesperrt: true, abgebrochen: [false, false], neuGeoeffnet: [true, false],
+            nameAus: [0, [true, false, true], false], nameAn: [true, 'Geprüft von', [true, false, true]],
+            nurName: [[false, true, false], 'exportSignName'], nurUnterschrift: [true, false, true],
+            pflicht: [0, Array(3).fill('Bitte bei „Geprüft von“ einen Namen eintragen.'), [true, false]],
+            mitName: [[['preview', 'M. Muster', false], ['pdf', 'M. Muster', false]], true, 'M. Muster', false],
+            gemerkt: [[false, true, false], 'M. Muster'], ohneBeides: ['', false, false, 'M. Muster'],
+            nutzerZu: true, nutzerAn: [true, [true, true, true]], nutzerAus: ['M. Muster', [false, false, false]],
+            nutzerDruck: [true, true, 'M. Muster'], nutzerGemerkt: [true, true, true], wiederEigener: 'M. Muster',
+            knopf: [true, 'Abnahme'], zentral: [['exportSignName', 'exportUseUsername'], 'Abnahme', 'Prüfer', 'exportSignName'],
+            zentralPflicht: [0, 'Bitte bei „Prüfer“ einen Namen eintragen.'],
+            zentralDruck: [[['preview', { central: true, signName: 'Eva' }], ['print', { central: true, signName: 'Eva' }]], { exportSignature: true, exportUseUsername: false, exportSignName: 'Eva' }],
+            eigener: [7, 'Drucken / PDF', [true, false, true], false], ohneName: [], ohneNameDruck: { central: true, signName: '' },
+            abgeschaltet: [[false, false], ['Dieser Ausdruck ist nicht mehr eingeschaltet.'], 0]
         });
-        assert.deepEqual(errors.filter(e => !/blob:|ERR_FILE_NOT_FOUND/.test(e)), []);
-        console.log('PASS: Vorschau oeffnen, zurueck, drucken, exportieren, Fehler und Abbruch');
+        // startupData: Meldung aus Electrons PDF-Anzeige, wenn die Vorschau sofort wieder zugeht
+        assert.deepEqual(errors.filter(e => !/blob:|ERR_FILE_NOT_FOUND|sandboxed_renderer\.bundle\.js script failed to run|'binding\.startupData' as it is null/.test(e)), []);
+        console.log('PASS: Vorschau oeffnen, zurueck, drucken, exportieren, Fehler und Abbruch, Namensfeld, zentraler Ausdruck');
     } catch (err) {
         console.error('FEHLER:', err && err.stack || err);
         exitCode = 1;

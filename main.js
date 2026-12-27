@@ -2801,6 +2801,10 @@ const UI_PREF_VALIDATORS = {
     exportHideEmptyFields: isBoolean,
     exportShowRoleMarks: isBoolean,
     exportSignature: isBoolean,
+    // Namensfeld statt Unterschriftsfeld (seit 4.4.0), der Name je Nutzerkonto
+    exportNameField: isBoolean,
+    exportUseUsername: isBoolean,
+    exportSignName: (value) => typeof value === 'string' && value.length > 0 && value.length <= 80,
     exportIncludeExtra: isBoolean,
     exportIncludeText: isBoolean,
     // Verlauf & Anhaenge im Arbeitsschritt: untereinander oder in Reitern
@@ -2808,7 +2812,7 @@ const UI_PREF_VALIDATORS = {
 };
 // Diese Einstellungen gelten je Nutzerkonto (auf diesem PC), nicht fuer alle,
 // die sich hier anmelden: uiPrefs.<key>ByUser.<kontoname>
-const PER_USER_UI_PREF_KEYS = new Set(['detailSideLayout']);
+const PER_USER_UI_PREF_KEYS = new Set(['detailSideLayout', 'exportSignName', 'exportUseUsername']);
 const ALLOWED_UI_PREF_KEYS = new Set(Object.keys(UI_PREF_VALIDATORS));
 
 ipcMain.handle('settings:getUiPrefs', () => {
@@ -5026,7 +5030,22 @@ const DEFAULT_REPORT_SETTINGS = {
     creator: true,
     // false = Zusatzfeld immer ausgeben, true = beim Drucken abwaehlbar
     extraOptional: false,
-    textOptional: false
+    textOptional: false,
+    // true = beim Drucken laesst sich statt des Unterschriftsfelds ein Name eintragen
+    nameField: false,
+    nameFieldLabel: 'Name',
+    // Zentraler Ausdruck: zweiter Knopf, dessen Inhalt hier fuer alle feststeht
+    centralEnabled: false,
+    centralButton: 'Protokoll',
+    centralTitle: 'Protokoll',
+    centralHistory: true,
+    centralExtra: true,
+    centralText: true,
+    centralHideEmpty: false,
+    centralRoleMarks: true,
+    centralRoles: 'all',    // all, master, slave oder both
+    centralSign: 'name',    // name, signature oder none
+    centralNameLabel: 'Name'
 };
 
 function normalizeReportSettings(settings) {
@@ -5039,7 +5058,41 @@ function normalizeReportSettings(settings) {
         pageNumbers: s.pageNumbers !== false,
         creator: s.creator !== false,
         extraOptional: s.extraOptional === true,
-        textOptional: s.textOptional === true
+        textOptional: s.textOptional === true,
+        nameField: s.nameField === true,
+        nameFieldLabel: line(s.nameFieldLabel, 40) || DEFAULT_REPORT_SETTINGS.nameFieldLabel,
+        centralEnabled: s.centralEnabled === true,
+        centralButton: line(s.centralButton, 25) || DEFAULT_REPORT_SETTINGS.centralButton,
+        centralTitle: line(s.centralTitle, 80) || DEFAULT_REPORT_SETTINGS.centralTitle,
+        centralHistory: s.centralHistory !== false,
+        centralExtra: s.centralExtra !== false,
+        centralText: s.centralText !== false,
+        centralHideEmpty: s.centralHideEmpty === true,
+        centralRoleMarks: s.centralRoleMarks !== false,
+        centralRoles: ['master', 'slave', 'both'].includes(s.centralRoles) ? s.centralRoles : 'all',
+        centralSign: ['signature', 'none'].includes(s.centralSign) ? s.centralSign : 'name',
+        centralNameLabel: line(s.centralNameLabel, 40) || DEFAULT_REPORT_SETTINGS.centralNameLabel
+    };
+}
+
+// Zentraler Ausdruck: Vom Nutzer kommt nur der Name, alles andere aus den
+// Einstellungen - auch wenn die Oberflaeche etwas anderes mitschickt.
+// Den Verlauf bekommen Konten mit reinen Leserechten auch hier nicht.
+// Der Ersteller steht hier nie, sein Haken gilt nur fuer "Drucken / PDF".
+function resolveCentralReport(settings, requested, mayReadHistory) {
+    const s = normalizeReportSettings(settings);
+    if (!s.centralEnabled) throw new Error('Dieser Ausdruck ist nicht mehr eingeschaltet.');
+    const { signName } = normalizeReportOptions(requested);
+    if (s.centralSign === 'name' && !signName) throw new Error('Bitte einen Namen eintragen.');
+    return {
+        settings: { ...s, title: s.centralTitle, creator: false, extraOptional: true, textOptional: true,
+            nameField: s.centralSign === 'name', nameFieldLabel: s.centralNameLabel },
+        options: {
+            includeHistory: s.centralHistory && mayReadHistory, includeExtra: s.centralExtra, includeText: s.centralText,
+            hideEmptyFields: s.centralHideEmpty, showRoleMarks: s.centralRoleMarks,
+            roles: s.centralRoles === 'both' ? ['master', 'slave'] : [s.centralRoles],
+            signature: s.centralSign === 'signature', signName
+        }
     };
 }
 
@@ -5099,6 +5152,7 @@ function normalizeReportOptions(options) {
         hideEmptyFields: o.hideEmptyFields === true,
         showRoleMarks: o.showRoleMarks !== false,
         signature: o.signature === true,
+        signName: typeof o.signName === 'string' ? o.signName.replace(/\s+/g, ' ').trim().slice(0, 80) : '',
         includeExtra: o.includeExtra !== false,
         includeText: o.includeText !== false,
         roles: roles.length > 0 ? roles : null
@@ -5118,7 +5172,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         // Kennung immer auf jeder Seite, damit lose Blaetter zuzuordnen sind
         + (settings ? ` @bottom-center { content: ${cssString('Kennung: ' + String(dataset.barcode ?? ''))}; ${pageStyle} color: #1f2937; font-weight: bold; }` : '')
         + (report.pageNumbers ? ` @bottom-right { content: "Seite " counter(page) " von " counter(pages); ${pageStyle} }` : '');
-    const { includeHistory, hideEmptyFields, showRoleMarks, signature, roles, includeExtra, includeText } = normalizeReportOptions(options);
+    const { includeHistory, hideEmptyFields, showRoleMarks, signature, signName, roles, includeExtra, includeText } = normalizeReportOptions(options);
     fieldLabels = fieldLabels || DEFAULT_STAMMDATEN_FIELD_LABELS;
     const detail = detailFields || {};
     const detailNames = {
@@ -5275,10 +5329,14 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             <tbody>
                 ${rowsOrEmpty}
             </tbody>
-        </table>${signature ? `
+        </table>${report.nameField && signName ? `
+        <div style="display: flex; align-items: flex-end; gap: 40px; padding-top: 36px; break-inside: avoid;">
+            <div style="flex: 1;"><div style="padding-bottom: 3px; font-size: 14px; font-weight: bold;">${heute}</div><div style="border-top: 1px solid #1f2937; padding-top: 3px; font-size: 9px; color: #6b7280;">Datum</div></div>
+            <div style="flex: 2; min-width: 0; overflow-wrap: anywhere;"><div style="padding-bottom: 3px; font-size: 14px; font-weight: bold;">${escapeHtml(signName)}</div><div style="border-top: 1px solid #1f2937; padding-top: 3px; font-size: 9px; color: #6b7280;">${escapeHtml(report.nameFieldLabel)}</div></div>
+        </div>` : signature ? `
         <div style="display: flex; gap: 40px; padding-top: 56px; break-inside: avoid;">
-            <div style="flex: 1; border-top: 1px solid #1f2937; padding-top: 4px;">Datum</div>
-            <div style="flex: 2; border-top: 1px solid #1f2937; padding-top: 4px;">Unterschrift</div>
+            <div style="flex: 1; border-top: 1px solid #1f2937; padding-top: 3px; font-size: 9px; color: #6b7280;">Datum</div>
+            <div style="flex: 2; border-top: 1px solid #1f2937; padding-top: 3px; font-size: 9px; color: #6b7280;">Unterschrift</div>
         </div>` : ''}
     </body>
     </html>`;
@@ -5287,6 +5345,10 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
 // Lädt Datensatz, Status-Farben, Änderungsverlauf und Logo und baut daraus das
 // fertige Report-HTML - wird sowohl für den PDF-Export als auch fürs Drucken genutzt.
 async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
+    let settings = loadReportSettings();
+    if (options && options.central === true) {
+        ({ settings, options } = resolveCentralReport(settings, options, loggedInCanWrite || adminSessionUnlocked));
+    }
     const { includeHistory, roles } = normalizeReportOptions(options);
     const dataset = await dbFunctions.getDataset(db, barcode);
     if (!dataset) {
@@ -5327,7 +5389,6 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
         console.error('[Report] Logo konnte nicht geladen werden:', err);
     }
 
-    const settings = loadReportSettings();
     return {
         html: buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, loggedInUsername, detailFields),
         fileName: buildReportFileName(dataset, settings)

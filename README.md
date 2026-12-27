@@ -22,7 +22,7 @@ Einheit
 - Messwerte einer Vorlage über viele Anlagen auswerten (Mittelwert, Streuung, Überschreitungen) und als CSV exportieren (mit Adminlevel oder Teamleitung)
 - Optionale Zeiterfassung mit Ist/Soll-Vergleich und CSV-Export
 - Chat (abschaltbar, nicht für reine Leserechte): Team-Chat und Direktchats zwischen zwei Nutzern, Datensätze teilen, Meldung bei neuen Nachrichten
-- PDF-Export und Druck mit Vorschau
+- PDF-Export und Druck mit Vorschau, dazu auf Wunsch ein zentral festgelegter Ausdruck mit eigenem Knopf
 - Nutzerkonten mit Passwort, Datenbank AES-256-verschlüsselt (SQLCipher)
 - Rollen je Konto: Schreibrechte, Teamleitung (Admin-Funktionen der Startseite) oder Adminlevel
 - Automatische, verschlüsselte Backups

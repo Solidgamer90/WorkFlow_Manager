@@ -1,7 +1,7 @@
 const fs = require('fs'), path = require('path');
 const ROOT = process.argv.find(a => a.startsWith('--wmroot=')).slice(9), dir = path.join(ROOT, 'tools', 'preview');
 const src = fs.readFileSync(path.join(dir, 'stub-preload.js'), 'utf8')
-  .replaceAll('Vorschau – keine echten Daten', 'Musterabteilung').replaceAll("'vorschau'", "'m.mustermann'").replaceAll('TEST1', '100234').replaceAll('TEST4', '100241').replaceAll('TEST7', '100247').replaceAll('BC-${1000 + i}', '${100300 + i}')
+  .replaceAll('Vorschau – keine echten Daten', 'Musterabteilung').replaceAll("'vorschau'", "'m.mustermann'").replace('pageNumbers: true, creator: true }', "pageNumbers: true, creator: true, nameField: true, nameFieldLabel: 'Geprüft von', centralEnabled: true, centralButton: 'Prüfprotokoll', centralTitle: 'Prüfprotokoll', centralNameLabel: 'Geprüft von' }").replaceAll('TEST1', '100234').replaceAll('TEST4', '100241').replaceAll('TEST7', '100247').replaceAll('BC-${1000 + i}', '${100300 + i}')
   .replace(/title: \['Vorbereitung'[\s\S]*?\]\[i\]/, "title: ['Montage Baugruppe 1','Gehäuse vorbereiten','Reklamation: Dichtung','Dichtung einsetzen','Druckprüfung','Typenschild anbringen','Funktionstest','Verpacken','Prüfprotokoll ablegen','Freigabe','Hinweis Versand'][i]")
   .replace("old_value: 'Offen', new_value: 'Erledigt', initials: i === 1 ? '' : (i % 3 ? 'AB' : 'CD')", "old_value: i % 2 ? 'Offen' : 'Muster AG', new_value: i % 2 ? 'Erledigt' : 'Beispiel GmbH', initials: i === 1 ? '' : (i % 3 ? 'a.beispiel' : 'm.mustermann')")
   .replaceAll("kuerzel: 'AB'", "kuerzel: 'a.beispiel'").replaceAll("kuerzel: 'CD'", "kuerzel: 'm.mustermann'")

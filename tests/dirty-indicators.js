@@ -167,6 +167,10 @@ app.whenReady().then(async () => {
               check('dateiname', el, e => e.value = old + 'x', e => e.value = old, $('admin_report_filename_slots')); }
             box('seitenzahlen', $('admin_report_pagenumbers'));
             box('ersteller', $('admin_report_creator'));
+            box('namensfeld', $('admin_report_name_field')); text('namensfeld name', $('admin_report_name_label'));
+            for (const id of ['enabled', 'history', 'extra', 'text', 'hide_empty', 'role_marks']) box('zentral ' + id, $('admin_central_' + id));
+            for (const id of ['button', 'title', 'name_label']) text('zentral ' + id, $('admin_central_' + id));
+            for (const id of ['roles', 'sign']) check('zentral ' + id, $('admin_central_' + id), e => e.selectedIndex = 1, e => e.selectedIndex = 0);
             text('feldname', q('data-field-key-label'));
             box('admin', q('data-field-key'));
             box('pflicht', q('data-field-key-required'));
@@ -175,7 +179,7 @@ app.whenReady().then(async () => {
             return result;`);
         const { start, ...frames } = r;
         assert.equal(start, 0);
-        assert.equal(Object.keys(frames).length, 12);
+        assert.equal(Object.keys(frames).length, 25);
         for (const [name, res] of Object.entries(frames)) assert.deepEqual(res, [true, 'solid', 'rgb(249, 115, 22)', 0, 0], name);
         pass('Einstellungen: oranger Rahmen an Feldern und Haken statt Pille, nach Zuruecksetzen wieder weg');
 
