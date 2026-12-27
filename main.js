@@ -1205,7 +1205,7 @@ async function establishSessionAndDatabaseKey() {
         databaseKey = session.key;
         loggedInUsername = session.username;
         loginAccountRow = session.account;
-        return true;
+        return await confirmStartupApproval();
     }
 
     const states = getDatabaseFileStates();
@@ -1216,6 +1216,45 @@ async function establishSessionAndDatabaseKey() {
         return await setupBrandNewFolderWithFirstAccount();
     }
     return await migrateExistingInstallationToAccounts();
+}
+
+// Wurde diese Version von Hand installiert, obwohl sie eine Admin-Freigabe
+// braucht, die es hier noch nicht gibt? Dann stellt sie die Datenbank nicht um.
+// Muss VOR initDatabase() laufen, daher die Zugriffe ohne Schema-Aenderung.
+// Ein Admin kann hier direkt freigeben - sonst gaebe es keinen Ausweg, wenn
+// nirgends mehr die alte Version laeuft.
+async function confirmStartupApproval() {
+    if (!app.isPackaged || !updateShared.evaluateKinds(UPDATE_KINDS, '0.0.0', app.getVersion()).approval) return true;
+
+    const hasTable = (handle, name) => !!handle.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+    const own = await dbFunctions.withExistingDatabase(DB_PATH, databaseKey, handle =>
+        (!hasTable(handle, 'account_rights_meta') || !hasTable(handle, 'account_rights')) ? null : {
+            source: userRights.getUpdateSource(handle),
+            isAdmin: userRights.getAccountRights(handle, loginAccountRow).isAdmin
+        });
+    // Netzlaufwerk: Wer die Dateien dorthin kopiert, hat schon entschieden.
+    if (!own || own.source !== 'github') return true;
+
+    return dbFunctions.withExistingDatabase(USERS_DB_PATH, databaseKey, async handle => {
+        if (!hasTable(handle, 'app_meta')) return true;
+        const { approval } = updateShared.evaluateKinds(UPDATE_KINDS, dbFunctions.getMinAppVersion(handle) || '0.0.0', app.getVersion());
+        if (!approval || getDecisionFor(approval, handle).state === 'approved') return true;
+
+        const { response } = await showStartupMessageBox({
+            type: 'warning',
+            title: 'Diese Version ist noch nicht freigegeben',
+            message: own.isAdmin
+                ? `Version ${app.getVersion()} bringt große Änderungen mit. Gibst du sie frei, müssen alle anderen Programme ebenfalls aktualisiert werden.`
+                : `Version ${app.getVersion()} bringt große Änderungen mit und muss erst von einem Admin freigegeben werden. Bitte nutze bis dahin die bisherige Version.`,
+            detail: own.isAdmin ? 'Ohne Freigabe bleibt die Datenbank unverändert.' : '',
+            buttons: own.isAdmin ? ['Freigeben und starten', 'Beenden'] : ['Beenden'],
+            defaultId: own.isAdmin ? 1 : 0,
+            cancelId: own.isAdmin ? 1 : 0
+        });
+        if (!own.isAdmin || response !== 0) return false;
+        await dbFunctions.setUpdateDecision(handle, { version: approval, decision: 'approved', by: loggedInUsername });
+        return true;
+    });
 }
 
 // Das Admin-Kennwort liegt seit 3.49.0 verschluesselt in der Datenbank (siehe
@@ -5517,6 +5556,7 @@ ipcMain.handle('export:print', async (event, { barcode, appVersion, appAuthor, o
 // verwendet (nicht das normale fs).
 const originalFs = require('original-fs');
 const updateShared = require('./update-shared');
+const UPDATE_KINDS = require('./update-kinds.json'); // siehe evaluateKinds in update-shared.js
 const { createGithubSource } = require('./update-github');
 const { extractZip } = require('./update-unzip');
 const UPDATE_PUBLIC_KEY = require('./update-public-key');
@@ -5545,6 +5585,7 @@ const UPDATE_SOURCE_REREAD_MS = 5 * 60 * 1000;
 
 const githubUpdate = {
     manifest: null,     // zuletzt erfolgreich geladenes UND signaturgeprueftes Manifest
+    minManifest: null,  // Manifest der Mindestversion (nur wenn noetig, siehe loadMinVersionManifest)
     error: '',          // Meldung des letzten Fehlversuchs ('' = ok)
     attempted: false,
     promise: null
@@ -5589,7 +5630,8 @@ function refreshGithubManifest() {
             const { manifest } = await getGithubSource().fetchLatestManifest();
             githubUpdate.manifest = manifest;
             githubUpdate.error = '';
-            await syncMandatoryMinVersion(manifest);
+            await syncMinVersion(manifest);
+            await loadMinVersionManifest();
         } catch (err) {
             githubUpdate.error = err && err.message ? err.message : String(err);
             if (githubUpdate.error !== lastLoggedUpdateProblem) {
@@ -5605,20 +5647,46 @@ function refreshGithubManifest() {
     return githubUpdate.promise;
 }
 
-// Pflichtupdate (GitHub-Modus): Laeuft DIESE App bereits auf der Version eines als
-// Pflicht markierten Releases, traegt sie diese als Mindestversion in die
-// Datenbank ein. Aeltere Apps sehen das beim naechsten Pruefen und sperren sich
-// (siehe checkGithubStatus). Der Wert steigt nur, nie sinkt er.
-async function syncMandatoryMinVersion(manifest) {
-    if (!usersDb || !updateShared.readMandatory(manifest)) return;
-    if (updateShared.compareVersions(app.getVersion(), manifest.version) === -1) return;
+// GitHub-Modus: Steckt in DIESER App ein Pflichtupdate oder ein von einem Admin
+// freigegebenes Update, traegt sie dessen Version als Mindestversion in die
+// Datenbank ein (ohne Freigabe waere sie gar nicht gestartet, siehe
+// confirmStartupApproval). Aeltere Apps sehen das beim naechsten Pruefen und
+// sperren sich (siehe checkGithubStatus). Der Wert steigt nur, nie sinkt er.
+async function syncMinVersion(manifest) {
+    const version = updateShared.minVersionFor(manifest, app.getVersion());
+    if (!usersDb || !version) return;
     try {
-        if (await dbFunctions.raiseMinAppVersion(usersDb, manifest.version)) {
-            console.log('[Update] Mindestversion auf ' + manifest.version + ' angehoben (Pflichtupdate).');
+        if (await dbFunctions.raiseMinAppVersion(usersDb, version)) {
+            console.log('[Update] Mindestversion auf ' + version + ' angehoben.');
         }
     } catch (err) {
         console.warn('[Update] Mindestversion konnte nicht eingetragen werden:', err.message);
     }
+}
+
+// Diese App liegt unter der Mindestversion, die neueste Version wartet aber noch
+// auf die Freigabe: Dann wird genau die Mindestversion angeboten.
+async function loadMinVersionManifest() {
+    const minVersion = readMinAppVersion();
+    if (!updateShared.isBelowMinVersion(app.getVersion(), minVersion)) return;
+    const { plan } = evaluateGithubManifest(githubUpdate.manifest);
+    if (!plan || !plan.approval || updateShared.compareVersions(minVersion, plan.approval) !== -1) return;
+    if (githubUpdate.minManifest && githubUpdate.minManifest.version === minVersion) return;
+    githubUpdate.minManifest = (await getGithubSource().fetchManifestOf(minVersion)).manifest;
+}
+
+// Entscheidung der Admins zur Freigabe dieser Version: state = 'open', 'approved' oder 'skipped'.
+function getDecisionFor(version, handle = usersDb) {
+    const d = handle ? dbFunctions.getUpdateDecision(handle) : null;
+    if (!d || updateShared.compareVersions(d.version, version) === -1) return { version, state: 'open', by: '', at: null };
+    return { version, state: d.decision, by: d.by, at: d.at };
+}
+
+// Freigeben und Ueberspringen: aktives Admin Level oder ein Konto mit Adminlevel,
+// auch wenn das Admin Level in der Kopfzeile gerade ausgeschaltet ist.
+async function requireUpdateAdmin() {
+    if (adminSessionUnlocked) return requireAdminSession();
+    if (!await refreshLoggedInAdminAccountStatus()) throw createUserError('Dieses Update kann nur ein Admin freigeben.');
 }
 
 function refreshGithubIfEnabled() {
@@ -5737,7 +5805,26 @@ function readGithubPlan() {
     if (!githubUpdate.manifest) {
         return { plan: null, reason: githubUpdate.error || 'Die GitHub-Prüfung ist noch nicht abgeschlossen.', problem: !!githubUpdate.error };
     }
-    return updateShared.evaluateManifest(githubUpdate.manifest, {
+    const latest = evaluateGithubManifest(githubUpdate.manifest);
+    if (!latest.plan || !latest.plan.approval) return latest;
+
+    const minVersion = readMinAppVersion();
+    if (!updateShared.isBelowMinVersion(app.getVersion(), minVersion)) return latest; // wartet auf die Freigabe
+    // Freigegeben und auf einem PC schon gestartet: ab jetzt Pflicht fuer alle.
+    if (updateShared.compareVersions(minVersion, latest.plan.approval) !== -1) {
+        latest.plan.approval = null;
+        return latest;
+    }
+    if (!githubUpdate.minManifest || githubUpdate.minManifest.version !== minVersion) {
+        return { plan: null, reason: githubUpdate.error || `Version ${minVersion} wurde noch nicht geladen.` };
+    }
+    const result = evaluateGithubManifest(githubUpdate.minManifest);
+    if (result.plan) result.plan.approval = null;
+    return result;
+}
+
+function evaluateGithubManifest(manifest) {
+    return updateShared.evaluateManifest(manifest, {
         runningKey: getRunningRuntimeKey(),
         installedVersion: app.getVersion(),
         remoteFiles: true,
@@ -5820,8 +5907,20 @@ async function checkGithubStatus() {
     }
     if (plan) lastLoggedUpdateProblem = '';
 
+    // Wartet auf die Freigabe: Davon erfahren nur Admins.
+    let approval = null;
+    if (plan && plan.approval) {
+        if (!adminSessionUnlocked && !loggedInIsAdminAccount) return { available: false };
+        try {
+            approval = getDecisionFor(plan.approval);
+        } catch (err) {
+            return { available: false }; // Datenbank gerade nicht lesbar - die naechste Pruefung holt es nach
+        }
+    }
+
     return {
         available: true,
+        approval,
         source: 'github',
         kind: plan ? plan.kind : 'asar',
         newVersion: plan ? plan.version : minVersion,
@@ -6230,6 +6329,12 @@ async function installGithubUpdate() {
     if (!plan) {
         return { success: false, error: `Es steht kein installierbares Update bereit.\n${githubUpdate.error || reason || ''}`.trim() };
     }
+    if (plan.approval) {
+        await requireUpdateAdmin();
+        if (getDecisionFor(plan.approval).state !== 'approved') {
+            return { success: false, error: `Version ${plan.version} ist noch nicht freigegeben.` };
+        }
+    }
 
     const downloadDir = path.join(os.tmpdir(), `workflow-manager-update-${process.pid}-${Date.now()}`);
     fs.mkdirSync(downloadDir, { recursive: true });
@@ -6261,6 +6366,20 @@ async function installUpdate() {
     // liefert nie einen alten/gleich alten oder formal ungueltigen Stand.
     return plan.kind === 'runtime' ? installRuntimeUpdate(plan) : installAsarUpdate(plan);
 }
+
+// Update mit Admin-Freigabe: freigeben oder ueberspringen. version ist die Version,
+// ueber die im Fenster entschieden wurde (status.approval.version).
+ipcMain.handle('update:decide', (event, payload) => safeDbCall(async () => {
+    const { version, decision } = payload || {};
+    if (decision !== 'approved' && decision !== 'skipped') throw createUserError('Ungültige Entscheidung.');
+    await requireUpdateAdmin();
+    const { plan } = getUpdateSource() === 'github' ? readGithubPlan() : { plan: null };
+    if (!plan || plan.approval !== version) {
+        throw createUserError('Der Stand des Updates hat sich geändert. Bitte öffne das Fenster erneut.');
+    }
+    await dbFunctions.setUpdateDecision(usersDb, { version, decision, by: getCurrentUsername() });
+    return getDecisionFor(version);
+}));
 
 ipcMain.handle('update:install', async () => {
     if (!app.isPackaged) {

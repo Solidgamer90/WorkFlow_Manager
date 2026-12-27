@@ -150,6 +150,44 @@ function isBelowMinVersion(installedVersion, minVersion) {
     return compareVersions(installedVersion, minVersion) === -1;
 }
 
+// ---------- Arten von Updates: normal, Pflicht, Admin-Freigabe ----------
+// update-kinds.json (in der App) und "kinds" im Manifest nennen ALLE Versionen,
+// die als Pflicht bzw. mit Admin-Freigabe veroeffentlicht wurden. Eine spaetere
+// kleine Version enthaelt auch deren Aenderungen und darf sie deshalb nicht an
+// der Freigabe vorbei verteilen.
+function readKinds(source) {
+    const list = value => (Array.isArray(value) ? value : []).filter(v => typeof v === 'string' && parseVersion(v));
+    return { pflicht: list(source && source.pflicht), freigabe: list(source && source.freigabe) };
+}
+
+// Hoechste Version aus der Liste mit from < v <= to, sonst null.
+function highestBetween(versions, from, to) {
+    return versions
+        .filter(v => compareVersions(v, from) === 1 && compareVersions(v, to) !== 1)
+        .reduce((best, v) => (best === null || compareVersions(v, best) === 1 ? v : best), null);
+}
+
+// Was steckt zwischen der Version "from" und dem Update "to"?
+// { mandatory: true, approval: null }     ein Pflichtupdate (schlaegt eine aeltere Freigabe)
+// { mandatory: false, approval: '4.5.0' } braucht die Freigabe dieser Version
+// { mandatory: false, approval: null }    normales Update
+function evaluateKinds(kinds, from, to) {
+    const { pflicht, freigabe } = readKinds(kinds);
+    const forced = highestBetween(pflicht, from, to);
+    const approval = highestBetween(freigabe, from, to);
+    if (forced && (!approval || compareVersions(forced, approval) !== -1)) return { mandatory: true, approval: null };
+    return { mandatory: false, approval };
+}
+
+// Mindestversion, die eine App der Version "running" eintragen darf: die hoechste
+// als Pflicht oder mit Freigabe VEROEFFENTLICHTE Version, die in ihr steckt.
+function minVersionFor(manifest, running) {
+    const { pflicht, freigabe } = readKinds(manifest && manifest.kinds);
+    const versions = [...pflicht, ...freigabe];
+    if (readMandatory(manifest) && parseVersion(manifest.version)) versions.push(manifest.version);
+    return highestBetween(versions.filter(v => compareVersions(v, manifest.version) !== 1), '0.0.0', running);
+}
+
 function evaluateManifest(manifest, ctx) {
     const none = (reason, problem = false) => ({ plan: null, reason, problem });
 
@@ -206,6 +244,14 @@ function evaluateManifest(manifest, ctx) {
         }
     }
 
+    // Eine eigene Angabe als Pflicht geht immer vor. Auf dem Netzlaufwerk ist das
+    // Kopieren der Dateien schon die Freigabe, dort gilt es fuer alle als Pflicht.
+    const kinds = evaluateKinds(manifest.kinds, ctx.installedVersion, version);
+    let mandatory = readMandatory(manifest);
+    if (!mandatory && (kinds.mandatory || (kinds.approval && !ctx.remoteFiles))) {
+        mandatory = readMandatory({ mandatory: { graceDays: 0 }, publishedAt: manifest.publishedAt });
+    }
+
     return {
         plan: {
             kind,
@@ -217,7 +263,9 @@ function evaluateManifest(manifest, ctx) {
             runtimeKey: manifest.runtimeKey,
             releaseTag,
             changelog: truncateChangelog(manifest.changelog),
-            mandatory: readMandatory(manifest)
+            mandatory,
+            // Version, deren Admin-Freigabe noetig ist, sonst null
+            approval: mandatory ? null : kinds.approval
         }
     };
 }
@@ -415,6 +463,9 @@ module.exports = {
     MANIFEST_SCHEMA,
     readMandatory,
     evaluateMandatory,
+    readKinds,
+    evaluateKinds,
+    minVersionFor,
     CHANGELOG_MAX_CHARS,
     truncateChangelog,
     PRESERVED_INSTALL_ITEMS,

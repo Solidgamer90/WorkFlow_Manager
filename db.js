@@ -2848,6 +2848,43 @@ function raiseMinAppVersion(usersDb, version) {
     }, 'raiseMinAppVersion');
 }
 
+// Entscheidung der Admins ueber ein Update mit Admin-Freigabe (seit 4.4.0):
+// { version, decision: 'approved' | 'skipped', by, at } oder null.
+function getUpdateDecision(usersDb) {
+    const row = usersDb.prepare("SELECT value FROM app_meta WHERE key = 'update_decision'").get();
+    try {
+        const d = row && JSON.parse(row.value);
+        return d && MIN_VERSION_PATTERN.test(String(d.version)) && ['approved', 'skipped'].includes(d.decision) ? d : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+function setUpdateDecision(usersDb, { version, decision, by }) {
+    return withRetry(() => {
+        if (!MIN_VERSION_PATTERN.test(String(version))) throw new Error('Ungültige Versionsnummer: ' + version);
+        if (!['approved', 'skipped'].includes(decision)) throw new Error('Ungültige Entscheidung: ' + decision);
+        const value = { version, decision, by: String(by || ''), at: new Date().toISOString() };
+        usersDb.prepare(`
+            INSERT INTO app_meta (key, value) VALUES ('update_decision', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(JSON.stringify(value));
+        return value;
+    }, 'setUpdateDecision');
+}
+
+// Oeffnet eine VORHANDENE Datenbank, ohne ihr Schema anzufassen (im Gegensatz zu
+// initDatabase/initUsersDatabase), und schliesst sie danach wieder. Bewusst nicht
+// "readonly": So kann SQLite einen Abbruch der letzten Sitzung noch aufraeumen.
+async function withExistingDatabase(dbPath, dbKey, use) {
+    const handle = openEncryptedDatabase(dbPath, dbKey, { fileMustExist: true });
+    try {
+        return await use(handle);
+    } finally {
+        handle.close();
+    }
+}
+
 // Prueft, ob der uebergebene Windows-Nutzer der Nutzungsvereinbarung (siehe
 // termsModal im Frontend) bereits zugestimmt hat. Wird beim App-Start pro
 // Nutzer einmalig geprueft - true nach der ersten Zustimmung, danach fuer
@@ -3722,6 +3759,9 @@ module.exports = {
     getUserSessions,
     getMinAppVersion,
     raiseMinAppVersion,
+    getUpdateDecision,
+    setUpdateDecision,
+    withExistingDatabase,
     hasAcceptedTerms,
     recordTermsAcceptance,
     getOrCreateOpenPeriod,

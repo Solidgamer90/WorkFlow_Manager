@@ -134,6 +134,28 @@ assert.strictEqual(KEY_OLD, shared.makeRuntimeKey({ electron: '43.2.0', sqlite: 
     assert.strictEqual(shared.readMandatory({ mandatory: { graceDays: 2 } }).publishedAt, null, 'ohne publishedAt keine Frist');
 }
 
+// 11b. Arten: Freigabe und Pflicht wirken auch in spaeteren kleinen Versionen weiter.
+{
+    const kinds = { pflicht: ['4.4.0', '4.10.0', 'x', 5], freigabe: ['4.5.0', '4.9.0', '5.0.0'] };
+    const ev = (from, to) => { const r = shared.evaluateKinds(kinds, from, to); return r.mandatory ? 'pflicht' : r.approval; };
+    assert.deepStrictEqual([ev('4.4.0', '4.4.9'), ev('4.4.0', '4.5.0'), ev('4.4.0', '4.9.3'), ev('4.5.0', '4.8.0'), ev('4.4.0', '4.10.1'), ev('4.4.0', '5.0.1'), ev('4.3.0', '4.4.0')],
+        [null, '4.5.0', '4.9.0', null, 'pflicht', '5.0.0', 'pflicht']);
+    assert.deepStrictEqual([undefined, null, {}, { freigabe: '4.5.0' }].map(k => shared.evaluateKinds(k, '4.0.0', '9.0.0').approval), [null, null, null, null], 'aeltere Manifeste');
+
+    // GitHub: wartet auf die Freigabe. Netzlaufwerk: Das Kopieren ist die Freigabe, also Pflicht.
+    const m = manifest({ kinds: { pflicht: [], freigabe: ['4.0.0'] }, runtimeKey: KEY_NEW });
+    const plan = remoteFiles => shared.evaluateManifest(m, { runningKey: KEY_NEW, installedVersion: '3.32.0', getFileSize, remoteFiles }).plan;
+    assert.deepStrictEqual([plan(true).approval, plan(true).mandatory], ['4.0.0', null]);
+    assert.deepStrictEqual([plan(false).approval, plan(false).mandatory.graceDays], [null, 0]);
+    // Die grosse Datei gehoert zu 4.0.0, die Freigabe erst zu 4.0.1: dafuer ist noch keine noetig
+    const older = shared.evaluateManifest(manifest({ kinds: { freigabe: ['4.0.1'] } }), { runningKey: KEY_OLD, installedVersion: '3.32.0', getFileSize, remoteFiles: true }).plan;
+    assert.deepStrictEqual([older.version, older.approval], ['4.0.0', null]);
+    assert.strictEqual(shared.minVersionFor({ version: '4.9.1', kinds }, '4.9.1'), '4.9.0');
+    assert.strictEqual(shared.minVersionFor({ version: '4.4.2', kinds }, '4.5.0'), '4.4.0', 'nur Veroeffentlichtes');
+    assert.strictEqual(shared.minVersionFor({ version: '4.3.0', mandatory: { graceDays: 0 } }, '4.3.0'), '4.3.0', 'Manifest ohne Arten');
+    assert.strictEqual(shared.minVersionFor({ version: '4.3.0', mandatory: { graceDays: 0 } }, '4.2.0'), null);
+}
+
 // 12. Pflichtupdate-Entscheidung je Instanz (Frist nur fuer bereits laufende Instanzen).
 {
     const DAY = 24 * 60 * 60 * 1000;

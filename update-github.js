@@ -42,14 +42,26 @@ function createGithubSource({ fetchFn, publicKey, fsImpl, repositoryUrl }) {
         }
     }
 
-    // Liefert { manifest, manifestBytes } oder wirft einen Error mit lesbarer Meldung.
-    async function fetchLatestManifest() {
+    // Liefern { manifest, manifestBytes } oder werfen einen Error mit lesbarer Meldung.
+    const fetchLatestManifest = () => fetchManifest(`${base}/releases/latest/download`);
+
+    // Manifest einer bestimmten Version (fuer Programme unter der Mindestversion,
+    // solange die neueste Version noch auf die Admin-Freigabe wartet).
+    async function fetchManifestOf(version) {
+        const tag = shared.releaseTagFor(version);
+        if (!shared.isSafeReleaseTag(tag)) throw new Error('Ungültiger Release-Tag: ' + tag);
+        const result = await fetchManifest(`${base}/releases/download/${tag}`);
+        if (result.manifest.version !== version) throw new Error(`Das Release ${tag} enthält die Version ${result.manifest.version}.`);
+        return result;
+    }
+
+    async function fetchManifest(folderUrl) {
         let manifestBytes;
         let signature;
         try {
             [manifestBytes, signature] = await Promise.all([
-                getSmallFile(`${base}/releases/latest/download/manifest.json`, MAX_MANIFEST_BYTES),
-                getSmallFile(`${base}/releases/latest/download/manifest.sig`, MAX_SIGNATURE_BYTES)
+                getSmallFile(`${folderUrl}/manifest.json`, MAX_MANIFEST_BYTES),
+                getSmallFile(`${folderUrl}/manifest.sig`, MAX_SIGNATURE_BYTES)
             ]);
         } catch (err) {
             throw new Error('GitHub ist nicht erreichbar oder hat kein Update bereitgestellt: ' + (err && err.message ? err.message : err));
@@ -111,7 +123,7 @@ function createGithubSource({ fetchFn, publicKey, fsImpl, repositoryUrl }) {
         }
     }
 
-    return { fetchLatestManifest, downloadAsset, repositoryUrl: base };
+    return { fetchLatestManifest, fetchManifestOf, downloadAsset, repositoryUrl: base };
 }
 
 module.exports = { createGithubSource, DEFAULT_REPOSITORY_URL };

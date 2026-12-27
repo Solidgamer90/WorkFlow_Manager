@@ -19,6 +19,7 @@ Neu:
 - Drucken und PDF: Eine Vorschau zeigt den Ausdruck mit den gewählten Optionen.
 - Ausdruck und PDF: Statt des Unterschriftsfelds lassen sich Datum und Name eintragen, die Bezeichnung des Namensfelds legt ein Admin fest.
 - Ausdruck und PDF: Ein Admin kann einen zentralen Ausdruck mit eigenem Knopf und festem Inhalt einrichten, die Nutzer tragen nur noch ihren Namen ein.
+- Updates: Große Updates können künftig erst nach der Freigabe durch einen Admin verteilt werden, er kann sie auch überspringen.
 - Benutzerhandbuch: Es ist auf GitHub einsehbar, der Link steht im Fenster „Über“ (Klick auf die Versionsnummer).
 
 Geändert:
