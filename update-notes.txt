@@ -2,49 +2,37 @@ Version 4.4.0
 
 Neu:
 - Teamleitung: Neue Kontorolle mit den Admin-Funktionen der Startseite, Einstellungen nur mit Admin-Kennwort.
-- Alle Datensätze: Datensätze lassen sich markieren und archivieren, im Archiv auch wieder zurückholen (Admin Level oder Teamleitung).
-- Detailansicht: Titel und detaillierter Text lassen sich umbenennen, per Haken schützen oder zur Pflicht machen, dazu gibt es ein zusätzliches Textfeld, auch in den Vorlagen.
-- Alle Datensätze: Der rote Strich heißt jetzt „Stichwort-Markierung“, ist zunächst aus und lässt sich in den Einstellungen unter „Textfelder“ mit eigenem Stichwort einschalten.
-- Einstellungen: „Stammdaten Felder“ heißt jetzt „Textfelder“.
-- Messwerte: In Vorlagen lassen sich je Arbeitsschritt bis zu sechs Messwerte mit Einheit, Min und Max vorgeben, in der Detailansicht werden sie grün oder rot.
-- Alle Datensätze: Messwerte einer Vorlage lassen sich über die letzten Anlagen, einen Zeitraum oder alle auswerten und als CSV exportieren (Admin Level oder Teamleitung).
-- Druck/PDF: Für die beiden Zusatzfelder lässt sich festlegen, ob sie immer ausgegeben werden oder beim Drucken abwählbar sind; Messwert-Grenzen stehen mit Einheit dabei.
-- Textfelder: Die mehrzeiligen Felder heißen standardmäßig "Zusatzfeld 1" und "Zusatzfeld 2" und lassen sich beide ein- und ausschalten.
-- Beschriftungen und Meldungen nennen neben dem Admin Level jetzt auch die Teamleitung.
-- Vorlagen: Sie liegen jetzt in der Datenbank und lassen sich im Fenster „Vorlagen verwalten“ anlegen, ändern, kopieren, löschen und als TXT exportieren, Ungespeichertes ist orange umrandet.
-- Vorlagen: Bisherige Vorlagen-Dateien einmal über „Dateien einlesen“ übernehmen, der Vorlagen-Ordner in den Einstellungen entfällt.
-- Fenster: Die Startgröße ist jetzt auch die Mindestgröße, auf kleineren Bildschirmen richtet sie sich nach dem Bildschirm.
-- Chat: Datensätze lassen sich teilen, ein Klick auf die Kennung in der Nachricht öffnet sie.
-- Chat: Smileys lassen sich über einen Knopf neben dem Eingabefeld einfügen.
-- Drucken und PDF: Eine Vorschau zeigt den Ausdruck mit den gewählten Optionen.
-- Ausdruck und PDF: Statt des Unterschriftsfelds lassen sich Datum und Name eintragen, die Bezeichnung des Namensfelds legt ein Admin fest.
-- Ausdruck und PDF: Ein Admin kann einen zentralen Ausdruck mit eigenem Knopf und festem Inhalt einrichten, die Nutzer tragen nur noch ihren Namen ein.
-- Updates: Große Updates können künftig erst nach der Freigabe durch einen Admin verteilt werden, er kann sie auch überspringen.
-- Benutzerhandbuch: Es ist auf GitHub einsehbar, der Link steht im Fenster „Über“ (Klick auf die Versionsnummer).
+- Alle Datensätze: Datensätze lassen sich markieren, archivieren und wieder zurückholen (Admin Level oder Teamleitung).
+- Alle Datensätze: Der rote Strich heißt jetzt „Stichwort-Markierung“, einschaltbar in den Einstellungen unter „Textfelder“ mit eigenem Stichwort.
+- Messwerte: Vorlagen geben je Arbeitsschritt bis zu sechs Messwerte mit Einheit, Min und Max vor, sie werden grün oder rot.
+- Messwerte: Unter „Alle Datensätze“ lassen sie sich je Vorlage auswerten und als CSV exportieren (Admin Level oder Teamleitung).
+- Detailansicht: Titel und Textfelder lassen sich umbenennen, schützen oder zur Pflicht machen, dazu gibt es ein zusätzliches Textfeld.
+- Vorlagen: Sie liegen jetzt in der Datenbank und werden im Fenster „Vorlagen verwalten“ bearbeitet.
+- Vorlagen: Bisherige Dateien einmal über „Dateien einlesen“ übernehmen, der Vorlagen-Ordner entfällt.
+- Chat: Datensätze lassen sich teilen und per Klick auf die Kennung öffnen, dazu gibt es Smileys.
+- Ausdruck und PDF: Eine Vorschau zeigt den Ausdruck, Zusatzfelder können abwählbar sein.
+- Ausdruck und PDF: Statt des Unterschriftsfelds lassen sich Name und Datum eintragen.
+- Ausdruck und PDF: Ein Admin kann einen zentralen Ausdruck mit eigenem Knopf und festem Inhalt einrichten.
+- Updates: Große Updates können künftig erst nach der Freigabe durch einen Admin verteilt werden.
+- Benutzerhandbuch: Der Link steht im Fenster „Über“ (Klick auf die Versionsnummer).
 
 Geändert:
-- Einstellungen: In der Kachel „Textfelder“ ist das Namensfeld breiter, die Haken stehen darunter.
-- Kopfzeile: Alle Symbole sind gleich hoch, der Verbindungspunkt sitzt auf dem Datenbank-Symbol, der Nutzername steht ganz rechts.
+- Einstellungen: „Stammdaten Felder“ heißt jetzt „Textfelder“, geänderte Felder haben einen orangen Rahmen.
 - Status-Optionen: „Auswahl für alle“ entfällt, dafür sind Master, Slave und Normal angehakt.
 - Zeiterfassung: Optionen, Abrechnungszeiträume und Exporte liegen jetzt im Fenster „Zeiten“ hinter dem Zahnrad.
-- Stammdaten: „PDF exportieren“ und „Drucken“ sind jetzt ein Knopf, gewählt wird im Fenster.
-- Ausdruck und PDF: Die Programmversion steht jetzt oben beim Titel statt unter der Tabelle.
-- Einstellungen: Geänderte Felder und Haken haben jetzt einen orangen Rahmen statt der Markierung „geändert“.
-- Chat: Konten mit reinen Leserechten haben keinen Chat.
-- Leserechte: Auch frei änderbare Stammdatenfelder sind gesperrt, Texte lassen sich weiter markieren und kopieren.
-- Leserechte: Die Knöpfe „Zeiten“, „Speichern“ und das Anhängen von Dateien sind ausgeblendet.
-- Leserechte: Der Verlauf ist überall ausgeblendet, auch beim Drucken und im PDF.
-- Ausgeblendete Master-Arbeitsschritte erscheinen auch nicht im Verlauf.
-- Datensatz und Arbeitsschritt löschen ist ohne Admin Level oder Teamleitung ausgeblendet.
-- Datensatz löschen wird mit „OK“ bestätigt statt mit dem Admin-Kennwort.
+- Stammdaten: „PDF exportieren“ und „Drucken“ sind jetzt ein Knopf, die Programmversion steht im Ausdruck oben.
+- Leserechte: Stammdaten sind gesperrt, Chat, Verlauf, Zeiten und Speichern ausgeblendet, Kopieren geht weiterhin.
+- Löschen: Ohne Admin Level oder Teamleitung ausgeblendet, Datensätze werden mit „OK“ statt Kennwort bestätigt.
+- Verlauf: Ausgeblendete Master-Arbeitsschritte erscheinen auch dort nicht.
+- Fenster: Die Startgröße ist auch die Mindestgröße, die Symbole der Kopfzeile sind gleich hoch.
 - Nutzungsvereinbarung: Um Chat, Anmeldeliste und Teamleitung ergänzt, jeder stimmt einmal neu zu.
 
 Behoben:
 - Hinweise wie „Konto existiert bereits“ erscheinen nicht mehr als „Datenbankfehler“.
-- Nutzerkonten: „Teamleitung“ und „Adminlevel“ lassen sich direkt gegeneinander tauschen, auch beim eigenen Konto.
+- Nutzerkonten: „Teamleitung“ und „Adminlevel“ lassen sich direkt gegeneinander tauschen.
 - Arbeitsschritt: „Master“ und „Slave“ verschieben sich beim Anklicken nicht mehr.
-- Anmeldung: Die Tab-Taste springt vom Nutzernamen wieder direkt zum Passwort.
-- Anmeldung: Wer sein Passwort ändert, wird danach weiterhin automatisch angemeldet.
+- Anmeldung: Die Tab-Taste springt wieder direkt zum Passwort.
+- Anmeldung: Nach einem Passwortwechsel klappt die automatische Anmeldung weiterhin.
 
 ----------------------------------------
 
