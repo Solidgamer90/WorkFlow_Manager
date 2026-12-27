@@ -31,7 +31,8 @@ function createTestDatabase() {
             is_manual INTEGER NOT NULL DEFAULT 0,
             extra_text TEXT NOT NULL DEFAULT '',
             measurements TEXT NOT NULL DEFAULT '',
-            template_name TEXT NOT NULL DEFAULT ''
+            template_name TEXT NOT NULL DEFAULT '',
+            protocol INTEGER NOT NULL DEFAULT 0
         );
         CREATE TABLE status_options (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

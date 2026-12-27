@@ -1,3 +1,14 @@
+Version 4.5.0
+
+Neu:
+- Arbeitsschritte lassen sich zusätzlich als „Protokoll“ kennzeichnen („P“), sobald die Funktion in den Einstellungen unter „Ausdruck & PDF“ aktiviert ist.
+- Zentraler Ausdruck: Kann nur die Protokoll-Arbeitsschritte ausgeben.
+
+Geändert:
+- Unterschriftsfeld sowie Namensfeld mit Datum gibt es nur noch beim zentralen Ausdruck.
+
+----------------------------------------
+
 Version 4.4.2
 
 Geändert:

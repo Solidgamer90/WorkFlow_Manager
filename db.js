@@ -1040,6 +1040,11 @@ function initDatabase(dbPath, dbKey) {
         db.exec("ALTER TABLE entries ADD COLUMN role TEXT DEFAULT NULL");
     }
 
+    // Migration: Kennzeichen "Protokoll" je Arbeitsschritt, unabhaengig von Master/Slave
+    if (!entryColumns.includes('protocol')) {
+        db.exec('ALTER TABLE entries ADD COLUMN protocol INTEGER NOT NULL DEFAULT 0');
+    }
+
     // Migration: zusaetzliches mehrzeiliges Textfeld je Arbeitsschritt (seit
     // 4.4.0, sichtbar nur wenn in den Einstellungen aktiviert).
     if (!entryColumns.includes('extra_text')) {
@@ -1709,7 +1714,7 @@ function normalizeMeasurements(input) {
     return list.length ? JSON.stringify(list) : '';
 }
 
-function addEntry(db, { barcode, title, text, extra_text, measurements, status, role, afterEntryId }) {
+function addEntry(db, { barcode, title, text, extra_text, measurements, status, role, protocol, afterEntryId }) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             if (!db.prepare('SELECT 1 FROM datasets WHERE barcode = ?').get(barcode)) {
@@ -1743,8 +1748,8 @@ function addEntry(db, { barcode, title, text, extra_text, measurements, status, 
 
             const now = new Date().toISOString();
             const result = db.prepare(`
-                INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, role, is_manual, extra_text, measurements) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
-            `).run(barcode, title || '', text || '', status || 'Offen', nextOrder, now, normalizeEntryRole(role), extra_text || '', normalizeMeasurements(measurements));
+                INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, role, is_manual, extra_text, measurements, protocol) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+            `).run(barcode, title || '', text || '', status || 'Offen', nextOrder, now, normalizeEntryRole(role), extra_text || '', normalizeMeasurements(measurements), protocol ? 1 : 0);
             // WICHTIG: den kompletten, frisch angelegten Datensatz zurueckgeben (inkl.
             // updated_at) - sonst kennt der Aufrufer den echten Zeitstempel nicht und
             // die Konflikt-Pruefung beim naechsten Speichern schlaegt faelschlich an.
@@ -1760,17 +1765,18 @@ function addEntry(db, { barcode, title, text, extra_text, measurements, status, 
 // gespeichert, stimmt der Zeitstempel nicht mehr überein - die UPDATE-Anweisung
 // betrifft dann 0 Zeilen, und wir melden den Konflikt statt still zu überschreiben.
 // extra_text weglassen (aeltere Aufrufe, Statuswechsel) laesst das Zusatzfeld stehen.
-function updateEntry(db, { id, title, text, extra_text, measurements, status, role, expectedUpdatedAt }) {
+function updateEntry(db, { id, title, text, extra_text, measurements, status, role, protocol, expectedUpdatedAt }) {
     return withRetry(() => {
         const txn = db.transaction(() => {
             const previous = db.prepare('SELECT role FROM entries WHERE id = ?').get(id);
             const newUpdatedAt = new Date().toISOString();
             const result = db.prepare(`
-                UPDATE entries SET title = ?, text = ?, extra_text = COALESCE(?, extra_text), measurements = COALESCE(?, measurements), status = ?, role = ?, updated_at = ?
+                UPDATE entries SET title = ?, text = ?, extra_text = COALESCE(?, extra_text), measurements = COALESCE(?, measurements), status = ?, role = ?, protocol = COALESCE(?, protocol), updated_at = ?
                 WHERE id = ? AND updated_at IS ?
             `).run(title || '', text || '', extra_text === undefined || extra_text === null ? null : String(extra_text),
                 measurements === undefined || measurements === null ? null : normalizeMeasurements(measurements),
-                status || 'Offen', normalizeEntryRole(role), newUpdatedAt, id, expectedUpdatedAt ?? null);
+                status || 'Offen', normalizeEntryRole(role),
+                protocol === undefined || protocol === null ? null : (protocol ? 1 : 0), newUpdatedAt, id, expectedUpdatedAt ?? null);
 
             if (result.changes === 0) {
                 const current = db.prepare('SELECT * FROM entries WHERE id = ?').get(id);
@@ -1950,7 +1956,7 @@ function getAllDataForExport(db) {
     return withRetry(() => {
         const datasets = db.prepare('SELECT * FROM datasets ORDER BY rowid ASC').all();
         const entries = db.prepare(
-            'SELECT id, barcode, title, text, extra_text, measurements, status, role, sort_order FROM entries ORDER BY barcode ASC, sort_order ASC, id ASC'
+            'SELECT id, barcode, title, text, extra_text, measurements, status, role, protocol, sort_order FROM entries ORDER BY barcode ASC, sort_order ASC, id ASC'
         ).all();
         const attachments = db.prepare(
             'SELECT id, entry_id, original_name, stored_name FROM attachments ORDER BY id ASC'
@@ -2046,7 +2052,7 @@ function importEntriesNow(db, barcode, rows, templateName) {
             const maxRow = db.prepare('SELECT MAX(sort_order) AS maxOrder FROM entries WHERE barcode = ?').get(barcode);
             let nextOrder = (maxRow.maxOrder === null ? -1 : maxRow.maxOrder) + 1;
             const now = new Date().toISOString();
-            const insert = db.prepare(`INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, target_minutes, role, extra_text, measurements, template_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+            const insert = db.prepare(`INSERT INTO entries (barcode, title, text, status, sort_order, updated_at, target_minutes, role, extra_text, measurements, template_name, protocol) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
             const template = String(templateName || '').trim();
             const inserted = [];
             for (const row of rows) {
@@ -2061,12 +2067,12 @@ function importEntriesNow(db, barcode, rows, templateName) {
                 const effectiveStatus = row.status || 'Offen';
                 const targetMinutes = Math.max(0, Math.round(Number(row.target_minutes) || 0));
                 const role = normalizeEntryRole(row.role);
-                const result = insert.run(barcode, row.title, effectiveText, effectiveStatus, nextOrder, now, targetMinutes, role, effectiveExtra, measurements, template);
+                const result = insert.run(barcode, row.title, effectiveText, effectiveStatus, nextOrder, now, targetMinutes, role, effectiveExtra, measurements, template, row.protocol ? 1 : 0);
                 inserted.push({
                     id: result.lastInsertRowid, barcode, title: row.title,
                     text: effectiveText, extra_text: effectiveExtra, measurements, status: effectiveStatus,
                     sort_order: nextOrder, updated_at: now, target_minutes: targetMinutes,
-                    role, attachment_count: 0
+                    role, protocol: row.protocol ? 1 : 0, attachment_count: 0
                 });
                 nextOrder++;
             }

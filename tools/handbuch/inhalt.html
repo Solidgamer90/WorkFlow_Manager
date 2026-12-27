@@ -135,6 +135,8 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <h2>Master und Slave</h2>
 <p>Zu einem Master gehören alle Slave-Schritte, die in der Liste unter ihm stehen, bis zum nächsten Master. Sind alle Slaves erledigt, setzt das Programm den Master automatisch auf den dafür festgelegten Status. In der Liste erkennst du sie an <b>M</b> und <b>S</b>.</p>
 <p>Master und Slave festlegen sowie Schritte per Maus umsortieren geht nur mit Admin Level oder Teamleitung. Je nach Einstellung sind Master-Schritte für andere Nutzer ausgeblendet.</p>
+<h2>Protokoll</h2>
+<p>Ist in den Einstellungen unter „Ausdruck &amp; PDF“ der zentrale Ausdruck eingeschaltet und dort der Haken <b>Protokoll-Kennzeichen aktivieren</b> gesetzt, lässt sich jeder Arbeitsschritt als <b>Protokoll</b>-Schritt kennzeichnen, auch zusätzlich zu Master oder Slave. Er trägt dann ein <b>P</b>. Den Haken setzt du in „Vorlagen verwalten“ oder später im Arbeitsschritt unter Master und Slave, nur mit Admin Level oder Teamleitung. Der zentrale Ausdruck kann auf diese Schritte beschränkt werden. Ist die Funktion aus, bleiben gesetzte Haken gespeichert und sind nur in „Vorlagen verwalten“ zu sehen.</p>
 </section>
 
 <section class="neu"><h1>Kanban-Ansicht</h1>
@@ -171,16 +173,16 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <section class="neu"><h1>Drucken und PDF</h1>
 <figure class="k">{{img:drucken}}<figcaption>Auswahl vor dem Ausdruck</figcaption></figure>
 <ol><li>Datensatz öffnen und <b>Drucken / PDF</b> klicken.</li><li>Auswählen, was ausgegeben werden soll.</li><li>Mit <b>Vorschau</b> prüfen.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
-<p>Du kannst den Änderungsverlauf weglassen, leere Stammdaten-Felder ausblenden, ein Unterschriftsfeld anhängen und nur Master- oder nur Slave-Schritte ausgeben. Je nach Einstellung lassen sich auch die beiden Zusatzfelder abwählen. Titel, Dateiname und Fußzeile legt euer Admin für alle fest.</p>
+<p>Du kannst den Änderungsverlauf weglassen, leere Stammdaten-Felder ausblenden, die Master/Slave-Markierung abschalten und nur Master- oder nur Slave-Schritte ausgeben. Je nach Einstellung lassen sich auch die beiden Zusatzfelder abwählen. Titel, Dateiname und Fußzeile legt euer Admin für alle fest.</p>
 <p>Fehlt der Knopf, hat euer Admin das Drucken auf Konten mit Schreibrechten oder höher beschränkt.</p>
-<h2>Name statt Unterschrift</h2>
-<p>Hat euer Admin das Namensfeld eingeschaltet, steht es unter dem Unterschriftsfeld, im Bild als „Geprüft von“. Setz den Haken und trag den Namen ein, ohne Namen geht es nicht weiter. Mit <b>Nutzernamen übernehmen</b> steht dort dein Anmeldename. Im Ausdruck stehen dann Name und aktuelles Datum an der Stelle des Unterschriftsfelds. Es geht immer nur eins von beiden. Haken und Name merkt sich das Programm an deinem PC für dein nächstes Mal.</p>
+
 <h2 style="break-before:page">Zentraler Ausdruck</h2>
 <p>Neben „Drucken / PDF“ kann ein zweiter Knopf stehen, im Bild heißt er „Prüfprotokoll“. Was er druckt, hat euer Admin für alle festgelegt. So sieht zum Beispiel ein Protokoll bei jedem gleich aus.</p>
 <figure class="k">{{img:protokoll}}<figcaption>Zentraler Ausdruck: Nur der Name fehlt noch</figcaption></figure>
-<ol><li>Datensatz öffnen und auf den Knopf klicken.</li><li>Namen eintragen oder <b>Nutzernamen übernehmen</b> anhaken.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
+<ol><li>Datensatz öffnen und auf den Knopf klicken.</li><li>Namen eintragen oder <b>Nutzernamen übernehmen</b> anhaken. Name und aktuelles Datum stehen dann am Ende des Ausdrucks.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
+<p>Der Admin kann den zentralen Ausdruck auch auf die Protokoll-Schritte beschränken.</p>
 <p>„Drucken / PDF“ bleibt daneben bestehen, dort wählst du weiter selbst aus.</p>
-<p><b>Für Admins:</b> Den Knopf schaltest du in den Einstellungen in der Karte „Ausdruck &amp; PDF“ unter „Zentraler Ausdruck“ ein. Dort legst du den Text des Knopfs, den Titel und den Inhalt fest. Am Ende steht wahlweise ein Namensfeld mit Datum, ein Unterschriftsfeld oder nichts. Dateiname, Fußzeile und Seitenzahlen gelten für beide Ausdrucke. Der Ersteller steht nur bei „Drucken / PDF“. Für jeden der beiden Knöpfe kannst du festlegen, dass ihn nur Konten mit Schreibrechten oder höher sehen. Offene Programme zeigen den Knopf, sobald dort der nächste Datensatz geöffnet wird.</p>
+<p><b>Für Admins:</b> Den Knopf schaltest du in den Einstellungen in der Karte „Ausdruck &amp; PDF“ unter „Zentraler Ausdruck“ ein. Dort legst du den Text des Knopfs, den Titel und den Inhalt fest. Am Ende steht wahlweise ein Namensfeld mit Datum, ein Unterschriftsfeld oder nichts. Dateiname, Fußzeile und Seitenzahlen gelten für beide Ausdrucke. Der Ersteller steht nur bei „Drucken / PDF“, Unterschriftsfeld und Namensfeld gibt es nur beim zentralen Ausdruck. Für jeden der beiden Knöpfe kannst du festlegen, dass ihn nur Konten mit Schreibrechten oder höher sehen. Offene Programme zeigen den Knopf, sobald dort der nächste Datensatz geöffnet wird.</p>
 </section>
 
 <section class="neu"><h1>Zeiten erfassen</h1>
@@ -252,7 +254,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <figure class="k">{{img:einstellungen}}<figcaption>Einstellungen</figcaption></figure>
 <table><thead><tr><th style="width:44mm">Karte</th><th>Wofür sie da ist</th></tr></thead><tbody>
 <tr><td><b>Header Text</b></td><td>Kurzer Text in der Kopfzeile bei allen Nutzern, zum Beispiel die Abteilung.</td></tr>
-<tr><td><b>Ausdruck &amp; PDF</b></td><td>Titel, Dateiname, Fußzeile, Seitenzahlen, Ersteller. Legt auch fest, ob die Zusatzfelder beim Drucken abwählbar sind und ob es ein Namensfeld mit Datum gibt. Unter „Zentraler Ausdruck“ richtest du den zweiten Druck-Knopf ein. Beide Knöpfe lassen sich auf Konten mit Schreibrechten oder höher beschränken.</td></tr>
+<tr><td><b>Ausdruck &amp; PDF</b></td><td>Titel, Dateiname, Fußzeile, Seitenzahlen, Ersteller. Legt auch fest, ob die Zusatzfelder beim Drucken abwählbar sind. Unter „Zentraler Ausdruck“ richtest du den zweiten Druck-Knopf ein. Beide Knöpfe lassen sich auf Konten mit Schreibrechten oder höher beschränken.</td></tr>
 <tr><td><b>Textfelder</b></td><td>Ganz oben: Stichwort-Markierung für „Alle Datensätze“ einschalten und das Stichwort festlegen. Darunter Namen der Stammdaten- und Textfelder, Schutz, Pflichtfelder und Spalten in „Alle Datensätze“ (höchstens 8). Hier schaltest du auch die Zusatzfelder ein und aus und beschränkst das Kopieren von Schritten.</td></tr>
 <tr><td><b>Zeiterfassung</b></td><td>Zeiterfassung für alle ein- oder ausschalten.</td></tr>
 <tr><td><b>Nutzerkonten</b></td><td>Konten anlegen, Rechte vergeben, Passwörter zurücksetzen, Konten löschen oder aus einer TXT-Datei einlesen (<code>Nutzername;Passwort</code> je Zeile).</td></tr>

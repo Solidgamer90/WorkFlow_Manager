@@ -1,6 +1,6 @@
 {
   "name": "workflow-manager",
-  "version": "4.4.2",
+  "version": "4.5.0",
   "runtimeRevision": 5,
   "description": "WorkFlow Manager - Electron App mit SQLCipher-verschlüsseltem SQLite",
   "author": "Solidgamer90",
@@ -38,6 +38,7 @@
     "test:measurements": "node tests/run-electron-test.js measurements.js",
     "test:measurement-export": "node tests/run-electron-test.js measurement-export.js",
     "test:detail-fields": "node tests/run-electron-test.js detail-fields.js",
+    "test:protocol": "node tests/run-electron-test.js protocol.js",
     "test:template-editor": "node tests/run-electron-test.js template-editor.js",
     "postinstall": "electron-rebuild",
     "build": "node write-build-info.js && npm run rebuild && electron-builder",

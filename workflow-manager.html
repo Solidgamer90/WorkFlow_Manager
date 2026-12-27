@@ -129,6 +129,12 @@
         .role-dot { display: inline-flex; align-items: center; justify-content: center; width: 1.25rem; height: 1.25rem; border-radius: 9999px; border: 1px solid; font-size: 0.625rem; font-weight: 700; line-height: 1; flex-shrink: 0; }
         .role-dot-master { background: #d1fae5; color: #065f46; border-color: #a7f3d0; }
         .role-dot-slave { background: #fef3c7; color: #92400e; border-color: #fde68a; }
+        /* Protokoll abgeschaltet: Haken und "P" weg (ausser in "Vorlagen verwalten") */
+        body:not(.protocol-on) .role-dot-protocol, body:not(.protocol-on) .protocol-ui { display: none !important; }
+        li.has-role, body.protocol-on li.has-protocol { padding-right: 1.75rem; }
+        body.protocol-on li.has-role.has-protocol { padding-right: 3.25rem; }
+        .role-dot-protocol { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+        body.dark .role-dot-protocol { background: #172f5c; color: #93c5fd; border-color: #1e40af; }
         body.dark .role-dot-master { background: #0f3d2e; color: #6ee7b7; border-color: #065f46; }
         body.dark .role-dot-slave { background: #4a3410; color: #fcd34d; border-color: #92400e; }
 
@@ -335,7 +341,6 @@
         /* Zentraler Ausdruck: im Fenster bleibt nur der Name uebrig */
         #exportOptionsModal.central [data-own-print] { display: none; }
         #exportOptionsModal:not(.central) #exportCentralHint { display: none; }
-        #exportOptionsModal.central #exportNameInputs { margin-left: 0 !important; }
         #exportOptionsModal.central #exportNameRow { margin-bottom: 20px; }
         .btn-line { background-color: transparent; border: 1px solid #dbe2ea; color: #475569; }
         .btn-line:hover:not(:disabled) { background-color: #f1f5f9; color: #0f172a; }
@@ -888,6 +893,10 @@
                                         <input type="checkbox" id="edit_role_slave" onchange="if(this.checked) document.getElementById('edit_role_master').checked=false; renderStatusSelect();">
                                         Slave
                                     </label>
+                                    <label class="protocol-ui flex items-center gap-1.5 text-sm text-gray-600 cursor-pointer" title="Dieser Arbeitsschritt wird für die Protokollerstellung genutzt. Nur mit aktivem Admin Level oder als Teamleitung änderbar.">
+                                        <input type="checkbox" id="edit_protocol">
+                                        Protokoll
+                                    </label>
                                 </div>
                             </div>
                             <div class="flex gap-2">
@@ -1152,15 +1161,6 @@
                         <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700" title="Konten mit reinen Leserechten sehen den Knopf dann nicht">
                             <input type="checkbox" id="admin_report_write_only" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> „Drucken / PDF“ nur mit Schreibrechten oder höher
                         </label>
-                        <div>
-                            <div class="flex flex-wrap items-center gap-3">
-                                <label class="flex items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
-                                    <input type="checkbox" id="admin_report_name_field" onchange="syncReportInputs()" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Namensfeld und Datum einfügen
-                                </label>
-                                <input type="text" id="admin_report_name_label" maxlength="40" disabled placeholder="Name" aria-label="Bezeichnung des Namensfelds" class="flex-1 border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm" style="min-width: 12rem">
-                            </div>
-                            <p class="text-xs text-gray-400 mt-1">Bezeichnung des Felds, z.B. „Geprüft von“. Beim Drucken lässt sich dann statt des Unterschriftsfelds ein Name eintragen, das Datum kommt automatisch dazu.</p>
-                        </div>
                         <div data-report-field="extra" class="text-sm text-gray-700">
                             <span class="block text-xs font-medium mb-1"><span data-detail-label="extra">Zusatzfeld 1</span> mit ausgeben</span>
                             <div class="flex flex-wrap gap-4">
@@ -1177,11 +1177,15 @@
                         </div>
                         <div class="border-t border-gray-100 pt-4">
                             <h4 class="font-medium text-gray-700 text-sm mb-1">Zentraler Ausdruck</h4>
-                            <p class="text-xs text-gray-400 mb-2">Ein zweiter Knopf neben „Drucken / PDF“, zum Beispiel für ein Protokoll. Inhalt und Aufbau stehen hier für alle fest, die Nutzer tragen nur noch ihren Namen ein. Dateiname, Fußzeile und Seitenzahlen gelten wie oben, der Ersteller wird hier nicht genannt.</p>
+                            <p class="text-xs text-gray-400 mb-2">Ein zweiter Knopf neben „Drucken / PDF“, gedacht für die Protokollerstellung. Inhalt und Aufbau stehen hier für alle fest, die Nutzer tragen nur noch ihren Namen ein. Dateiname, Fußzeile und Seitenzahlen gelten wie oben, der Ersteller wird hier nicht genannt.</p>
                             <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
                                 <input type="checkbox" id="admin_central_enabled" onchange="syncReportInputs()" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Zentralen Ausdruck einschalten
                             </label>
                             <div id="admin_central_options" class="hidden space-y-3 mt-3 text-sm text-gray-700" style="margin-left: 1.5rem">
+                                <div>
+                                    <label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_protocol_enabled" onchange="syncReportInputs()" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Protokoll-Kennzeichen aktivieren</label>
+                                    <p class="text-xs text-gray-400" style="margin-left: 1.5rem">Wenn aktiviert, lässt sich bei jedem Arbeitsschritt vermerken, dass er für die Protokollerstellung genutzt wird („P“). In „Vorlagen verwalten“ ist der Haken immer da.</p>
+                                </div>
                                 <div class="grid grid-cols-2 gap-3">
                                     <div>
                                         <label for="admin_central_button" class="block text-xs font-medium mb-1">Text des Knopfs</label>
@@ -1206,6 +1210,7 @@
                                             <option value="master">Nur Master</option>
                                             <option value="slave">Nur Slave</option>
                                             <option value="both">Master und Slave</option>
+                                            <option value="protocol">Protokoll-Arbeitsschritte</option>
                                         </select>
                                     </div>
                                     <div>
@@ -1803,17 +1808,12 @@
                 <label data-own-print class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
                     <input type="checkbox" id="exportHideEmptyFields" class="cursor-pointer"> Leere Stammdaten-Felder ausblenden
                 </label>
-                <label data-own-print class="flex items-center gap-2 text-sm text-gray-700 mb-2 cursor-pointer">
-                    <input type="checkbox" id="exportSignature" class="cursor-pointer" onchange="onExportSignChange('signature')"> Unterschriftsfeld am Ende
-                </label>
                 <div id="exportNameRow" class="hidden text-sm text-gray-700 mb-2">
-                    <label class="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" id="exportNameField" data-own-print class="cursor-pointer" onchange="onExportSignChange('name')"> <span id="exportNameLabel"></span>
-                    </label>
-                    <div id="exportNameInputs" class="flex items-center gap-3 mt-1" style="margin-left: 1.5rem">
-                        <input type="text" id="exportSignName" maxlength="80" disabled placeholder="Name *" class="flex-1 min-w-0 border border-gray-300 rounded px-2 py-1 focus:border-indigo-500 outline-none text-sm">
+                    <label for="exportSignName" id="exportNameLabel" class="block"></label>
+                    <div class="flex items-center gap-3 mt-1">
+                        <input type="text" id="exportSignName" maxlength="80" placeholder="Name *" class="flex-1 min-w-0 border border-gray-300 rounded px-2 py-1 focus:border-indigo-500 outline-none text-sm">
                         <label class="flex items-center gap-2 cursor-pointer whitespace-nowrap">
-                            <input type="checkbox" id="exportUseUsername" class="cursor-pointer" disabled onchange="onExportSignChange('username')"> Nutzernamen übernehmen
+                            <input type="checkbox" id="exportUseUsername" class="cursor-pointer" onchange="onExportUsernameChange(true)"> Nutzernamen übernehmen
                         </label>
                     </div>
                 </div>
@@ -3158,6 +3158,7 @@
                 </div>
                 <div class="flex items-center gap-2 mt-2">
                     <button type="button" id="tpl_measure_add" onclick="addTemplateMeasureRow()" class="px-3 py-1.5 rounded text-sm btn-line">+ Messwert</button>
+                    <label class="flex items-center gap-1.5 text-sm text-gray-700 cursor-pointer" title="Dieser Arbeitsschritt wird für die Protokollerstellung genutzt"><input type="checkbox" id="tpl_protocol" class="cursor-pointer"> Protokoll</label>
                     <span class="ml-auto"></span>
                     <button type="button" id="tpl_cancel_btn" onclick="resetTemplateForm()" class="hidden px-3 py-1.5 rounded text-sm btn-line">Abbrechen</button>
                     <button type="button" id="tpl_add_btn" onclick="saveTemplateStep()" class="px-4 py-1.5 rounded text-sm btn-main">Schritt hinzufügen</button>
@@ -6298,7 +6299,7 @@
             title: 'admin_report_title', fileName: 'admin_report_filename', footer: 'admin_report_footer',
             pageNumbers: 'admin_report_pagenumbers', creator: 'admin_report_creator',
             extraOptional: 'admin_report_extra_optional', textOptional: 'admin_report_text_optional',
-            nameField: 'admin_report_name_field', nameFieldLabel: 'admin_report_name_label',
+            protocolEnabled: 'admin_protocol_enabled',
             printWriteOnly: 'admin_report_write_only', centralWriteOnly: 'admin_central_write_only',
             centralEnabled: 'admin_central_enabled', centralButton: 'admin_central_button', centralTitle: 'admin_central_title',
             centralHistory: 'admin_central_history', centralExtra: 'admin_central_extra', centralText: 'admin_central_text',
@@ -6308,8 +6309,8 @@
         // Wie DEFAULT_REPORT_SETTINGS in main.js. Leere Textangaben fallen darauf zurueck.
         const REPORT_DEFAULTS = {
             title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}',
-            extraOptional: false, textOptional: false, nameField: false, nameFieldLabel: 'Name',
-            printWriteOnly: false, centralWriteOnly: false,
+            extraOptional: false, textOptional: false,
+            protocolEnabled: false, printWriteOnly: false, centralWriteOnly: false,
             centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
             centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', centralSign: 'name', centralNameLabel: 'Name'
         };
@@ -6334,15 +6335,22 @@
                 else el.value = savedReportSettings[key];
             });
             syncReportInputs();
+            document.body.classList.toggle('protocol-on', !!savedReportSettings.protocolEnabled);
             renderReportFileNameEditor();
             updateReportFileNamePreview();
         }
 
         function syncReportInputs() {
             const byId = id => document.getElementById(id);
-            byId('admin_report_name_label').disabled = !byId('admin_report_name_field').checked;
             byId('admin_central_options').classList.toggle('hidden', !byId('admin_central_enabled').checked);
             byId('admin_central_name_box').classList.toggle('hidden', byId('admin_central_sign').value !== 'name');
+            // Ohne zentralen Ausdruck auch kein Protokoll-Kennzeichen
+            if (!byId('admin_central_enabled').checked) byId('admin_protocol_enabled').checked = false;
+            const protocol = byId('admin_protocol_enabled').checked;
+            const roles = byId('admin_central_roles');
+            const option = roles.querySelector('option[value="protocol"]');
+            option.hidden = option.disabled = !protocol;
+            if (!protocol && roles.value === 'protocol') roles.value = 'all';
         }
 
         // Darf dieses Konto drucken? (main.js prueft es noch einmal)
@@ -7085,6 +7093,8 @@
             const keep = new Set((keepNames || []).filter(Boolean));
             return statusOptions.filter(s => keep.has(s.name) || isStatusAvailableForRole(s, role));
         }
+
+        const PROTOCOL_DOT = '<span class="role-dot role-dot-protocol flex-shrink-0" title="Protokoll-Arbeitsschritt">P</span>';
 
         function getEditorRole() {
             if (document.getElementById('edit_role_master').checked) return 'master';
@@ -8857,6 +8867,7 @@
                 const roleBadge = entry.role === 'master'
                     ? '<span class="role-dot role-dot-master" title="Master-Arbeitsschritt">M</span>'
                     : (entry.role === 'slave' ? '<span class="role-dot role-dot-slave" title="Slave-Arbeitsschritt">S</span>' : '');
+                const protocolBadge = entry.protocol ? PROTOCOL_DOT : '';
                 if (entry.role) li.dataset.role = entry.role;
                 const setAt = formatMasterStatusDate(entry.set_at);
                 let setInfo = '';
@@ -8871,7 +8882,7 @@
                         <div class="flex items-center gap-2 text-[11px] text-gray-500 flex-wrap">
                             <span class="font-mono font-semibold text-gray-700">${escapeForDisplay(entry.barcode)}</span>
                             ${datasetInfo ? `<span class="truncate">${datasetInfo}</span>` : ''}
-                            ${roleBadge}
+                            ${roleBadge}${protocolBadge}
                         </div>
                         <div class="flex justify-between items-start gap-2">
                             <span class="font-medium text-gray-800 text-sm truncate pr-2">${escapeForDisplay(entry.title) || 'Ohne Titel'}</span>
@@ -9729,6 +9740,7 @@
             });
             setDirtyPill(master, !!entry && master.checked !== (entry.role === 'master'));
             setDirtyPill(slave, !!entry && slave.checked !== (entry.role === 'slave'));
+            setDirtyPill(byId('edit_protocol'), !!entry && byId('edit_protocol').checked !== !!entry.protocol);
 
             const header = byId('admin_header_info'), savedHeader = byId('headerInfoText');
             if (header && savedHeader) setDirtyPill(header, writable && header.value.trim() !== savedHeader.textContent.trim());
@@ -10031,6 +10043,8 @@
                     const editingStatus = statusInput.value !== (selectedEntry.status || '');
                     const editorRole = roleMasterInput.checked ? 'master' : (roleSlaveInput.checked ? 'slave' : null);
                     const editingRole = editorRole !== (selectedEntry.role || null);
+                    const protocolInput = document.getElementById('edit_protocol');
+                    const editingProtocol = protocolInput.checked !== !!selectedEntry.protocol;
 
                     const merged = { ...selectedEntry };
 
@@ -10057,6 +10071,10 @@
                         roleMasterInput.checked = freshSelected.role === 'master';
                         roleSlaveInput.checked = freshSelected.role === 'slave';
                     }
+                    if (!editingProtocol) {
+                        merged.protocol = freshSelected.protocol;
+                        protocolInput.checked = !!freshSelected.protocol;
+                    }
                     if (!editingStatus) {
                         merged.status = freshSelected.status;
                         renderStatusSelect(freshSelected.status);
@@ -10074,7 +10092,8 @@
                         (editingExtra && (freshSelected.extra_text || '') !== (selectedEntry.extra_text || '')) ||
                         (editingMeasures && (freshSelected.measurements || '') !== (selectedEntry.measurements || '')) ||
                         (editingStatus && freshSelected.status !== selectedEntry.status) ||
-                        (editingRole && (freshSelected.role || null) !== (selectedEntry.role || null));
+                        (editingRole && (freshSelected.role || null) !== (selectedEntry.role || null)) ||
+                        (editingProtocol && !!freshSelected.protocol !== !!selectedEntry.protocol);
 
                     merged.updated_at = realConflict ? selectedEntry.updated_at : freshSelected.updated_at;
 
@@ -10334,17 +10353,15 @@
             });
             document.getElementById('exportIncludeHistory').checked = !prefs || prefs.exportIncludeHistory !== false;
             document.getElementById('exportHideEmptyFields').checked = !!(prefs && prefs.exportHideEmptyFields);
-            const nameOffered = central ? report.centralSign === 'name' : report.nameField;
+            // Namensfeld gibt es nur beim zentralen Ausdruck, dort ist es Pflicht
+            const nameOffered = central && report.centralSign === 'name';
             document.getElementById('exportNameRow').classList.toggle('hidden', !nameOffered);
-            document.getElementById('exportNameLabel').textContent = central ? report.centralNameLabel : report.nameFieldLabel;
-            document.getElementById('exportNameField').checked = nameOffered && (central || !!(prefs && prefs.exportNameField));
-            document.getElementById('exportNameField').disabled = central; // dort Pflicht, der Haken ist ausgeblendet
+            document.getElementById('exportNameLabel').textContent = report.centralNameLabel;
             exportManualName = prefs && prefs.exportSignName || '';
             const useUsername = !!(prefs && prefs.exportUseUsername);
             document.getElementById('exportUseUsername').checked = useUsername;
             document.getElementById('exportSignName').value = useUsername ? windowsUsername : exportManualName;
-            document.getElementById('exportSignature').checked = !central && !!(prefs && prefs.exportSignature);
-            onExportSignChange();
+            onExportUsernameChange();
             document.getElementById('exportShowRoleMarks').checked = !prefs || prefs.exportShowRoleMarks !== false;
             // Die Auswahl der Arbeitsschritte wird bewusst NICHT gemerkt: sonst fehlen
             // beim naechsten Ausdruck still Arbeitsschritte. Standard immer "Alle".
@@ -10352,7 +10369,7 @@
             document.getElementById('exportRoleMaster').checked = false;
             document.getElementById('exportRoleSlave').checked = false;
             document.getElementById('exportOptionsModal').classList.remove('hidden');
-            if (central && nameOffered) document.getElementById('exportSignName').focus();
+            if (nameOffered) document.getElementById('exportSignName').focus();
         }
 
         // "Alle" und "Nur Master/Slave" schliessen sich aus: Master und/oder Slave
@@ -10372,26 +10389,23 @@
 
         let exportManualName = ''; // von Hand eingetragener Name, solange der Nutzername uebernommen wird
 
-        // Unterschriftsfeld und Namensfeld stehen an derselben Stelle: hoechstens eins davon
-        function onExportSignChange(which) {
-            const signature = document.getElementById('exportSignature');
-            const nameField = document.getElementById('exportNameField');
+        function onExportUsernameChange(clicked) {
             const name = document.getElementById('exportSignName');
-            if (signature.checked && nameField.checked) (which === 'signature' ? nameField : signature).checked = false;
             const useUsername = document.getElementById('exportUseUsername');
-            if (which === 'username') {
+            if (clicked) {
                 if (useUsername.checked) exportManualName = name.value;
                 name.value = useUsername.checked ? windowsUsername : exportManualName;
             }
-            useUsername.disabled = !nameField.checked;
-            name.disabled = !nameField.checked || useUsername.checked;
-            if ((which === 'name' || which === 'username') && !name.disabled) name.focus();
+            name.disabled = useUsername.checked;
+            if (clicked && !name.disabled) name.focus();
         }
+
+        const isExportNameOffered = () => !document.getElementById('exportNameRow').classList.contains('hidden');
 
         // Pflichtangabe: ohne Namen weder Vorschau noch Ausdruck
         function isExportNameMissing() {
             const name = document.getElementById('exportSignName');
-            if (!document.getElementById('exportNameField').checked || name.value.trim()) return false;
+            if (!isExportNameOffered() || name.value.trim()) return false;
             showToast(`Bitte bei „${document.getElementById('exportNameLabel').textContent}“ einen Namen eintragen.`);
             name.focus();
             return true;
@@ -10441,22 +10455,19 @@
         }
 
         function readExportOptions() {
-            const signName = document.getElementById('exportNameField').checked ? document.getElementById('exportSignName').value.trim() : '';
-            if (exportOptionsOpen.central) return { central: true, signName };
+            if (exportOptionsOpen.central) {
+                return { central: true, signName: isExportNameOffered() ? document.getElementById('exportSignName').value.trim() : '' };
+            }
             const options = {
                 includeHistory: canWrite() && document.getElementById('exportIncludeHistory').checked,
                 hideEmptyFields: document.getElementById('exportHideEmptyFields').checked,
-                showRoleMarks: document.getElementById('exportShowRoleMarks').checked,
-                signature: document.getElementById('exportSignature').checked
+                showRoleMarks: document.getElementById('exportShowRoleMarks').checked
             };
             ['Extra', 'Text'].forEach(part => {
                 if (!document.getElementById(`export${part}Row`).classList.contains('hidden')) {
                     options[`include${part}`] = document.getElementById(`exportInclude${part}`).checked;
                 }
             });
-            if (!document.getElementById('exportNameRow').classList.contains('hidden')) {
-                options.signName = signName;
-            }
             const roles = [];
             if (document.getElementById('exportRoleMaster').checked) roles.push('master');
             if (document.getElementById('exportRoleSlave').checked) roles.push('slave');
@@ -10477,9 +10488,7 @@
             if (!options.central) {
                 remember('exportIncludeHistory', document.getElementById('exportIncludeHistory').checked);
                 remember('exportHideEmptyFields', options.hideEmptyFields);
-                remember('exportSignature', options.signature);
                 remember('exportShowRoleMarks', options.showRoleMarks);
-                if ('signName' in options) remember('exportNameField', !!options.signName);
                 if ('includeExtra' in options) remember('exportIncludeExtra', options.includeExtra);
                 if ('includeText' in options) remember('exportIncludeText', options.includeText);
             }
@@ -10680,7 +10689,8 @@
                 // einer Buchung im Admin-Zeitmodal auf dem alten Wert stehen.
                 adminTotal: timeTrackingEnabled ? (Number(adminTotalTimesByEntryId[e.id]) || 0) : 0,
                 timeVisible: isTimeTrackingVisibleForEntry(e),
-                role: e.role || null
+                role: e.role || null,
+                protocol: !!e.protocol
             }))) + '|' + entriesSortMode + '|' + Array.from(selectedEntryIds).sort((a, b) => a - b).join(',')
               + '|' + statusAppearanceSignature + '|open:' + (isNaN(openEntryId) ? '' : openEntryId) + '|admin:' + isAdminLevelActive
               + '|nr:' + showStepNumbers + ':' + currentDataset.eintraege.map(e => e.id).join(',')
@@ -10713,6 +10723,9 @@
                 } else {
                     li.className = `relative p-3 bg-white border rounded cursor-pointer hover:border-blue-400 hover:shadow-md transition-all flex gap-2`;
                 }
+                // Platz fuer die Marken unten rechts (CSS)
+                if (entry.role) li.classList.add('has-role');
+                if (entry.protocol) li.classList.add('has-protocol');
                 li.onclick = (event) => handleEntryClick(event, entry.id);
 
                 li.innerHTML = `
@@ -10731,7 +10744,7 @@
                             </div>
                         </div>
                         <div class="entry-preview-text text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || "Kein Text..."}</div>
-                        <div class="flex items-center gap-3 flex-wrap" ${entry.role ? 'style="padding-right: 1.75rem;"' : ''}>
+                        <div class="flex items-center gap-3 flex-wrap" >
                             ${entry.attachment_count > 0 ? `
                             <div class="flex items-center gap-1 text-[10px] text-gray-400">
                                 <i data-lucide="paperclip" class="w-3 h-3"></i> ${entry.attachment_count}
@@ -10761,8 +10774,11 @@
                             ${masterSlaveTimeBadgeHtml(entry)}
                         </div>
                     </div>
-                    ${entry.role === 'master' ? '<span class="role-dot role-dot-master absolute bottom-1.5 right-1.5" title="Master-Arbeitsschritt">M</span>' : ''}
-                    ${entry.role === 'slave' ? '<span class="role-dot role-dot-slave absolute bottom-1.5 right-1.5" title="Slave-Arbeitsschritt">S</span>' : ''}
+                    <span class="absolute bottom-1.5 right-1.5 flex gap-1">
+                    ${entry.role === 'master' ? '<span class="role-dot role-dot-master" title="Master-Arbeitsschritt">M</span>' : ''}
+                    ${entry.role === 'slave' ? '<span class="role-dot role-dot-slave" title="Slave-Arbeitsschritt">S</span>' : ''}
+                    ${entry.protocol ? PROTOCOL_DOT : ''}
+                    </span>
                 `;
                 // Wird separat befuellt (nicht als Template-String), da native
                 // <option>-Elemente kein Markup/Icons enthalten koennen und die
@@ -11073,7 +11089,7 @@
             const signature = JSON.stringify({
                 columns: columns.map(c => c.name),
                 entries: visibleEntries.map(e => ({
-                    id: e.id, title: e.title, status: e.status, text: e.text, extra: e.extra_text, measures: e.measurements, ac: e.attachment_count, role: e.role || null
+                    id: e.id, title: e.title, status: e.status, text: e.text, extra: e.extra_text, measures: e.measurements, ac: e.attachment_count, role: e.role || null, protocol: !!e.protocol
                 })),
                 write: canWrite(),
                 admin: isAdminLevelActive,
@@ -11116,6 +11132,7 @@
                             <div class="font-medium text-gray-800 text-sm truncate flex-1 min-w-0">${stepNumberHtml(entry.id)}${escapeForDisplay(entry.title) || 'Ohne Titel'}</div>
                             ${entry.role === 'master' ? '<span class="role-dot role-dot-master flex-shrink-0" title="Master-Arbeitsschritt">M</span>' : ''}
                             ${entry.role === 'slave' ? '<span class="role-dot role-dot-slave flex-shrink-0" title="Slave-Arbeitsschritt">S</span>' : ''}
+                            ${entry.protocol ? PROTOCOL_DOT : ''}
                         </div>
                         <div class="entry-preview-text text-xs text-gray-500 line-clamp-2 mt-1 break-words">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
                         ${hasBadMeasure(entry.measurements) ? '<div class="text-[10px] font-bold text-red-600 mt-1.5">✗ Messwert außerhalb</div>' : ''}
@@ -11598,6 +11615,7 @@
             const locked = !canWrite() || !isAdminLevelActive;
             document.getElementById('edit_role_master').disabled = locked;
             document.getElementById('edit_role_slave').disabled = locked;
+            document.getElementById('edit_protocol').disabled = locked;
         }
 
         // Klick-Handler fuer einen Arbeitsschritt in der Liste: entscheidet zwischen
@@ -11796,6 +11814,7 @@
             applyTitleFieldLock(entry);
             document.getElementById('edit_role_master').checked = entry.role === 'master';
             document.getElementById('edit_role_slave').checked = entry.role === 'slave';
+            document.getElementById('edit_protocol').checked = !!entry.protocol;
             applyRoleCheckboxLock();
             renderStatusSelect(entry.status);
             document.getElementById('edit_id_display').textContent = "ID: " + entry.id;
@@ -11874,9 +11893,9 @@
                         <div class="text-gray-500">${formatted} Uhr</div>
                         <div class="text-gray-700 font-semibold">Nutzer: ${escapeForDisplay(h.initials)}</div>
                     `;
-                } else if (h.field_name === 'Messwert') {
+                } else if (h.field_name === 'Messwert' || h.field_name === 'Protokoll') {
                     li.innerHTML = `
-                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">Messwert geändert</div>
+                        <div class="font-bold text-gray-700" style="margin-bottom:4px;">${h.field_name} geändert</div>
                         <div class="text-gray-600" style="margin-bottom:4px;">${escapeForDisplay(h.new_value)}</div>
                         <div class="text-gray-500">${formatted} Uhr</div>
                         <div class="text-gray-700 font-semibold">Nutzer: ${escapeForDisplay(h.initials)}</div>
@@ -12962,8 +12981,11 @@
 
         // Ermittelt, welche Felder sich gegenüber dem zuletzt geladenen Stand
         // geändert haben - liefert ein Array von { fieldName, oldValue, newValue }.
-        function computeEntryChanges(oldEntry, title, text, status, role, extra, measurements) {
+        function computeEntryChanges(oldEntry, title, text, status, role, extra, measurements, protocol) {
             const changes = [];
+            if (protocol !== undefined && !!oldEntry.protocol !== protocol) {
+                changes.push({ fieldName: 'Protokoll', oldValue: oldEntry.protocol ? 'Ja' : 'Nein', newValue: protocol ? 'Protokoll: Ja' : 'Protokoll: Nein' });
+            }
             if (measurements !== undefined) {
                 const before = parseMeasures(oldEntry.measurements);
                 parseMeasures(measurements).forEach((m, i) => {
@@ -13020,7 +13042,7 @@
             const status = document.getElementById('edit_status').value;
             const role = document.getElementById('edit_role_master').checked ? 'master'
                 : (document.getElementById('edit_role_slave').checked ? 'slave' : null);
-            return computeEntryChanges(entry, title, text, status, role, readEditExtra(), readEditMeasures()).length > 0;
+            return computeEntryChanges(entry, title, text, status, role, readEditExtra(), readEditMeasures(), document.getElementById('edit_protocol').checked).length > 0;
         }
 
         // `proceedFn` wird sofort ausgefuehrt, wenn nichts Ungespeichertes vorliegt.
@@ -13169,7 +13191,8 @@
                 const oldEntry = currentDataset.eintraege[entryIndex];
                 const extra_text = readEditExtra();
                 const measurements = readEditMeasures();
-                const changes = computeEntryChanges(oldEntry, title, text, status, role, extra_text, measurements);
+                const protocol = document.getElementById('edit_protocol').checked;
+                const changes = computeEntryChanges(oldEntry, title, text, status, role, extra_text, measurements, protocol);
                 const invalid = parseMeasures(measurements).find(m => isBadNumber(m.value));
                 if (invalid) {
                     showToast(`Messwert „${invalid.name}“: „${invalid.value}“ ist keine Zahl.`);
@@ -13191,7 +13214,7 @@
                 const expectedUpdatedAt = currentDataset.eintraege[entryIndex].updated_at;
                 if (status !== oldEntry.status && !await confirmMeasuresBeforeDone(measurements, status)) return false;
 
-                const result = await window.electronAPI.db.updateEntry({ id, title, text, extra_text, measurements, status, role, expectedUpdatedAt });
+                const result = await window.electronAPI.db.updateEntry({ id, title, text, extra_text, measurements, status, role, protocol, expectedUpdatedAt });
                 if (!result.success) {
                     showToast(result.error);
                     return false;
@@ -13206,7 +13229,7 @@
                         return false;
                     }
 
-                    pendingConflict = { id, title, text, extra_text, measurements, status, role, changes, username, current: result.data.current };
+                    pendingConflict = { id, title, text, extra_text, measurements, status, role, protocol, changes, username, current: result.data.current };
                     document.getElementById('conflictExtraRow').classList.toggle('hidden', !detailFields.extra.enabled);
                     document.getElementById('conflictExtraText').textContent = result.data.current.extra_text || '(leer)';
                     const theirs = parseMeasures(result.data.current.measurements);
@@ -13215,7 +13238,7 @@
                     document.getElementById('conflictTitleText').textContent = result.data.current.title || '(leer)';
                     document.getElementById('conflictTextText').textContent = result.data.current.text || '(leer)';
                     document.getElementById('conflictStatusText').textContent = result.data.current.status;
-                    document.getElementById('conflictRoleText').textContent = result.data.current.role || 'Keine';
+                    document.getElementById('conflictRoleText').textContent = (result.data.current.role || 'Keine') + (result.data.current.protocol ? ', Protokoll' : '');
                     document.getElementById('editConflictModal').classList.remove('hidden');
                     return false;
                 }
@@ -13273,11 +13296,11 @@
             document.getElementById('editConflictModal').classList.add('hidden');
             if (!pendingConflict) return;
 
-            const { id, title, text, extra_text, measurements, status, role, changes, username, current } = pendingConflict;
+            const { id, title, text, extra_text, measurements, status, role, protocol, changes, username, current } = pendingConflict;
             pendingConflict = null;
 
             const result = await window.electronAPI.db.updateEntry({
-                id, title, text, extra_text, measurements, status, role, expectedUpdatedAt: current.updated_at
+                id, title, text, extra_text, measurements, status, role, protocol, expectedUpdatedAt: current.updated_at
             });
             if (!result.success) {
                 showToast(result.error);
@@ -13681,6 +13704,8 @@
         const TEMPLATE_EXTRA_MARK = '# Zusatzfeld: letzte Spalte, \\s ist ein Semikolon';
         // Steht diese Zeile in einer Datei, beschreiben Zeilen "@M;Name;Einheit;Min;Max"
         // die Messwerte des Schritts davor.
+        // Zeile "#@P": der Arbeitsschritt davor ist ein Protokoll-Arbeitsschritt
+        const TEMPLATE_PROTOCOL_LINE = '#@P';
         const TEMPLATE_MEASURE_MARK = '# Messwerte: Zeilen mit @M gehoeren zum Schritt davor';
         // Der Entwurf bleibt beim Schliessen des Fensters stehen, nach dem Speichern wird geleert.
         let templateSteps = [];
@@ -13755,6 +13780,7 @@
             const changed = changedTemplateFields();
             ['title', 'extra', 'text', 'minutes', 'role', 'status'].forEach(key => mark(byId(`tpl_${key}`), changed.includes(key)));
             mark(byId('tpl_measure_box'), changed.includes('measures'));
+            mark(byId('tpl_protocol'), changed.includes('protocol'));
             [...byId('tpl_list').children].forEach((li, i) => mark(li, !!templateSteps[i] && JSON.stringify(templateSteps[i]) !== templateSaved.steps[i]));
             byId('tpl_save_btn').classList.toggle('dirty-save-btn', hasUnsavedTemplate());
         }
@@ -13833,6 +13859,7 @@
             templateEditIndex = -1;
             templateReplacedStatus = '';
             ['tpl_title', 'tpl_extra', 'tpl_text', 'tpl_minutes', 'tpl_role', 'tpl_status'].forEach(id => { document.getElementById(id).value = ''; });
+            document.getElementById('tpl_protocol').checked = false;
             fillTemplateStatusSelect();
             fillTemplateMeasures('');
             document.getElementById('tpl_add_btn').textContent = 'Schritt hinzufügen';
@@ -13850,7 +13877,8 @@
                 status: step.status,
                 minutes: Math.max(0, Math.round(Number(step.minutes) || 0)),
                 role: step.role,
-                measures: step.measures
+                measures: step.measures,
+                protocol: !!step.protocol
             };
         }
 
@@ -13858,7 +13886,8 @@
         function readTemplateForm() {
             const value = id => document.getElementById(id).value;
             return cleanTemplateStep({ title: value('tpl_title'), text: value('tpl_text'), extra: value('tpl_extra'), status: value('tpl_status'),
-                minutes: value('tpl_minutes'), role: value('tpl_role'), measures: readTemplateMeasures() });
+                minutes: value('tpl_minutes'), role: value('tpl_role'), measures: readTemplateMeasures(),
+                protocol: document.getElementById('tpl_protocol').checked });
         }
 
         // Felder im Formular, die vom geoeffneten Schritt abweichen (neuer Schritt: ausgefuellte Felder)
@@ -13903,6 +13932,7 @@
             byId('tpl_status').value = step.status;
             templateReplacedStatus = '';
             fillTemplateMeasures(step.measures);
+            byId('tpl_protocol').checked = !!step.protocol;
             byId('tpl_cancel_btn').classList.remove('hidden');
             renderTemplateSteps();
             byId('tpl_title').focus();
@@ -14020,7 +14050,7 @@
                     return b;
                 };
                 const measures = parseMeasures(step.measures).length;
-                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : ''), measures ? `${measures} Messwert${measures === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ');
+                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : ''), measures ? `${measures} Messwert${measures === 1 ? '' : 'e'}` : '', step.protocol ? 'Protokoll' : ''].filter(Boolean).join(' · ');
                 const main = button(`${index + 1}. ${step.title}`, `${step.title}\n${info}\nAnklicken zum Bearbeiten`, () => editTemplateStep(index), 'flex-1 min-w-0 text-left truncate text-gray-700 py-1');
                 const meta = document.createElement('span');
                 meta.className = 'block truncate text-xs text-gray-400';
@@ -14044,7 +14074,7 @@
             if (!result.success) { showToast(result.error); loadImportTemplates(); return; }
             const entries = parseTemplateText(result.data.content);
             const statusName = value => (statusOptions.find(s => s.name.toLowerCase() === value.toLowerCase()) || { name: value }).name;
-            templateSteps = entries.map(e => ({ title: e.title.replace(/;/g, ','), text: e.text, extra: e.extra_text || '', status: statusName(e.status), minutes: e.target_minutes, role: e.role || '', measures: e.measurements || '' }));
+            templateSteps = entries.map(e => ({ title: e.title.replace(/;/g, ','), text: e.text, extra: e.extra_text || '', status: statusName(e.status), minutes: e.target_minutes, role: e.role || '', measures: e.measurements || '' , protocol: !!e.protocol }));
             document.getElementById('tpl_name').value = result.data.name;
             editorTemplateId = result.data.id;
             resetTemplateForm();
@@ -14140,7 +14170,8 @@
                 `# Titel;Detailtext;Status;Sollzeit;Master/Slave${withExtra ? ';Zusatzfeld' : ''}`,
                 ...templateSteps.flatMap(s => [[s.title, encode(s.text), s.status, s.minutes || '', s.role,
                     ...(withExtra ? [encode(s.extra).replace(/;/g, '\\s')] : [])].join(';'),
-                    ...parseMeasures(s.measures).map(m => ['@M', m.name, m.unit, m.min, m.max].join(';'))])];
+                    ...parseMeasures(s.measures).map(m => ['@M', m.name, m.unit, m.min, m.max].join(';')),
+                    ...(s.protocol ? [TEMPLATE_PROTOCOL_LINE] : [])])];
             return { name, content: `\uFEFF${lines.join('\r\n')}\r\n` };
         }
 
@@ -14246,6 +14277,7 @@
                     // "//" beginnt, wird nicht als Arbeitsschritt importiert.
                     // Damit lassen sich TXT/CSV-Dateien mit Erklaerungen oder
                     // temporaer auskommentierten Zeilen versehen.
+                    if (trimmedLine === TEMPLATE_PROTOCOL_LINE && parsedEntries.length) parsedEntries[parsedEntries.length - 1].protocol = true;
                     if (trimmedLine.startsWith('#') || trimmedLine.startsWith('//')) return;
 
                     if (hasMeasureLines && trimmedLine.startsWith('@M;')) {

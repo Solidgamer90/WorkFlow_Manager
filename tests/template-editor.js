@@ -106,7 +106,7 @@ app.whenReady().then(async () => {
             const keepSteps = templateSteps, keepStatus = statusOptions;
             statusOptions = [...statusOptions, { name: 'Nur Slave', visible_for_all: 0, visible_for_master: 0, visible_for_slave: 1, visible_for_normal: 0 }];
             const change = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event('input', { bubbles: true })); $(id).dispatchEvent(new Event('change', { bubbles: true })); };
-            templateSteps = [{ title: 'Offen', text: 'a\\nb', extra: '', status: 'Nur Slave', minutes: 0, role: 'slave', measures: measureString([{ name: 'Druck', unit: 'bar', min: '1,5', max: '2' }]) }]; markTemplateSaved();
+            templateSteps = [{ title: 'Offen', text: 'a\\nb', extra: '', status: 'Nur Slave', minutes: 0, role: 'slave', measures: measureString([{ name: 'Druck', unit: 'bar', min: '1,5', max: '2' }]), protocol: false }]; markTemplateSaved();
             const tryExport = async () => { exported = null; await exportTemplate(); return [!!exported, hasUnsavedTemplate(), $('templateEditorModal').querySelectorAll('.field-changed').length]; };
             editTemplateStep(0); o.nurGeoeffnet = await tryExport();
             o.zurueck = [];
@@ -178,6 +178,19 @@ app.whenReady().then(async () => {
             detailFields.extra.enabled = false; applyDetailFields(); editTemplateStep(0); $('tpl_add_btn').click(); await save(false);
             o.extraBleibt = [$('tpl_extra').offsetHeight, parseTemplateText(saved.content)[0].extra_text];
             emptyTemplateEditor(); $('tpl_name').value = 'OhneExtra'; add('A', 'b', '', ''); await save(true); o.ohneSpalte = saved.content.includes('Zusatzfeld');
+            // Protokoll: Haken im Editor, Zeile "#@P" in der Datei, unabhaengig von Master/Slave
+            openImportModal(); openTemplateEditor(); emptyTemplateEditor(); $('tpl_name').value = 'P';
+            $('tpl_protocol').checked = true; add('Mit', 'x', '', 'master'); add('Ohne', 'y', '', ''); await save(true);
+            const zeilen = saved.content.split('\\n'), gelesen = parseTemplateText(saved.content);
+            await loadTemplateIntoEditor(store.find(t => t.name === 'P').id);
+            editTemplateStep(0); const geoeffnet = [$('tpl_protocol').checked, hasUnsavedTemplate()];
+            $('tpl_protocol').click(); const geaendert = hasUnsavedTemplate(); $('tpl_protocol').click();
+            o.protokoll = [zeilen.filter(z => z.trim() === '#@P').length, gelesen.map(e => [e.title, e.role, !!e.protocol]), templateSteps.map(s => !!s.protocol), geoeffnet, geaendert];
+            // Funktion abgeschaltet: Haken und "P" weg, in den Vorlagen bleibt der Haken
+            const sichtbar = () => [document.querySelector('.protocol-ui input#edit_protocol').parentElement, $('tpl_protocol').parentElement].map(e => getComputedStyle(e).display !== 'none');
+            applyReportSettings({ protocolEnabled: false }); const aus = sichtbar();
+            applyReportSettings({ protocolEnabled: true }); o.schalter = [aus, sichtbar()];
+            emptyTemplateEditor();
             closeImportModal(); o.beideZu = $('templateEditorModal').offsetHeight === 0;
             return o;
         })()`);
@@ -242,6 +255,8 @@ app.whenReady().then(async () => {
         assert.match(r.nurText[0], /noch nicht hinzugefügt/);
         assert.equal(r.nurText[1], null);
         assert.equal(r.unveraendert, true);
+        assert.deepEqual(r.protokoll, [1, [['Mit', 'master', true], ['Ohne', null, false]], [true, false], [true, false], true]);
+        assert.deepEqual(r.schalter, [[false, true], [true, true]]);
         assert.equal(r.beideZu, true);
         assert.deepEqual(r.vieleVorlagen, [0, true]);
         assert.deepEqual(r.vieleSchritte, [0, true]);

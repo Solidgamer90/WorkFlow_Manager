@@ -17,7 +17,7 @@ const slice = main.slice(main.indexOf('function escapeHtml('), main.indexOf('// 
 const { buildReportHtml, buildReportFileName, normalizeReportSettings, resolveCentralReport } =
     new Function(slice + ';return { buildReportHtml, buildReportFileName, normalizeReportSettings, resolveCentralReport }')();
 const CENTRAL = { printWriteOnly: false, centralWriteOnly: false, centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
-    centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', centralSign: 'name', centralNameLabel: 'Name' };
+    centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', protocolEnabled: false, centralSign: 'name', centralNameLabel: 'Name' };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wm-report-settings-'));
 app.setPath('userData', path.join(tmp, 'userdata'));
@@ -219,7 +219,7 @@ app.whenReady().then(async () => {
             await new Promise(r => setTimeout(r, 300));
             return { kept, saved, reopened: $('admin_report_title').value, dirty: getDirtySettingsSections().length };`);
         assert.deepEqual(merged.kept, ['Meins', 'Mein Kopf', 'Kopf', ['Header Text', 'Ausdruck & PDF']]);
-        assert.deepEqual(merged.saved, [{ title: 'Neu', fileName: '{Titel}', footer: 'Meins', pageNumbers: true, creator: false, extraOptional: false, textOptional: false, nameField: false, nameFieldLabel: 'Name', ...CENTRAL }]);
+        assert.deepEqual(merged.saved, [{ title: 'Neu', fileName: '{Titel}', footer: 'Meins', pageNumbers: true, creator: false, extraOptional: false, textOptional: false, ...CENTRAL }]);
         assert.equal(merged.reopened, 'Noch neuer');
         assert.equal(merged.dirty, 0);
         const central = await page(`

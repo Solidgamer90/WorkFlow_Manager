@@ -2662,12 +2662,14 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
         const extraCell = (value) => (withExtra ? [value] : []);
         const withMeasures = data.entries.some(e => e.measurements);
         const measureCell = (value) => (withMeasures ? [value] : []);
+        const withProtocol = loadReportSettings().protocolEnabled && data.entries.some(e => e.protocol);
+        const protocolCell = (value) => (withProtocol ? [value] : []);
         const measureText = (stored) => dbFunctions.parseMeasurements(stored).map(m =>
             `${m.name}: ${m.value || '-'} ${m.unit} (${m.min || '…'} bis ${m.max || '…'})`).join(' | ');
 
         const lines = [[
             'Kennung', ...fieldKeys.map(k => labels[k] || k),
-            detail.title.label || 'Arbeitsschritt', 'Status', 'Master/Slave',
+            detail.title.label || 'Arbeitsschritt', 'Status', 'Master/Slave', ...protocolCell('Protokoll'),
             ...extraCell(detail.extra.label || DEFAULT_DETAIL_NAMES.extra),
             detail.text.label || DEFAULT_DETAIL_NAMES.text, ...measureCell('Messwerte'), 'Anhangname', 'Anhang-UUID'
         ].map(csvCell).join(';')];
@@ -2677,14 +2679,14 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
             const base = [ds.barcode, ...fieldKeys.map(k => ds[k] || '')];
             const entries = entriesByBarcode.get(ds.barcode) || [];
             if (entries.length === 0) {
-                lines.push([...base, '', '', '', ...extraCell(''), '', ...measureCell(''), '', ''].map(csvCell).join(';'));
+                lines.push([...base, '', '', '', ...protocolCell(''), ...extraCell(''), '', ...measureCell(''), '', ''].map(csvCell).join(';'));
                 return;
             }
             entries.forEach(e => {
                 const atts = attachmentsByEntry.get(e.id) || [];
                 atts.forEach(a => exportedAttachments.push(a));
                 lines.push([
-                    ...base, e.title, e.status, roleText(e.role),
+                    ...base, e.title, e.status, roleText(e.role), ...protocolCell(e.protocol ? 'Ja' : ''),
                     ...extraCell(String(e.extra_text || '').replace(/;/g, ',')),
                     String(e.text || '').replace(/;/g, ','),
                     ...measureCell(measureText(e.measurements)),
@@ -2839,9 +2841,7 @@ const UI_PREF_VALIDATORS = {
     exportIncludeHistory: isBoolean,
     exportHideEmptyFields: isBoolean,
     exportShowRoleMarks: isBoolean,
-    exportSignature: isBoolean,
     // Namensfeld statt Unterschriftsfeld (seit 4.4.0), der Name je Nutzerkonto
-    exportNameField: isBoolean,
     exportUseUsername: isBoolean,
     exportSignName: (value) => typeof value === 'string' && value.length > 0 && value.length <= 80,
     exportIncludeExtra: isBoolean,
@@ -3427,7 +3427,7 @@ ipcMain.handle('db:addEntry', (event, payload = {}) => {
         await requireWriteAccess();
         await assertNotRenamed(payload.barcode, payload.renameMarker);
         const role = validateEntryRole(payload.role);
-        if (role !== null) await requireElevatedSession();
+        if (role !== null || payload.protocol) await requireElevatedSession();
         const created = await dbFunctions.addEntry(db, { ...payload, role });
         if (created && created.id != null) sessionNewEntryIds.add(Number(created.id));
         return created;
@@ -3444,6 +3444,8 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
         const role = validateEntryRole(payload.role);
         const statusChanged = String(current.status || '') !== String(payload.status || '');
         const roleChanged = (current.role || null) !== role;
+        // Ohne Angabe (Statuswechsel) bleibt das Kennzeichen "Protokoll" stehen
+        const protocolChanged = payload.protocol !== undefined && payload.protocol !== null && !!payload.protocol !== !!current.protocol;
         // Messwerte: nur der Ist-Wert ist aenderbar, die Vorgaben kommen aus der Vorlage
         if (payload.measurements !== undefined) {
             const limits = input => JSON.stringify(dbFunctions.parseMeasurements(input).map(m => [m.name, m.unit, m.min, m.max]));
@@ -3469,7 +3471,7 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
             }
         }
 
-        if (roleChanged) await requireElevatedSession();
+        if (roleChanged || protocolChanged) await requireElevatedSession();
         if (statusChanged && current.role === 'master' && !await hasElevatedSession()) {
             const freshConfig = loadConfigReadOnly();
             if (freshConfig) currentConfig = freshConfig;
@@ -5085,7 +5087,7 @@ const DEFAULT_REPORT_SETTINGS = {
     centralText: true,
     centralHideEmpty: false,
     centralRoleMarks: true,
-    centralRoles: 'all',    // all, master, slave oder both
+    centralRoles: 'all',    // all, master, slave, both oder protocol
     centralSign: 'name',    // name, signature oder none
     centralNameLabel: 'Name'
 };
@@ -5113,7 +5115,9 @@ function normalizeReportSettings(settings) {
         centralText: s.centralText !== false,
         centralHideEmpty: s.centralHideEmpty === true,
         centralRoleMarks: s.centralRoleMarks !== false,
-        centralRoles: ['master', 'slave', 'both'].includes(s.centralRoles) ? s.centralRoles : 'all',
+        centralRoles: ['master', 'slave', 'both', 'protocol'].includes(s.centralRoles) ? s.centralRoles : 'all',
+        // Gehoert zum zentralen Ausdruck: ist der aus, ist auch das Kennzeichen aus
+        protocolEnabled: s.protocolEnabled === true && s.centralEnabled === true,
         centralSign: ['signature', 'none'].includes(s.centralSign) ? s.centralSign : 'name',
         centralNameLabel: line(s.centralNameLabel, 40) || DEFAULT_REPORT_SETTINGS.centralNameLabel
     };
@@ -5127,6 +5131,8 @@ function resolveCentralReport(settings, requested, mayReadHistory) {
     const s = normalizeReportSettings(settings);
     if (!s.centralEnabled) throw new Error('Dieser Ausdruck ist nicht mehr eingeschaltet.');
     const { signName } = normalizeReportOptions(requested);
+    // Ist die Protokoll-Funktion aus, gilt eine alte Auswahl "Protokoll" als "Alle"
+    const centralRoles = s.centralRoles === 'protocol' && !s.protocolEnabled ? 'all' : s.centralRoles;
     if (s.centralSign === 'name' && !signName) throw new Error('Bitte einen Namen eintragen.');
     return {
         settings: { ...s, title: s.centralTitle, creator: false, extraOptional: true, textOptional: true,
@@ -5134,7 +5140,8 @@ function resolveCentralReport(settings, requested, mayReadHistory) {
         options: {
             includeHistory: s.centralHistory && mayReadHistory, includeExtra: s.centralExtra, includeText: s.centralText,
             hideEmptyFields: s.centralHideEmpty, showRoleMarks: s.centralRoleMarks,
-            roles: s.centralRoles === 'both' ? ['master', 'slave'] : [s.centralRoles],
+            roles: centralRoles === 'both' ? ['master', 'slave'] : [centralRoles],
+            protocol: centralRoles === 'protocol',
             signature: s.centralSign === 'signature', signName
         }
     };
@@ -5199,12 +5206,15 @@ function normalizeReportOptions(options) {
         signName: typeof o.signName === 'string' ? o.signName.replace(/\s+/g, ' ').trim().slice(0, 80) : '',
         includeExtra: o.includeExtra !== false,
         includeText: o.includeText !== false,
-        roles: roles.length > 0 ? roles : null
+        // Nur Protokoll-Arbeitsschritte: ersetzt die Auswahl nach Master/Slave
+        protocol: o.protocol === true,
+        roles: roles.length > 0 && o.protocol !== true ? roles : null
     };
 }
 
-function filterEntriesByRole(entries, roles) {
+function filterEntriesByRole(entries, roles, protocol) {
     const list = entries || [];
+    if (protocol) return list.filter(e => e.protocol);
     return roles ? list.filter(e => roles.includes(e.role)) : list;
 }
 
@@ -5216,7 +5226,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         // Kennung immer auf jeder Seite, damit lose Blaetter zuzuordnen sind
         + (settings ? ` @bottom-center { content: ${cssString('Kennung: ' + String(dataset.barcode ?? ''))}; ${pageStyle} color: #1f2937; font-weight: bold; }` : '')
         + (report.pageNumbers ? ` @bottom-right { content: "Seite " counter(page) " von " counter(pages); ${pageStyle} }` : '');
-    const { includeHistory, hideEmptyFields, showRoleMarks, signature, signName, roles, includeExtra, includeText } = normalizeReportOptions(options);
+    const { includeHistory, hideEmptyFields, showRoleMarks, signature, signName, roles, protocol, includeExtra, includeText } = normalizeReportOptions(options);
     fieldLabels = fieldLabels || DEFAULT_STAMMDATEN_FIELD_LABELS;
     const detail = detailFields || {};
     const detailNames = {
@@ -5236,7 +5246,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         ? `<img src="data:image/png;base64,${logoBase64}" class="report-logo" alt="Logo">`
         : '';
 
-    const rows = filterEntriesByRole(dataset.eintraege, roles).map(e => {
+    const rows = filterEntriesByRole(dataset.eintraege, roles, protocol).map(e => {
         const NEUANLAGE_COLOR = { bg: "#e0e7ff", text: "#3730a3", border: "#c7d2fe" };
         const colors = e.status === 'NEUANLAGE' ? NEUANLAGE_COLOR : (statusColorMap[e.status] || STATUS_COLOR_HEX.gray);
 
@@ -5404,13 +5414,16 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
     await requirePrintAccess(settings, options);
     if (options && options.central === true) {
         ({ settings, options } = resolveCentralReport(settings, options, loggedInCanWrite || adminSessionUnlocked));
+    } else {
+        // Protokoll-Filter, Unterschrift und Name gibt es allein beim zentralen Ausdruck
+        options = { ...options, protocol: false, signature: false, signName: '' };
     }
-    const { includeHistory, roles } = normalizeReportOptions(options);
+    const { includeHistory, roles, protocol } = normalizeReportOptions(options);
     const dataset = await dbFunctions.getDataset(db, barcode);
     if (!dataset) {
         throw new Error('Datensatz wurde nicht gefunden.');
     }
-    dataset.eintraege = filterEntriesByRole(dataset.eintraege, roles);
+    dataset.eintraege = filterEntriesByRole(dataset.eintraege, roles, protocol);
 
     // Status-Farben aus der (geteilten) status_options-Tabelle laden, damit die
     // Farben im Ausdruck exakt den Farben in der App entsprechen.

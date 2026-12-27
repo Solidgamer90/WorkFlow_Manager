@@ -25,7 +25,7 @@ app.whenReady().then(async () => { try {
   await shot('messwerte', M('measureExportModal'), `isAdminLevelActive=true; await openMeasureExportModal();`, 700);
   await shot('verlauf', M('globalActivityModal'), `await openGlobalActivityModal();`, 700);
   await shot('master', M('masterStatusModal'), `await openMasterStatusModal();`, 700);
-  await shot('drucken', M('exportOptionsModal'), `document.getElementById('exportBtn').click(); await new Promise(r=>setTimeout(r,400)); document.getElementById('exportNameField').click(); document.getElementById('exportSignName').value='Max Mustermann'; document.activeElement.blur();`);
+  await shot('drucken', M('exportOptionsModal'), `document.getElementById('exportBtn').click(); await new Promise(r=>setTimeout(r,400)); document.activeElement.blur();`);
   await shot('protokoll', M('exportOptionsModal'), `document.getElementById('centralPrintBtn').click(); await new Promise(r=>setTimeout(r,400)); document.getElementById('exportSignName').value='Max Mustermann'; document.activeElement.blur();`);
   await shot('freigabe', M('updateAvailableModal'), `pendingUpdateInfo={newVersion:'5.0.0',currentVersion:document.title.match(/\\d+\\.\\d+\\.\\d+/)?.[0]||APP_VERSION,kind:'asar',changelog:'Neu:\\n- Hier stehen die Neuerungen der Version.',mandatory:null,approval:{version:'5.0.0',state:'open',by:'',at:null}}; showUpdateAvailableModal();`); await js(`pendingUpdateInfo=null; document.getElementById('updateAvailableModal').classList.add('hidden');`);
   await shot('papierkorb', M('trashModal'), `await openTrashModal();`);
