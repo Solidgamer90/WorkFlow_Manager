@@ -1148,6 +1148,9 @@
                         <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
                             <input type="checkbox" id="admin_report_creator" class="w-4 h-4 rounded border-gray-300 text-indigo-600" checked> Ersteller des Ausdrucks nennen
                         </label>
+                        <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700" title="Konten mit reinen Leserechten sehen den Knopf dann nicht">
+                            <input type="checkbox" id="admin_report_write_only" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> „Drucken / PDF“ nur mit Schreibrechten oder höher
+                        </label>
                         <div>
                             <div class="flex flex-wrap items-center gap-3">
                                 <label class="flex items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
@@ -1188,6 +1191,7 @@
                                         <input type="text" id="admin_central_title" maxlength="80" placeholder="Protokoll" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                                     </div>
                                 </div>
+                                <label class="flex w-fit items-center gap-2 cursor-pointer select-none" title="Konten mit reinen Leserechten sehen den Knopf dann nicht"><input type="checkbox" id="admin_central_write_only" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Zentraler Ausdruck nur mit Schreibrechten oder höher</label>
                                 <label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_central_history" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Änderungsverlauf mit ausgeben</label>
                                 <div data-report-field="extra"><label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_central_extra" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> <span><span data-detail-label="extra">Zusatzfeld 1</span> mit ausgeben</span></label></div>
                                 <div data-report-field="text"><label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_central_text" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> <span><span data-detail-label="text">Zusatzfeld 2</span> mit ausgeben</span></label></div>
@@ -3106,9 +3110,9 @@
     </div>
 
     <!-- Notification Toast -->
-    <!-- Vorlagen verwalten: links die Vorlagen aus der Datenbank, rechts der Editor -->
-    <div id="templateEditorModal" class="fixed inset-0 bg-black/60 hidden z-50 backdrop-blur-sm" style="overflow-y:auto; padding:1.5rem;" oninput="updateTemplateDirtyMarks()" onchange="updateTemplateDirtyMarks()">
-        <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:64rem; margin:auto;">
+    <!-- Vorlagen verwalten: links die Vorlagen aus der Datenbank, Mitte das Formular, rechts die Arbeitsschritte -->
+    <div id="templateEditorModal" class="fixed inset-0 bg-black/60 hidden flex z-50 backdrop-blur-sm" style="overflow-y:auto; padding:1.5rem;" oninput="updateTemplateDirtyMarks()" onchange="updateTemplateDirtyMarks()">
+        <div class="bg-white rounded-lg shadow-2xl border border-gray-200 p-5" style="width:100%; max-width:80rem; margin:auto;">
             <h3 class="font-semibold text-lg text-gray-700 mb-4 border-b pb-2 flex items-center gap-2">
                 <i data-lucide="list-checks" class="w-5 h-5 text-indigo-500"></i> Vorlagen verwalten
                 <button type="button" id="tpl_close_btn" onclick="requestCloseTemplateEditor()" title="Schließen" aria-label="Schließen" class="ml-auto text-gray-400 hover:text-gray-700 transition">
@@ -3116,9 +3120,9 @@
                 </button>
             </h3>
             <div class="flex gap-4">
-            <div class="flex flex-col" style="width:16rem; flex-shrink:0;">
+            <div class="flex flex-col" style="width:clamp(11rem, 18vw, 16rem); flex-shrink:0;">
                 <span class="block text-xs font-bold text-gray-700 mb-1">Vorhandene Vorlagen</span>
-                <ul id="tpl_saved_list" role="listbox" aria-label="Vorhandene Vorlagen" class="border border-gray-300 rounded bg-white divide-y divide-gray-100 text-sm flex-1" style="height:20rem; overflow-y:auto;"></ul>
+                <ul id="tpl_saved_list" role="listbox" aria-label="Vorhandene Vorlagen" class="border border-gray-300 rounded bg-white divide-y divide-gray-100 text-sm" style="flex:1 1 20rem; overflow-y:auto;"></ul>
                 <p class="text-xs text-gray-400 mt-1">Anklicken lädt die Vorlage zum Ändern. Kopieren: laden, Namen ändern, speichern.</p>
                 <button type="button" id="tpl_import_btn" onclick="importTemplateFiles()" title="Vorlagen aus TXT/CSV-Dateien in die Datenbank übernehmen (Mehrfachauswahl)" class="mt-2 px-3 py-1.5 rounded flex items-center justify-center gap-2 text-sm btn-line">
                     <i data-lucide="folder-plus" class="w-4 h-4"></i> Dateien einlesen
@@ -3128,27 +3132,32 @@
             <label for="tpl_name" class="block text-xs font-bold text-gray-700 mb-1">Name der Vorlage *</label>
             <input type="text" id="tpl_name" maxlength="100" autocomplete="off" placeholder="z.B. Vorlage A" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
             <p class="text-xs text-gray-400 mt-1 mb-3">Wird beim Import in „<span data-field-label="feld6">Feld 6</span>“ übernommen.</p>
-            <ul id="tpl_list" class="border border-gray-200 rounded divide-y divide-gray-200 text-sm mb-3" style="max-height:14rem; overflow-y:auto;"></ul>
             <div id="tpl_form" class="border border-gray-200 rounded p-3 bg-gray-50" onkeydown="if(event.key === 'Enter' && event.target.tagName === 'INPUT') { event.preventDefault(); saveTemplateStep(); }">
                 <label for="tpl_title" class="block text-xs font-bold text-gray-700 mb-1"><span data-detail-label="title">Titel / Kurzbeschreibung</span> *</label>
                 <input type="text" id="tpl_title" maxlength="200" autocomplete="off" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
-                <div id="tpl_extra_box" class="hidden">
-                    <label for="tpl_extra" class="block text-xs font-bold text-gray-700 mb-1 mt-2" data-detail-label="extra">Zusatzfeld 1</label>
-                    <textarea id="tpl_extra" rows="3" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                <!-- Zusatzfelder nebeneinander, ohne Zusatzfeld 1 nutzt Zusatzfeld 2 die ganze Breite -->
+                <div class="grid gap-3 mt-2" style="grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));">
+                    <div id="tpl_extra_box" class="hidden">
+                        <label for="tpl_extra" class="block text-xs font-bold text-gray-700 mb-1" data-detail-label="extra">Zusatzfeld 1</label>
+                        <textarea id="tpl_extra" rows="3" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                    </div>
+                    <div>
+                        <label for="tpl_text" class="block text-xs font-bold text-gray-700 mb-1" data-detail-label="text">Zusatzfeld 2</label>
+                        <textarea id="tpl_text" rows="3" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
+                    </div>
                 </div>
-                <label for="tpl_text" class="block text-xs font-bold text-gray-700 mb-1 mt-2" data-detail-label="text">Zusatzfeld 2</label>
-                <textarea id="tpl_text" rows="4" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
                 <div class="grid gap-3 mt-2" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-                    <div><label for="tpl_status" class="block text-xs font-bold text-gray-700 mb-1">Status</label><select id="tpl_status" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></select></div>
+                    <div><label for="tpl_status" class="block text-xs font-bold text-gray-700 mb-1">Status</label><select id="tpl_status" onchange="templateReplacedStatus = ''" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></select></div>
                     <div><label for="tpl_minutes" class="block text-xs font-bold text-gray-700 mb-1">Sollzeit (Minuten)</label><input type="number" id="tpl_minutes" min="0" step="1" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></div>
                     <div><label for="tpl_role" class="block text-xs font-bold text-gray-700 mb-1">Master/Slave</label><select id="tpl_role" onchange="fillTemplateStatusSelect()" class="w-full border border-gray-300 rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-indigo-500 outline-none"><option value="">Normal</option><option value="master">Master</option><option value="slave">Slave</option></select></div>
                 </div>
                 <div id="tpl_measure_box" class="mt-3">
                     <span class="block text-xs font-bold text-gray-700 mb-1">Messwerte (höchstens 6, Min und Max sind freiwillig)</span>
                     <div id="tpl_measure_list"></div>
-                    <button type="button" id="tpl_measure_add" onclick="addTemplateMeasureRow()" class="px-3 py-1 rounded text-xs btn-line">+ Messwert</button>
                 </div>
-                <div class="flex justify-end gap-2 mt-3">
+                <div class="flex items-center gap-2 mt-2">
+                    <button type="button" id="tpl_measure_add" onclick="addTemplateMeasureRow()" class="px-3 py-1.5 rounded text-sm btn-line">+ Messwert</button>
+                    <span class="ml-auto"></span>
                     <button type="button" id="tpl_cancel_btn" onclick="resetTemplateForm()" class="hidden px-3 py-1.5 rounded text-sm btn-line">Abbrechen</button>
                     <button type="button" id="tpl_add_btn" onclick="saveTemplateStep()" class="px-4 py-1.5 rounded text-sm btn-main">Schritt hinzufügen</button>
                 </div>
@@ -3165,6 +3174,10 @@
                     <button type="button" id="tpl_save_btn" onclick="saveTemplate()" class="px-4 py-2 rounded text-sm btn-main">Speichern</button>
                 </div>
             </div>
+            </div>
+            <div class="flex flex-col" style="width:clamp(12rem, 22vw, 20rem); flex-shrink:0;">
+                <span class="block text-xs font-bold text-gray-700 mb-1">Arbeitsschritte</span>
+                <ul id="tpl_list" aria-label="Arbeitsschritte der Vorlage" ondragover="onTemplateDragOver(event)" ondragleave="clearTemplateDropMark()" ondrop="onTemplateDrop(event)" class="border border-gray-300 rounded bg-white divide-y divide-gray-100 text-sm" style="flex:1 1 20rem; overflow-y:auto;"></ul>
             </div>
             </div>
         </div>
@@ -3566,6 +3579,7 @@
             // Mit reinen Leserechten gibt es den Verlauf nicht.
             document.getElementById('globalActivityBtn').classList.toggle('hidden', readOnly);
             document.body.classList.toggle('read-only', readOnly);
+            updatePrintButtons();
             if (readOnly) {
                 closeGlobalActivityModal();
                 document.getElementById('stammdatenHistoryModal').classList.add('hidden');
@@ -6284,6 +6298,7 @@
             pageNumbers: 'admin_report_pagenumbers', creator: 'admin_report_creator',
             extraOptional: 'admin_report_extra_optional', textOptional: 'admin_report_text_optional',
             nameField: 'admin_report_name_field', nameFieldLabel: 'admin_report_name_label',
+            printWriteOnly: 'admin_report_write_only', centralWriteOnly: 'admin_central_write_only',
             centralEnabled: 'admin_central_enabled', centralButton: 'admin_central_button', centralTitle: 'admin_central_title',
             centralHistory: 'admin_central_history', centralExtra: 'admin_central_extra', centralText: 'admin_central_text',
             centralHideEmpty: 'admin_central_hide_empty', centralRoleMarks: 'admin_central_role_marks',
@@ -6293,6 +6308,7 @@
         const REPORT_DEFAULTS = {
             title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}',
             extraOptional: false, textOptional: false, nameField: false, nameFieldLabel: 'Name',
+            printWriteOnly: false, centralWriteOnly: false,
             centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
             centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', centralSign: 'name', centralNameLabel: 'Name'
         };
@@ -6328,9 +6344,17 @@
             byId('admin_central_name_box').classList.toggle('hidden', byId('admin_central_sign').value !== 'name');
         }
 
-        // Knopf auf der Startseite nach dem gespeicherten Stand, nicht nach der offenen Kachel
-        function updateCentralPrintButton() {
-            document.getElementById('centralPrintBtn').classList.toggle('hidden', !savedReportSettings.centralEnabled);
+        // Darf dieses Konto drucken? (main.js prueft es noch einmal)
+        function mayPrint(central) {
+            const report = savedReportSettings || REPORT_DEFAULTS;
+            return canWrite() || !(central ? report.centralWriteOnly : report.printWriteOnly);
+        }
+
+        // Knoepfe auf der Startseite nach dem gespeicherten Stand, nicht nach der offenen Kachel
+        function updatePrintButtons() {
+            if (!savedReportSettings) return;
+            document.getElementById('exportBtn').classList.toggle('hidden', !mayPrint(false));
+            document.getElementById('centralPrintBtn').classList.toggle('hidden', !savedReportSettings.centralEnabled || !mayPrint(true));
             document.getElementById('centralPrintText').textContent = savedReportSettings.centralButton;
         }
 
@@ -6342,7 +6366,7 @@
             const kept = Object.keys(REPORT_INPUTS).filter(isReportSettingChanged);
             applyReportSettings({ ...latest, ...Object.fromEntries(kept.map(key => [key, form[key]])) });
             savedReportSettings = withReportDefaults(latest);
-            updateCentralPrintButton();
+            updatePrintButtons();
             refreshDirtyIndicators();
         }
 
@@ -6493,7 +6517,7 @@
             }
             // Leere Angaben fallen auf den Standard zurueck (wie in main.js)
             applyReportSettings(Object.fromEntries(Object.entries(form).map(([key, value]) => [key, value === '' ? REPORT_DEFAULTS[key] || '' : value])));
-            updateCentralPrintButton();
+            updatePrintButtons();
             refreshDirtyIndicators();
             showToast('Einstellungen für den Ausdruck gespeichert!');
         }
@@ -10295,6 +10319,11 @@
                 showToast('Dieser Ausdruck ist nicht mehr eingeschaltet.');
                 return;
             }
+            if (!mayPrint(central)) {
+                exportOptionsOpen = null;
+                showToast('Dafür sind mindestens Schreibrechte nötig.');
+                return;
+            }
             document.getElementById('exportOptionsModal').classList.toggle('central', central);
             document.getElementById('exportOptionsTitle').textContent = central ? report.centralButton : 'Drucken / PDF';
             [['extra', 'Extra'], ['text', 'Text']].forEach(([key, part]) => {
@@ -13655,6 +13684,7 @@
         // Der Entwurf bleibt beim Schliessen des Fensters stehen, nach dem Speichern wird geleert.
         let templateSteps = [];
         let templateEditIndex = -1;
+        let templateReplacedStatus = ''; // vom Programm ersetzt, weil er fuer Master/Slave nicht freigegeben ist
         let templateSaved = { name: '', steps: [] }; // gespeicherter Stand zum Vergleich
         let editorTemplateId = null; // geladene Vorlage (Markierung in der Liste, Loeschen)
         let templateConfirmResolve = null;
@@ -13721,26 +13751,26 @@
             const byId = id => document.getElementById(id);
             const mark = (el, dirty) => el.classList.toggle('field-changed', dirty);
             mark(byId('tpl_name'), byId('tpl_name').value.trim() !== templateSaved.name);
-            const step = templateSteps[templateEditIndex];
-            ['title', 'extra', 'text', 'minutes', 'role', 'status'].forEach(key => {
-                const field = byId(`tpl_${key}`);
-                const before = step ? String((key === 'minutes' ? step.minutes || '' : step[key])) : '';
-                // Neuer Schritt: Status hat immer einen Vorgabewert
-                mark(field, (!!step || key !== 'status') && field.value !== before);
-            });
-            mark(byId('tpl_measure_box'), readTemplateMeasures() !== (step ? step.measures : ''));
+            const changed = changedTemplateFields();
+            ['title', 'extra', 'text', 'minutes', 'role', 'status'].forEach(key => mark(byId(`tpl_${key}`), changed.includes(key)));
+            mark(byId('tpl_measure_box'), changed.includes('measures'));
             [...byId('tpl_list').children].forEach((li, i) => mark(li, !!templateSteps[i] && JSON.stringify(templateSteps[i]) !== templateSaved.steps[i]));
             byId('tpl_save_btn').classList.toggle('dirty-save-btn', hasUnsavedTemplate());
         }
 
         // Nur Status, die fuer die gewaehlte Art (Master/Slave/Normal) freigegeben sind
-        function fillTemplateStatusSelect(keep) {
+        function fillTemplateStatusSelect() {
             const select = document.getElementById('tpl_status');
-            const previous = select.value;
-            const names = statusOptionsForRole(document.getElementById('tpl_role').value || null, [keep]).map(s => s.name);
+            const role = document.getElementById('tpl_role').value;
+            const step = templateSteps[templateEditIndex];
+            // Master/Slave wieder zurueckgestellt: dann gilt auch der vorherige Status wieder
+            const previous = templateReplacedStatus || select.value;
+            // Den vorhandenen Status eines Schritts nicht verlieren
+            const names = statusOptionsForRole(role || null, [step && step.role === role ? step.status : '']).map(s => s.name);
             select.textContent = '';
             names.forEach(name => select.appendChild(new Option(name, name)));
             select.value = names.includes(previous) ? previous : (names.includes('Offen') ? 'Offen' : (names[0] || ''));
+            templateReplacedStatus = names.includes(previous) ? '' : previous;
         }
 
         function addTemplateMeasureRow(measure = {}) {
@@ -13800,6 +13830,7 @@
 
         function resetTemplateForm() {
             templateEditIndex = -1;
+            templateReplacedStatus = '';
             ['tpl_title', 'tpl_extra', 'tpl_text', 'tpl_minutes', 'tpl_role', 'tpl_status'].forEach(id => { document.getElementById(id).value = ''; });
             fillTemplateStatusSelect();
             fillTemplateMeasures('');
@@ -13808,27 +13839,48 @@
             renderTemplateSteps();
         }
 
+        // Leerzeichen am Rand, Zeilenenden und eine Sollzeit 0 sind kein Unterschied
+        function cleanTemplateStep(step) {
+            const text = value => String(value || '').replace(/\r\n?/g, '\n').trim();
+            return {
+                title: text(step.title).replace(/;/g, ','), // ";" trennt in der Datei die Felder
+                text: text(step.text),
+                extra: text(step.extra),
+                status: step.status,
+                minutes: Math.max(0, Math.round(Number(step.minutes) || 0)),
+                role: step.role,
+                measures: step.measures
+            };
+        }
+
+        // Inhalt des Formulars als Arbeitsschritt
+        function readTemplateForm() {
+            const value = id => document.getElementById(id).value;
+            return cleanTemplateStep({ title: value('tpl_title'), text: value('tpl_text'), extra: value('tpl_extra'), status: value('tpl_status'),
+                minutes: value('tpl_minutes'), role: value('tpl_role'), measures: readTemplateMeasures() });
+        }
+
+        // Felder im Formular, die vom geoeffneten Schritt abweichen (neuer Schritt: ausgefuellte Felder)
+        function changedTemplateFields() {
+            const step = templateSteps[templateEditIndex];
+            const form = readTemplateForm();
+            // Neuer Schritt: Status hat immer einen Vorgabewert
+            const before = cleanTemplateStep(step || { status: form.status, role: '', measures: '' });
+            return Object.keys(form).filter(key => form[key] !== before[key]);
+        }
+
         function saveTemplateStep() {
             const byId = id => document.getElementById(id);
-            // ";" trennt in der Datei die Felder, "#" und "//" beginnen Kommentarzeilen
-            const title = byId('tpl_title').value.replace(/;/g, ',').trim();
+            const step = readTemplateForm();
+            const { title, measures } = step;
+            // "#" und "//" beginnen in der Datei Kommentarzeilen
             if (!title || title.startsWith('#') || title.startsWith('//') || title === '@M') {
                 showToast(title ? 'Der Titel darf nicht mit „#“ oder „//“ beginnen.' : 'Bitte einen Titel eingeben.');
                 byId('tpl_title').focus();
                 return;
             }
-            const measures = readTemplateMeasures();
             const problem = checkTemplateMeasures(measures);
             if (problem) { showToast(problem); return; }
-            const step = {
-                title,
-                text: byId('tpl_text').value.replace(/\r\n?/g, '\n').trim(),
-                extra: byId('tpl_extra').value.replace(/\r\n?/g, '\n').trim(),
-                status: byId('tpl_status').value,
-                minutes: Math.max(0, Math.round(Number(byId('tpl_minutes').value) || 0)),
-                role: byId('tpl_role').value,
-                measures
-            };
             if (templateEditIndex < 0) templateSteps.push(step);
             else templateSteps[templateEditIndex] = step;
             resetTemplateForm();
@@ -13845,8 +13897,10 @@
             byId('tpl_extra').value = step.extra;
             byId('tpl_minutes').value = step.minutes || '';
             byId('tpl_role').value = step.role;
-            fillTemplateStatusSelect(step.status); // vorhandenen Status nicht verlieren
+            templateReplacedStatus = '';
+            fillTemplateStatusSelect();
             byId('tpl_status').value = step.status;
+            templateReplacedStatus = '';
             fillTemplateMeasures(step.measures);
             byId('tpl_cancel_btn').classList.remove('hidden');
             renderTemplateSteps();
@@ -13854,13 +13908,53 @@
         }
 
         function moveTemplateStep(index, offset) {
-            const target = index + offset;
-            if (target < 0 || target >= templateSteps.length) return;
-            [templateSteps[index], templateSteps[target]] = [templateSteps[target], templateSteps[index]];
+            moveTemplateStepTo(index, index + offset);
+        }
+
+        function moveTemplateStepTo(from, to) {
+            if (from === to || to < 0 || to >= templateSteps.length) return;
+            const edited = templateSteps[templateEditIndex];
+            templateSteps.splice(to, 0, ...templateSteps.splice(from, 1));
             // Eingaben im Formular bleiben stehen, ein bearbeiteter Schritt wandert mit
-            if (templateEditIndex === index) setTemplateEditIndex(target);
-            else if (templateEditIndex === target) setTemplateEditIndex(index);
+            if (edited) setTemplateEditIndex(templateSteps.indexOf(edited));
             renderTemplateSteps();
+        }
+
+        // Schritte per Drag & Drop sortieren, die Pfeile bleiben fuer die Tastatur.
+        let templateDragIndex = null;
+
+        // Zeile, ueber der die Maus steht, und ob der Schritt davor oder dahinter landet.
+        // Unterhalb der letzten Zeile: ans Ende.
+        function templateDropPlace(clientY) {
+            const rows = [...document.getElementById('tpl_list').children];
+            const row = rows.find(li => clientY < li.getBoundingClientRect().bottom) || rows[rows.length - 1];
+            const rect = row.getBoundingClientRect();
+            const below = clientY > rect.top + rect.height / 2;
+            const slot = rows.indexOf(row) + (below ? 1 : 0);
+            return { row, below, to: slot > templateDragIndex ? slot - 1 : slot };
+        }
+
+        function clearTemplateDropMark() {
+            [...document.getElementById('tpl_list').children].forEach(li => { li.style.boxShadow = ''; });
+        }
+
+        function onTemplateDragOver(event) {
+            if (templateDragIndex === null) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+            clearTemplateDropMark();
+            const { row, below, to } = templateDropPlace(event.clientY);
+            if (to !== templateDragIndex) row.style.boxShadow = `inset 0 ${below ? -4 : 4}px 0 #6366f1`;
+        }
+
+        function onTemplateDrop(event) {
+            if (templateDragIndex === null) return;
+            event.preventDefault();
+            const from = templateDragIndex;
+            const { to } = templateDropPlace(event.clientY);
+            templateDragIndex = null;
+            clearTemplateDropMark();
+            moveTemplateStepTo(from, to);
         }
 
         function removeTemplateStep(index) {
@@ -13877,11 +13971,9 @@
 
         // Steht im Formular etwas, das noch nicht in der Liste ist?
         function hasPendingTemplateInput() {
-            const value = id => document.getElementById(id).value;
-            const step = templateSteps[templateEditIndex];
-            if (!step) return !!readTemplateMeasures() || ['tpl_title', 'tpl_extra', 'tpl_text', 'tpl_minutes'].some(id => value(id).trim() !== '');
-            return readTemplateMeasures() !== step.measures || value('tpl_title') !== step.title || value('tpl_text') !== step.text || value('tpl_extra') !== step.extra || value('tpl_minutes') !== String(step.minutes || '')
-                || value('tpl_role') !== step.role || value('tpl_status') !== step.status;
+            const changed = changedTemplateFields();
+            // Neuer Schritt: Master/Slave allein ist noch keine Eingabe
+            return changed.some(key => key !== 'role' || templateEditIndex >= 0);
         }
 
         // Ginge beim Schliessen, Abmelden oder Update etwas verloren?
@@ -13902,6 +13994,20 @@
             templateSteps.forEach((step, index) => {
                 const li = document.createElement('li');
                 li.className = 'flex items-center gap-1 px-2 py-1' + (index === templateEditIndex ? ' bg-indigo-50' : '');
+                li.draggable = true;
+                li.style.cursor = 'grab';
+                li.ondragstart = event => {
+                    templateDragIndex = index;
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', step.title);
+                    li.style.opacity = '0.5';
+                };
+                li.ondragend = () => { templateDragIndex = null; li.style.opacity = ''; clearTemplateDropMark(); };
+                const grip = document.createElement('span');
+                grip.className = 'text-gray-400 flex-shrink-0';
+                grip.title = 'Zum Verschieben ziehen';
+                grip.innerHTML = '<i data-lucide="grip-vertical" class="w-4 h-4"></i>';
+                li.appendChild(grip);
                 const button = (text, title, onclick, className) => {
                     const b = document.createElement('button');
                     b.type = 'button';
@@ -13912,10 +14018,11 @@
                     li.appendChild(b);
                     return b;
                 };
-                const main = button(`${index + 1}. ${step.title}`, 'Bearbeiten', () => editTemplateStep(index), 'flex-1 min-w-0 text-left truncate text-gray-700 py-1');
-                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : ''), step.measures ? `${parseMeasures(step.measures).length} Messwert(e)` : ''].filter(Boolean).join(' · ');
+                const measures = parseMeasures(step.measures).length;
+                const info = [step.status, step.minutes ? `${step.minutes} Min` : '', step.role === 'master' ? 'Master' : (step.role === 'slave' ? 'Slave' : ''), measures ? `${measures} Messwert${measures === 1 ? '' : 'e'}` : ''].filter(Boolean).join(' · ');
+                const main = button(`${index + 1}. ${step.title}`, `${step.title}\n${info}\nAnklicken zum Bearbeiten`, () => editTemplateStep(index), 'flex-1 min-w-0 text-left truncate text-gray-700 py-1');
                 const meta = document.createElement('span');
-                meta.className = 'ml-2 text-xs text-gray-400';
+                meta.className = 'block truncate text-xs text-gray-400';
                 meta.textContent = info;
                 main.appendChild(meta);
                 button('↑', 'Nach oben', () => moveTemplateStep(index, -1));
@@ -13923,6 +14030,7 @@
                 button('✕', 'Schritt entfernen', () => removeTemplateStep(index));
                 list.appendChild(li);
             });
+            lucide.createIcons();
             updateTemplateDirtyMarks();
         }
 
@@ -14016,9 +14124,9 @@
             const name = document.getElementById('tpl_name').value.trim();
             if (!name) { showToast('Bitte einen Namen für die Vorlage eingeben.'); document.getElementById('tpl_name').focus(); return null; }
             // Angefangenen oder geaenderten Schritt nicht stillschweigend weglassen
-            if (templateEditIndex >= 0) { showToast('Bitte den Schritt zuerst übernehmen oder abbrechen.'); return null; }
             if (hasPendingTemplateInput()) {
-                showToast('Der Schritt im Formular ist noch nicht hinzugefügt.');
+                showToast(templateEditIndex >= 0 ? `Schritt ${templateEditIndex + 1} ist geändert. Bitte zuerst übernehmen oder abbrechen.`
+                    : 'Der Schritt im Formular ist noch nicht hinzugefügt.');
                 return null;
             }
             if (!templateSteps.length) { showToast('Bitte mindestens einen Arbeitsschritt hinzufügen.'); return null; }

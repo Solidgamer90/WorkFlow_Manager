@@ -13,6 +13,7 @@ Neu:
 - Ausdruck und PDF: Eine Vorschau zeigt den Ausdruck, Zusatzfelder können abwählbar sein.
 - Ausdruck und PDF: Statt des Unterschriftsfelds lassen sich Name und Datum eintragen.
 - Ausdruck und PDF: Ein Admin kann einen zentralen Ausdruck mit eigenem Knopf und festem Inhalt einrichten.
+- Ausdruck und PDF: Beide Druck-Knöpfe lassen sich auf Konten mit Schreibrechten oder höher beschränken.
 - Updates: Große Updates können künftig erst nach der Freigabe durch einen Admin verteilt werden.
 - Benutzerhandbuch: Der Link steht im Fenster „Über“ (Klick auf die Versionsnummer).
 

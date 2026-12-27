@@ -51,9 +51,17 @@ app.whenReady().then(async () => {
             applyDetailSideLayout('stacked');
             setEntriesViewMode('kanban'); await sleep(300);
             const cards = [...document.querySelectorAll('[data-kanban-dropzone] > div')];
-            return { saveShown, saveAdmin, saveAfter, timesButton, historyButton, historyShown, light, dark, open, unselectable, listPills, kanban: [cards.length > 0, cards.every(c => !c.draggable)] };
+            // Drucken: erst mit der Einstellung gesperrt, je Knopf einzeln; mit Admin-Kennwort wieder da
+            setEntriesViewMode('list'); await sleep(200);
+            const printIds = ['exportBtn', 'centralPrintBtn'], print = [], toasts = []; showToast = t => toasts.push(t);
+            const stub = window.electronAPI; let report = {};
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'getConfig' ? async () => ({ ...(await stub.getConfig()), reportSettings: { centralEnabled: true, ...report } }) : stub[p] });
+            for (report of [{}, { printWriteOnly: true }, { centralWriteOnly: true }, { printWriteOnly: true, centralWriteOnly: true }]) { await refreshReportSettings(); print.push(printIds.filter(isVisible)); }
+            await openExportOptions(); await openExportOptions(true); print.push([!$('exportOptionsModal').classList.contains('hidden'), [...toasts]]);
+            onAdminLevelActivated(); print.push(printIds.filter(isVisible)); onAdminLevelDeactivated(); print.push(printIds.filter(isVisible));
+            return { print, saveShown, saveAdmin, saveAfter, timesButton, historyButton, historyShown, light, dark, open, unselectable, listPills, kanban: [cards.length > 0, cards.every(c => !c.draggable)] };
         })()`);
-        assert.deepEqual(state, { saveShown: [], saveAdmin: 4, saveAfter: [], timesButton: false, historyButton: false, historyShown: [], light: ['rgb(243, 244, 246)'], dark: ['rgb(15, 23, 42)'], open: [], unselectable: [], listPills: [true, true], kanban: [true, true] });
+        assert.deepEqual(state, { print: [['exportBtn', 'centralPrintBtn'], ['centralPrintBtn'], ['exportBtn'], [], [false, Array(2).fill('Dafür sind mindestens Schreibrechte nötig.')], ['exportBtn', 'centralPrintBtn'], []], saveShown: [], saveAdmin: 4, saveAfter: [], timesButton: false, historyButton: false, historyShown: [], light: ['rgb(243, 244, 246)'], dark: ['rgb(15, 23, 42)'], open: [], unselectable: [], listPills: [true, true], kanban: [true, true] });
         console.log('PASS: Nur Leserechte - Felder, Status und Kanban gesperrt');
     } catch (err) { console.error(err); code = 1; }
     app.exit(code);

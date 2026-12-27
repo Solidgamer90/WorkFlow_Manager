@@ -5073,6 +5073,9 @@ const DEFAULT_REPORT_SETTINGS = {
     // true = beim Drucken laesst sich statt des Unterschriftsfelds ein Name eintragen
     nameField: false,
     nameFieldLabel: 'Name',
+    // true = "Drucken / PDF" bzw. der zentrale Ausdruck nur mit Schreibrechten oder hoeher
+    printWriteOnly: false,
+    centralWriteOnly: false,
     // Zentraler Ausdruck: zweiter Knopf, dessen Inhalt hier fuer alle feststeht
     centralEnabled: false,
     centralButton: 'Protokoll',
@@ -5100,6 +5103,8 @@ function normalizeReportSettings(settings) {
         textOptional: s.textOptional === true,
         nameField: s.nameField === true,
         nameFieldLabel: line(s.nameFieldLabel, 40) || DEFAULT_REPORT_SETTINGS.nameFieldLabel,
+        printWriteOnly: s.printWriteOnly === true,
+        centralWriteOnly: s.centralWriteOnly === true,
         centralEnabled: s.centralEnabled === true,
         centralButton: line(s.centralButton, 25) || DEFAULT_REPORT_SETTINGS.centralButton,
         centralTitle: line(s.centralTitle, 80) || DEFAULT_REPORT_SETTINGS.centralTitle,
@@ -5381,10 +5386,22 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
     </html>`;
 }
 
+// Gilt fuer Vorschau, PDF und Druck. Die Oberflaeche blendet den Knopf nur aus.
+async function requirePrintAccess(settings, options) {
+    const central = !!options && options.central === true;
+    if (!(central ? settings.centralWriteOnly : settings.printWriteOnly)) return;
+    try {
+        await requireWriteAccess();
+    } catch (err) {
+        throw new Error('Dafür sind mindestens Schreibrechte nötig.');
+    }
+}
+
 // Lädt Datensatz, Status-Farben, Änderungsverlauf und Logo und baut daraus das
 // fertige Report-HTML - wird sowohl für den PDF-Export als auch fürs Drucken genutzt.
 async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
     let settings = loadReportSettings();
+    await requirePrintAccess(settings, options);
     if (options && options.central === true) {
         ({ settings, options } = resolveCentralReport(settings, options, loggedInCanWrite || adminSessionUnlocked));
     }

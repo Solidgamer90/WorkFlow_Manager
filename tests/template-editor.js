@@ -93,6 +93,43 @@ app.whenReady().then(async () => {
             store.push({ id: 99, name: 'Andere', content: 'Nur einer' }); await loadImportTemplates();
             pending = loadTemplateIntoEditor(99); await answer(false); await pending; o.behalten = templateSteps.length;
             pending = loadTemplateIntoEditor(99); await answer(true); await pending; o.ersetzt = [templateSteps.length, $('tpl_name').value];
+            // Viele Vorlagen: die Liste scrollt, das Fenster bleibt gleich hoch
+            const box = $('templateEditorModal').firstElementChild, before = box.offsetHeight, few = store.length;
+            for (let i = 0; i < 60; i++) store.push({ id: 200 + i, name: 'Viele ' + i, content: 'a' });
+            await loadImportTemplates(); o.vieleVorlagen = [box.offsetHeight - before, $('tpl_saved_list').scrollHeight > $('tpl_saved_list').clientHeight + 500];
+            store.length = few; await loadImportTemplates();
+            // Viele Schritte: stehen rechts neben dem Formular und scrollen dort
+            const keep = templateSteps; templateSteps = Array.from({ length: 60 }, (_, i) => ({ ...keep[0], title: 'S' + i })); renderTemplateSteps();
+            o.vieleSchritte = [box.offsetHeight - before, $('tpl_list').getBoundingClientRect().left >= $('tpl_form').getBoundingClientRect().right];
+            templateSteps = keep; renderTemplateSteps();
+            // Geoeffneter Schritt ohne Aenderung, auch nach dem Zuruecksetzen: Export und Speichern ohne Rueckfrage
+            const keepSteps = templateSteps, keepStatus = statusOptions;
+            statusOptions = [...statusOptions, { name: 'Nur Slave', visible_for_all: 0, visible_for_master: 0, visible_for_slave: 1, visible_for_normal: 0 }];
+            const change = (id, value) => { $(id).value = value; $(id).dispatchEvent(new Event('input', { bubbles: true })); $(id).dispatchEvent(new Event('change', { bubbles: true })); };
+            templateSteps = [{ title: 'Offen', text: 'a\\nb', extra: '', status: 'Nur Slave', minutes: 0, role: 'slave', measures: measureString([{ name: 'Druck', unit: 'bar', min: '1,5', max: '2' }]) }]; markTemplateSaved();
+            const tryExport = async () => { exported = null; await exportTemplate(); return [!!exported, hasUnsavedTemplate(), $('templateEditorModal').querySelectorAll('.field-changed').length]; };
+            editTemplateStep(0); o.nurGeoeffnet = await tryExport();
+            o.zurueck = [];
+            for (const [id, value] of [['tpl_title', 'Anders'], ['tpl_text', 'x'], ['tpl_minutes', '5'], ['tpl_role', 'master'], ['tpl_role', ''], ['tpl_status', 'Offen']]) {
+                const old = $(id).value; change(id, value); const during = await tryExport(); change(id, old);
+                o.zurueck.push([id, during[0], during[1], ...await tryExport()]);
+            }
+            change('tpl_minutes', '0'); change('tpl_title', 'Offen '); o.gleichwertig = await tryExport();
+            addTemplateMeasureRow({ name: 'Neu' }); const mehr = await tryExport(); $('tpl_measure_list').lastChild.querySelector('button').click(); o.messwertZurueck = [mehr[0], ...await tryExport()];
+            editTemplateStep(0); $('tpl_add_btn').click(); o.uebernommenGleich = await tryExport();
+            // Ziehen mit der Maus: dazwischen, ans Ende (auch unterhalb der Liste), auf sich selbst
+            templateSteps = []; resetTemplateForm(); ['A', 'B', 'C', 'D'].forEach(t => add(t, '', '', '')); editTemplateStep(1); $('tpl_text').value = 'halb';
+            {
+            const list = $('tpl_list'), row = i => list.children[i].getBoundingClientRect();
+            const drag = (from, y) => {
+                const dataTransfer = new DataTransfer(), fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientY: y, dataTransfer }));
+                fire(list.children[from], 'dragstart'); fire(list, 'dragover'); const mark = [...list.children].filter(li => li.style.boxShadow).length; fire(list, 'drop');
+                return [templateSteps.map(s => s.title).join(''), templateEditIndex, $('tpl_text').value, mark];
+            };
+            o.gezogen = [drag(0, row(2).bottom - 2), drag(3, row(0).top + 2), drag(1, row(3).bottom + 50), drag(2, row(2).top + 2), drag(2, row(3).top + 2)];
+            }
+            statusOptions = keepStatus; templateSteps = keepSteps; resetTemplateForm(); markTemplateSaved();
+            const place = box.getBoundingClientRect(), area = $('templateEditorModal'); o.mittig = [Math.abs(place.top - (area.clientHeight - place.bottom)) <= 1, Math.abs(place.left - (area.clientWidth - place.right)) <= 1];
             // Loeschen fragt nach
             pending = deleteCurrentTemplate(); await answer(false); await pending; o.nichtGeloescht = listed().includes('Andere');
             pending = deleteCurrentTemplate(); await answer(true); await pending; o.geloescht = [listed().includes('Andere'), templateSteps.length, $('tpl_name').value, $('tpl_delete_btn').disabled];
@@ -206,6 +243,16 @@ app.whenReady().then(async () => {
         assert.equal(r.nurText[1], null);
         assert.equal(r.unveraendert, true);
         assert.equal(r.beideZu, true);
+        assert.deepEqual(r.vieleVorlagen, [0, true]);
+        assert.deepEqual(r.vieleSchritte, [0, true]);
+        assert.deepEqual(r.mittig, [true, true]);
+        assert.deepEqual(r.nurGeoeffnet, [true, false, 0]);
+        assert.deepEqual(r.zurueck, ['title', 'text', 'minutes', 'role', 'role', 'status'].map(key => ['tpl_' + key, false, true, true, false, 0]));
+        assert.deepEqual(r.gleichwertig, [true, false, 0]);
+        assert.deepEqual(r.messwertZurueck, [false, true, false, 0]);
+        assert.deepEqual(r.uebernommenGleich, [true, false, 0]);
+        // Reihenfolge, bearbeiteter Schritt wandert mit, Eingabe bleibt, Markierung nur bei echter Verschiebung
+        assert.deepEqual(r.gezogen, [['BCAD', 0, 'halb', 1], ['DBCA', 1, 'halb', 1], ['DCAB', 3, 'halb', 1], ['DCAB', 3, 'halb', 0], ['DCAB', 3, 'halb', 0]]);
         assert.deepEqual(errors, []);
         console.log('PASS: Vorlage anlegen, speichern, kopieren, loeschen und einlesen');
 
