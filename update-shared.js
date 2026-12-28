@@ -134,8 +134,8 @@ function isBelowMinVersion(installedVersion, minVersion) {
 }
 
 // ---------- Arten von Updates: normal oder Pflicht ----------
-// update-kinds.json (in der App) und "kinds" im Manifest nennen ALLE Versionen,
-// die als Pflicht veroeffentlicht wurden. Eine spaetere kleine Version enthaelt
+// update-kinds.json (in der App) und "kinds" im Manifest nennen die letzten
+// Pflichtversionen (siehe tools/set-update-kind.js). Eine spaetere kleine Version enthaelt
 // auch deren Aenderungen und ist fuer aeltere Programme deshalb ebenfalls Pflicht.
 function readKinds(source) {
     const list = value => (Array.isArray(value) ? value : []).filter(v => typeof v === 'string' && parseVersion(v));

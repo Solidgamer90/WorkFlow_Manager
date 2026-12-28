@@ -90,7 +90,7 @@ Nutzer auf Installieren klickt. Läuft eine App auf der neuen Version, trägt si
 Mindestversion in die Datenbank ein. Alle anderen Instanzen mit demselben
 Konfigurationsordner sperren sich dann und müssen ebenfalls aktualisieren.
 
-Welche Versionen Pflicht waren, steht in `update-kinds.json` (gesetzt mit
+Die letzten drei Pflichtversionen stehen in `update-kinds.json` (gesetzt mit
 `node tools/set-update-kind.js normal|pflicht` vor dem Build).
 
 Hat jemand ungespeicherte Änderungen, bietet das Update-Fenster „Erst speichern“ an.

@@ -145,6 +145,29 @@ assert.strictEqual(KEY_OLD, shared.makeRuntimeKey({ electron: '43.2.0', sqlite: 
     assert.strictEqual(shared.minVersionFor({ version: '4.3.0', mandatory: { graceDays: 0 } }, '4.2.0'), null);
 }
 
+// 12. Pflichtliste: hoechstens drei Eintraege, die letzte Pflichtversion geht nie verloren.
+{
+    const { setKind, findLostMandatory } = require('../tools/set-update-kind');
+    const live = { pflicht: ['4.4.0', '4.4.1', '4.4.2', '4.5.1'] };
+    const next = setKind(live, '4.10.0', 'pflicht');
+    assert.deepStrictEqual(next.pflicht, ['4.4.2', '4.5.1', '4.10.0']);
+    assert.strictEqual(findLostMandatory(live, next, '4.10.0'), null, 'alte Eintraege duerfen herausfallen');
+    // Aelteres Programm: weiterhin Pflicht, auch in der normalen Version danach
+    const m = manifest({ version: '4.11.0', kinds: setKind(next, '4.11.0', 'normal'), runtimeKey: KEY_OLD });
+    m.asar.file = 'app-4.11.0.asar';
+    const mandatory = installedVersion => shared.evaluateManifest(m, { runningKey: KEY_OLD, installedVersion, getFileSize, remoteFiles: true }).plan.mandatory;
+    assert.deepStrictEqual(['4.3.0', '4.5.1', '4.10.0'].map(mandatory), [true, true, false]);
+    // Umentschieden: erst Pflicht, dann doch normal
+    const back = setKind(next, '4.10.0', 'normal');
+    assert.deepStrictEqual(back.pflicht, ['4.4.2', '4.5.1']);
+    assert.strictEqual(findLostMandatory(live, back, '4.10.0'), null);
+    assert.strictEqual(findLostMandatory(next, back, '4.10.0'), null, 'dieselbe Version erneut hochgeladen');
+    // Letzte Pflichtversion fehlt
+    assert.strictEqual(findLostMandatory(live, { pflicht: ['4.4.2'] }, '4.10.0'), '4.5.1');
+    assert.strictEqual(findLostMandatory(live, { pflicht: [] }, '4.10.0'), '4.5.1');
+    assert.strictEqual(findLostMandatory({}, { pflicht: [] }, '4.10.0'), null);
+}
+
 // Update-Notes: bei mehr als 4000 Zeichen fallen ganze aeltere Versionsbloecke
 // weg, statt mitten im Satz abzuschneiden (wie in HintHub).
 {

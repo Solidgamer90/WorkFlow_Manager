@@ -37,10 +37,12 @@
  */
 
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { execFileSync } = require('child_process');
 const shared = require('./update-shared');
+const { findLostMandatory } = require('./tools/set-update-kind');
 
 // ---------- Argumente ----------
 const args = process.argv.slice(2);
@@ -94,6 +96,37 @@ function writeFileAtomic(target, contentOrSourcePath, isCopy) {
     } finally {
         try { if (fs.existsSync(temp)) fs.unlinkSync(temp); } catch (err) { /* best effort */ }
     }
+}
+
+// ---------- GitHub-CLI ----------
+const repo = 'Solidgamer90/WorkFlow_Manager';
+const gh = (ghArgs, options = {}) => execFileSync('gh', ghArgs, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'inherit'], ...options });
+
+function requireGh() {
+    try { gh(['--version']); } catch (err) { fail('Die GitHub-CLI "gh" wurde nicht gefunden. Installation: https://cli.github.com'); }
+    try { gh(['auth', 'status'], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (err) {
+        fail('Die GitHub-CLI ist nicht angemeldet. Bitte einmal "gh auth login" ausführen (Konto Solidgamer90) und danach erneut veröffentlichen.');
+    }
+}
+
+// Manifest des neuesten GitHub-Releases (Signatur geprueft). Jeder Fehler bricht ab,
+// sonst entfiele die Pruefung unbemerkt.
+function readLatestGithubManifest() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wfm-publish-'));
+    let problem = '';
+    try {
+        gh(['release', 'download', '--repo', repo, '--pattern', 'manifest.json', '--pattern', 'manifest.sig', '--dir', dir], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const bytes = fs.readFileSync(path.join(dir, 'manifest.json'));
+        if (shared.verifySignature(bytes, fs.readFileSync(path.join(dir, 'manifest.sig'), 'utf-8'), require('./update-public-key'))) {
+            return JSON.parse(bytes.toString('utf-8'));
+        }
+        problem = 'Die Signatur ist ungültig.';
+    } catch (err) {
+        problem = String(err.stderr || err.message).trim();
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+    fail('Das Manifest des neuesten GitHub-Releases konnte nicht geprüft werden:\n' + problem);
 }
 
 // ---------- Eingaben pruefen ----------
@@ -177,6 +210,15 @@ if (fs.existsSync(manifestPath)) {
             + '\n(' + manifestPath + ')\nBitte prüfen oder löschen - es enthält den Stand der zuletzt gebauten Pakete.');
     }
 }
+if (wantGithub) {
+    requireGh();
+    // Neuer oder geleerter Zielordner: mit dem veroeffentlichten Stand vergleichen,
+    // sonst wuerde z.B. eine fehlende Pflichtversion nicht auffallen.
+    if (!previous) {
+        previous = readLatestGithubManifest();
+        console.log('Kein früheres manifest.json im Zielordner - verglichen wird mit GitHub-Version ' + previous.version + '.');
+    }
+}
 
 if (previous) {
     // Versionsnummern muessen monoton steigen: dieselbe Version waere fuer bereits
@@ -188,12 +230,11 @@ if (previous) {
         fail(`Nicht gebaut: Version ${version} ist nicht neuer als die zuletzt gebaute Version ${previous.version}.\n`
             + 'Erhöhe zuerst die Version in package.json und baue die App erneut.');
     }
-    // Fehlt ein frueherer Eintrag (z.B. update-kinds.json nicht committet), wuerde
-    // ein Programm unter dieser Pflichtversion das Update nur noch als normales sehen.
-    const before = shared.readKinds(previous.kinds);
-    const lost = before.pflicht.filter(v => v !== version && !kinds.pflicht.includes(v));
-    if (lost.length > 0) {
-        fail('In update-kinds.json fehlen Versionen, die schon veröffentlicht wurden: ' + lost.join(', ') + '\nBitte wieder eintragen und neu bauen.');
+    // Fehlt die letzte Pflichtversion (z.B. update-kinds.json nicht committet), wuerde
+    // ein Programm unter dieser Version das Update nur noch als normales sehen.
+    const lost = findLostMandatory(previous.kinds, kinds, version);
+    if (lost) {
+        fail('In update-kinds.json fehlt die zuletzt veröffentlichte Pflichtversion ' + lost + '.\nBitte wieder eintragen und neu bauen.');
     }
     // Ein geaenderter Schluessel ohne --runtime wuerde ein Update erzeugen, das kein
     // Client installieren kann (Electron/SQLCipher passt nicht zur neuen app.asar).
@@ -329,12 +370,6 @@ if (wantGithub) {
     }
 
     const tag = shared.releaseTagFor(version);
-    const repo = 'Solidgamer90/WorkFlow_Manager';
-    const gh = (ghArgs, options = {}) => execFileSync('gh', ghArgs, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'inherit'], ...options });
-    try { gh(['--version']); } catch (err) { fail('Die GitHub-CLI "gh" wurde nicht gefunden. Installation: https://cli.github.com'); }
-    try { gh(['auth', 'status'], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (err) {
-        fail('Die GitHub-CLI ist nicht angemeldet. Bitte einmal "gh auth login" ausführen (Konto Solidgamer90) und danach erneut veröffentlichen.');
-    }
     // Nur ein "release not found" gilt als "existiert nicht"; jeder andere Fehler (z.B. Netzwerk) bricht ab.
     let exists = true;
     try { gh(['release', 'view', tag, '--repo', repo], { stdio: ['ignore', 'pipe', 'pipe'] }); } catch (err) {
