@@ -100,7 +100,6 @@ const overrides = {
     openSourceRepository: () => ({ success: true }),
     openManual: () => ({ success: true }),
     getLastUpdateFailure: () => '',
-    decideUpdate: (version, decision) => ({ success: true, data: { version, state: decision, by: 'vorschau', at: now } }),
     checkUpdateStatus: () => ({ success: true, data: { available: false } }),
     'db.ping': () => ({ success: true }),
     // Ein Pflichtfeld als Beispiel (neu eingerichtet ist keines Pflicht)

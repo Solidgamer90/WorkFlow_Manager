@@ -1498,11 +1498,6 @@
                         <span class="text-sm text-gray-700">GitHub (signierte Releases, Prüfung beim Start und stündlich)</span>
                     </label>
                     <p class="text-xs text-gray-500">Bei GitHub wird ein Pflichtupdate zusätzlich als Mindestversion in der Datenbank vermerkt: Ältere Programme sperren sich dann, bis sie aktualisiert sind. Beim Netzlaufwerk gilt diese Sperre nicht: Wer umstellt, sollte die aktuellsten Update-Dateien von GitHub in den Ordner „update“ legen, sonst können Nutzer mit alter Version die Datenbank gefährden.</p>
-                    <!-- Update mit Admin-Freigabe: Stand und Knopf, auch nach dem Überspringen -->
-                    <div id="updateApprovalBox" class="hidden mt-3 pt-3 border-t border-gray-100">
-                        <p id="updateApprovalText" class="text-sm text-gray-700 mb-2"></p>
-                        <button onclick="openUpdateModalManually()" class="px-3 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition text-sm font-medium">Ansehen und entscheiden</button>
-                    </div>
                     </div>
                 </div>
 
@@ -2483,7 +2478,7 @@
                 <p id="updateMandatoryText" class="hidden text-xs text-center font-medium rounded p-2 mb-4"></p>
 
                 <!-- Warum die Installation nicht ging (z.B. Programm noch einmal offen) -->
-                <p id="updateErrorText" class="hidden text-xs text-left rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200 whitespace-pre-wrap"></p>
+                <p id="updateErrorText" style="overflow-wrap:anywhere" class="hidden text-xs text-left rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200 whitespace-pre-wrap"></p>
 
                 <!-- Nur bei ungespeicherten Eingaben (siehe refreshUpdateUnsavedState) -->
                 <div id="updateUnsavedBox" class="hidden mb-4">
@@ -2495,8 +2490,6 @@
                     <button id="updateLaterBtn" onclick="closeUpdateAvailableModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Später</button>
                     <button onclick="installUpdateNow()" id="installUpdateBtn" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Jetzt installieren</button>
                 </div>
-                <!-- Nur bei einem Update mit Admin-Freigabe -->
-                <button id="updateSkipBtn" onclick="skipUpdate()" class="hidden w-full mt-2 py-2 rounded border border-gray-200 text-gray-600 hover:bg-gray-50 transition font-medium">Update überspringen</button>
                 <p class="text-xs text-center text-gray-400 mt-3">Die App wird dabei automatisch neu gestartet.</p>
             </div>
         </div>
@@ -5660,32 +5653,17 @@
             if (!status || !status.available) {
                 // Kein Update (mehr) vorhanden - z.B. wurde der update-Ordner
                 // zwischenzeitlich geleert. Dann auch den Header-Button wieder weg.
-                // Ein offenes Freigabe-Fenster hat dann nichts mehr zu entscheiden
-                // (z.B. Admin Level ausgeschaltet).
-                if (isApprovalPending() && !updateInstallRunning) document.getElementById('updateAvailableModal').classList.add('hidden');
                 pendingUpdateInfo = null;
                 document.getElementById('headerUpdateBtn').classList.add('hidden');
-                renderUpdateApproval();
                 return;
             }
 
-            // Waehrend "Freigeben und installieren" laeuft, bleibt das Fenster, wie es ist.
+            // Waehrend der Installation bleibt das Fenster, wie es ist.
             if (updateInstallRunning) return;
             pendingUpdateInfo = status;
-            renderUpdateApproval();
-
-            // Wartet auf die Admin-Freigabe: nur der Knopf in der Kopfzeile, das
-            // Fenster springt nicht auf. Uebersprungen: nur noch in den Einstellungen.
-            if (status.approval) {
-                if (status.approval.state === 'skipped') document.getElementById('headerUpdateBtn').classList.add('hidden');
-                else showHeaderUpdateButton();
-                if (!document.getElementById('updateAvailableModal').classList.contains('hidden')) showUpdateAvailableModal();
-                return;
-            }
-
-            // Pflichtupdate mit abgelaufener Frist bzw. fuer neu gestartete Instanzen:
+            // Pflichtupdate:
             // das Fenster erscheint immer wieder und laesst sich nicht wegklicken.
-            const blocking = !!(status.mandatory && status.mandatory.blocking);
+            const blocking = !!status.mandatory;
             if (updateReminderDeferred && !blocking) {
                 // Nutzer hat bereits auf "Später" geklickt - nur der Button im
                 // Header bleibt sichtbar, kein erneutes Aufspringen des Fensters.
@@ -5694,54 +5672,6 @@
             }
 
             showUpdateAvailableModal();
-        }
-
-        function isApprovalPending() {
-            return !!(pendingUpdateInfo && pendingUpdateInfo.approval);
-        }
-
-        // "von m.mustermann am 27.12.26, 10:15" (zu einer Freigabe oder zum Ueberspringen)
-        function approvalDecidedText({ by, at }) {
-            const when = at ? ` am ${new Date(at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : '';
-            return `${by ? ` von ${by}` : ''}${when}`;
-        }
-
-        // Einstellungen, Karte "Update-Quelle", und Hinweis am Knopf in der Kopfzeile
-        function renderUpdateApproval() {
-            const pending = isApprovalPending();
-            document.getElementById('updateApprovalBox').classList.toggle('hidden', !pending);
-            document.getElementById('headerUpdateBtn').title = pending
-                ? 'Ein großes Update wartet auf die Freigabe durch einen Admin'
-                : 'Ein Update steht bereit - hier klicken, um es zu installieren';
-            if (!pending) return;
-            const { approval, newVersion } = pendingUpdateInfo;
-            // Entschieden wurde ueber approval.version, installiert wird immer die neueste.
-            const newer = newVersion === approval.version ? '' : ` Installiert wird dabei die neueste Version ${newVersion}.`;
-            document.getElementById('updateApprovalText').textContent = {
-                open: `Version ${newVersion} wartet auf die Freigabe durch einen Admin.`,
-                skipped: `Version ${approval.version} wurde${approvalDecidedText(approval)} übersprungen. Du kannst sie trotzdem noch freigeben.${newer}`,
-                approved: `Version ${approval.version} wurde${approvalDecidedText(approval)} freigegeben, läuft aber noch auf keinem PC.${newer}`
-            }[approval.state];
-        }
-
-        // Freigeben ('approved') oder ueberspringen ('skipped'). Rueckgabe: geklappt?
-        async function decideUpdate(decision) {
-            const result = await window.electronAPI.decideUpdate(pendingUpdateInfo.approval.version, decision);
-            if (!result.success) {
-                showUpdateError(result.error);
-                return false;
-            }
-            pendingUpdateInfo.approval = result.data;
-            renderUpdateApproval();
-            return true;
-        }
-
-        async function skipUpdate() {
-            showUpdateError('');
-            if (!isApprovalPending() || !await decideUpdate('skipped')) return;
-            document.getElementById('updateAvailableModal').classList.add('hidden');
-            document.getElementById('headerUpdateBtn').classList.add('hidden');
-            showToast('Update übersprungen. In den Einstellungen unter „Update-Quelle“ kannst du es weiterhin freigeben.', 8000);
         }
 
         function showUpdateAvailableModal() {
@@ -5768,22 +5698,11 @@
                 changelogBox.classList.add('hidden');
             }
 
-            // Pflichtupdate: blockierend (kein "Später") oder mit Frist (Hinweis + "Später").
+            // Pflichtupdate: blockierend, kein "Später".
             const mandatory = pendingUpdateInfo.mandatory;
             const laterBtn = document.getElementById('updateLaterBtn');
             const mandatoryText = document.getElementById('updateMandatoryText');
-            const approval = pendingUpdateInfo.approval;
-            document.getElementById('updateAvailableTitle').textContent = approval ? 'Update braucht deine Freigabe' : 'Update verfügbar';
-            document.getElementById('updateSkipBtn').classList.toggle('hidden', !approval || approval.state === 'skipped');
-            if (approval) {
-                laterBtn.classList.remove('hidden');
-                mandatoryText.textContent = (approval.state === 'approved'
-                    ? `Freigegeben${approvalDecidedText(approval)}. Sobald die neue Version auf einem PC gestartet ist, wird sie für alle Pflicht.`
-                    : 'Dieses Update bringt große Änderungen mit. Gibst du es frei, wird zuerst dieser PC aktualisiert. Startet die neue Version hier, wird sie für alle Pflicht.')
-                    + (approval.state === 'skipped' ? '' : '\n\nÜberspringst du es, bleiben auch kleinere Updates aus, bis das nächste große Update oder ein Pflichtupdate kommt.');
-                mandatoryText.style.whiteSpace = 'pre-line';
-                mandatoryText.className = 'text-xs text-center font-medium rounded p-2 mb-4 bg-amber-50 text-amber-800 border border-amber-200';
-            } else if (mandatory && mandatory.blocking) {
+            if (mandatory) {
                 laterBtn.classList.add('hidden');
                 mandatoryText.textContent = pendingUpdateInfo.forced
                     ? `Pflichtupdate: Mindestens Version ${pendingUpdateInfo.newVersion} ist erforderlich. Das Update muss installiert werden, bevor du weiterarbeiten kannst.`
@@ -5793,10 +5712,7 @@
                 }
                 mandatoryText.style.whiteSpace = 'pre-line';
                 mandatoryText.className = 'text-xs text-center font-medium rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200';
-            } else if (mandatory) {
-                laterBtn.classList.remove('hidden');
-                mandatoryText.textContent = `Pflichtupdate: Spätestens bis ${new Date(mandatory.deadline).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} Uhr installieren. Danach lässt sich die App nur noch mit dem Update nutzen.`;
-                mandatoryText.className = 'text-xs text-center font-medium rounded p-2 mb-4 bg-amber-50 text-amber-800 border border-amber-200';
+                mandatoryText.style.overflowWrap = 'anywhere'; // lange Adresse in der Fehlermeldung
             } else {
                 laterBtn.classList.remove('hidden');
                 mandatoryText.classList.add('hidden');
@@ -5844,10 +5760,7 @@
             document.getElementById('updateUnsavedBox').classList.toggle('hidden', unsaved.length === 0);
             document.getElementById('updateUnsavedText').textContent = unsaved.length
                 ? `Nicht gespeichert: ${unsaved.join(', ')}. Ohne Speichern gehen diese Änderungen beim Update verloren.` : '';
-            const approve = isApprovalPending() && pendingUpdateInfo.approval.state !== 'approved';
-            installBtn.textContent = approve
-                ? (unsaved.length ? 'Ohne Speichern freigeben' : 'Freigeben und installieren')
-                : (unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren');
+            installBtn.textContent = unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren';
             installBtn.className = 'flex-1 py-2 rounded transition font-medium ' + (unsaved.length
                 ? 'bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-indigo-600 text-white hover:bg-indigo-700');
         }
@@ -5975,8 +5888,6 @@
 
         function closeUpdateAvailableModal() {
             document.getElementById('updateAvailableModal').classList.add('hidden');
-            // Freigabe: springt ohnehin nie von selbst auf, der Knopf bleibt, wie er ist.
-            if (isApprovalPending()) return;
             // Ab jetzt nicht mehr von selbst zeigen, aber jederzeit ueber den
             // Header-Button erreichbar.
             updateReminderDeferred = true;
@@ -6002,11 +5913,6 @@
             document.getElementById('updateSaveFirstBtn').disabled = true;
             updateInstallRunning = true;
             btn.disabled = true;
-            document.getElementById('updateSkipBtn').disabled = true;
-            if (isApprovalPending() && pendingUpdateInfo.approval.state !== 'approved' && !await decideUpdate('approved')) {
-                endUpdateInstall();
-                return;
-            }
             btn.textContent = pendingUpdateInfo && (pendingUpdateInfo.kind === 'runtime' || pendingUpdateInfo.source === 'github')
                 ? 'Wird vorbereitet, bitte warten...'
                 : 'Wird installiert...';
@@ -6023,10 +5929,9 @@
 
         // Installation nicht gestartet: Knoepfe und Text wieder auf den aktuellen Stand
         function endUpdateInstall() {
-            ['installUpdateBtn', 'updateSaveFirstBtn', 'updateSkipBtn'].forEach(id => { document.getElementById(id).disabled = false; });
+            ['installUpdateBtn', 'updateSaveFirstBtn'].forEach(id => { document.getElementById(id).disabled = false; });
             updateInstallRunning = false;
-            if (isApprovalPending()) showUpdateAvailableModal();
-            else refreshUpdateUnsavedState();
+            refreshUpdateUnsavedState();
         }
 
         // ==========================================
@@ -6864,7 +6769,6 @@
             // Admin Level schaltet auch die Schreibrechte frei (siehe canWrite).
             applyWriteAccessUI();
             loadLatestActivity(); // Master-Schritte im "Zuletzt geändert" ein-/ausblenden
-            checkForUpdate(); // ein Update mit Admin-Freigabe sehen nur Admins
             // Zeit-Buttons an den Arbeitsschritten zeigen mit Admin Level die
             // Gesamtzeit aller Nutzer statt der eigenen (siehe renderList).
             if (timeTrackingEnabled) refreshAdminTotalTimesCache().then(renderList);

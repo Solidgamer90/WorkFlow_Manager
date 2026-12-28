@@ -90,22 +90,8 @@ Nutzer auf Installieren klickt. Läuft eine App auf der neuen Version, trägt si
 Mindestversion in die Datenbank ein. Alle anderen Instanzen mit demselben
 Konfigurationsordner sperren sich dann und müssen ebenfalls aktualisieren.
 
-**Update mit Admin-Freigabe (GitHub):** Große Updates können so veröffentlicht werden, dass
-nur Admins den Knopf „Update“ in der Kopfzeile sehen. Im Fenster entscheiden sie:
-
-- **Freigeben und installieren:** Zuerst wird der PC des Admins aktualisiert. Startet die neue
-  Version dort, ist sie für alle anderen Pflicht.
-- **Später:** Der Knopf bleibt stehen.
-- **Überspringen:** Das gilt für alle Admins. Bis zum nächsten großen Update oder Pflichtupdate
-  kommen auch keine kleineren Updates. In der Karte „Update-Quelle“ lässt es sich weiterhin
-  freigeben.
-
-Wird eine nicht freigegebene Version von Hand installiert, startet sie erst, wenn ein Admin
-zustimmt. Beim Netzlaufwerk gibt es diese Entscheidung nicht: Dort ist ein solches Update
-Pflicht, sobald die Dateien im Ordner `update` liegen.
-
-Welche Versionen Pflicht waren oder eine Freigabe brauchen, steht in `update-kinds.json`
-(gesetzt mit `node tools/set-update-kind.js normal|pflicht|freigabe` vor dem Build).
+Welche Versionen Pflicht waren, steht in `update-kinds.json` (gesetzt mit
+`node tools/set-update-kind.js normal|pflicht` vor dem Build).
 
 Hat jemand ungespeicherte Änderungen, bietet das Update-Fenster „Erst speichern“ an.
 Die Daten (Datenbanken, `config.json`, `local-settings.json`) liegen außerhalb des
@@ -174,7 +160,7 @@ die `Key.txt` sicher und nicht im Datenordner.
 ```
 npm run test:account-rights
 npm run test:update
-npm run test:update-approval
+npm run test:update-kinds
 npm run test:master-slave
 npm run test:time-bookings
 npm run test:field-labels

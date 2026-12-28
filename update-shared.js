@@ -92,28 +92,11 @@ function isValidFileEntry(entry) {
  *   { plan: null, reason }            - nichts zu tun / noch nicht vollstaendig kopiert
  *   { plan: null, reason, problem }   - Manifest fehlerhaft (Publisher-Fehler), wird geloggt
  */
-// Pflichtupdate: { graceDays, publishedAt } oder null. graceDays = Frist in Tagen
-// fuer bereits laufende Instanzen (0 = sofort). Ohne gueltiges publishedAt gilt
-// die Frist als abgelaufen (fail-safe: Pflicht wird nie versehentlich aufgeweicht).
+// Ist das Manifest selbst als Pflichtupdate veroeffentlicht? Pflicht gilt immer
+// sofort. Aeltere Programme erwarten dafuer ein Objekt ("mandatory": {...}).
 function readMandatory(manifest) {
     const m = manifest && manifest.mandatory;
-    if (!m || typeof m !== 'object') return null;
-    const graceDays = Number.isInteger(m.graceDays) && m.graceDays >= 0 ? Math.min(m.graceDays, 30) : 0;
-    const published = Date.parse(manifest.publishedAt);
-    return { graceDays, publishedAt: Number.isNaN(published) ? null : published };
-}
-
-// Entscheidet fuer EINE laufende Instanz, ob ein Pflichtupdate jetzt blockiert.
-// Die Frist gilt nur, wenn die Instanz schon VOR der Veroeffentlichung lief;
-// nach der Veroeffentlichung gestartete Instanzen muessen sofort aktualisieren.
-// Rueckgabe: null (kein Pflichtupdate) oder { blocking, deadline }.
-function evaluateMandatory(mandatory, appStartedAt, now) {
-    if (!mandatory) return null;
-    const { graceDays, publishedAt } = mandatory;
-    const deadline = publishedAt === null ? null : publishedAt + graceDays * 24 * 60 * 60 * 1000;
-    const runningBeforePublish = publishedAt !== null && appStartedAt < publishedAt;
-    const inGrace = runningBeforePublish && graceDays > 0 && now < deadline;
-    return { blocking: !inGrace, deadline: inGrace ? deadline : null };
+    return !!m && typeof m === 'object';
 }
 
 // ---------- GitHub-Quelle: Signatur, Release-Tags, Mindestversion ----------
@@ -150,14 +133,13 @@ function isBelowMinVersion(installedVersion, minVersion) {
     return compareVersions(installedVersion, minVersion) === -1;
 }
 
-// ---------- Arten von Updates: normal, Pflicht, Admin-Freigabe ----------
+// ---------- Arten von Updates: normal oder Pflicht ----------
 // update-kinds.json (in der App) und "kinds" im Manifest nennen ALLE Versionen,
-// die als Pflicht bzw. mit Admin-Freigabe veroeffentlicht wurden. Eine spaetere
-// kleine Version enthaelt auch deren Aenderungen und darf sie deshalb nicht an
-// der Freigabe vorbei verteilen.
+// die als Pflicht veroeffentlicht wurden. Eine spaetere kleine Version enthaelt
+// auch deren Aenderungen und ist fuer aeltere Programme deshalb ebenfalls Pflicht.
 function readKinds(source) {
     const list = value => (Array.isArray(value) ? value : []).filter(v => typeof v === 'string' && parseVersion(v));
-    return { pflicht: list(source && source.pflicht), freigabe: list(source && source.freigabe) };
+    return { pflicht: list(source && source.pflicht) };
 }
 
 // Hoechste Version aus der Liste mit from < v <= to, sonst null.
@@ -167,28 +149,10 @@ function highestBetween(versions, from, to) {
         .reduce((best, v) => (best === null || compareVersions(v, best) === 1 ? v : best), null);
 }
 
-// Was steckt zwischen der Version "from" und dem Update "to"?
-// { mandatory: true, approval: null }     ein Pflichtupdate (schlaegt eine aeltere Freigabe)
-// { mandatory: false, approval: '4.5.0' } braucht die Freigabe dieser Version
-// { mandatory: false, approval: null }    normales Update
-function evaluateKinds(kinds, from, to) {
-    const { pflicht, freigabe } = readKinds(kinds);
-    const forced = highestBetween(pflicht, from, to);
-    const approval = highestBetween(freigabe, from, to);
-    if (forced && (!approval || compareVersions(forced, approval) !== -1)) return { mandatory: true, approval: null };
-    return { mandatory: false, approval };
-}
-
-// Hoechste als Pflicht veroeffentlichte Version, die im Manifest steckt, sonst null.
-function highestMandatory(manifest) {
-    return highestBetween(readKinds(manifest && manifest.kinds).pflicht, '0.0.0', manifest && manifest.version);
-}
-
 // Mindestversion, die eine App der Version "running" eintragen darf: die hoechste
-// als Pflicht oder mit Freigabe VEROEFFENTLICHTE Version, die in ihr steckt.
+// als Pflicht VEROEFFENTLICHTE Version, die in ihr steckt.
 function minVersionFor(manifest, running) {
-    const { pflicht, freigabe } = readKinds(manifest && manifest.kinds);
-    const versions = [...pflicht, ...freigabe];
+    const versions = readKinds(manifest && manifest.kinds).pflicht;
     if (readMandatory(manifest) && parseVersion(manifest.version)) versions.push(manifest.version);
     return highestBetween(versions.filter(v => compareVersions(v, manifest.version) !== 1), '0.0.0', running);
 }
@@ -249,15 +213,12 @@ function evaluateManifest(manifest, ctx) {
         }
     }
 
-    // Eine eigene Angabe als Pflicht geht immer vor. Auf dem Netzlaufwerk ist das
-    // Kopieren der Dateien schon die Freigabe, dort gilt es fuer alle als Pflicht.
-    // Beim grossen Paket (neue Programmbasis) kann erst die neueste Version ein Pflichtupdate
-    // enthalten - dann ist auch der Zwischenschritt Pflicht.
-    const kinds = evaluateKinds(manifest.kinds, ctx.installedVersion, version);
-    const target = evaluateKinds(manifest.kinds, ctx.installedVersion, manifest.version);
+    // Eine eigene Angabe als Pflicht geht immer vor. Sonst ist das Update Pflicht,
+    // wenn zwischen der installierten und der neuesten Version eine Pflichtversion liegt.
+    // Das gilt auch fuer den Zwischenschritt mit dem grossen Paket (neue Programmbasis).
     let mandatory = readMandatory(manifest);
-    if (!mandatory && (kinds.mandatory || target.mandatory || (kinds.approval && !ctx.remoteFiles))) {
-        mandatory = readMandatory({ mandatory: { graceDays: 0 }, publishedAt: manifest.publishedAt });
+    if (!mandatory && highestBetween(readKinds(manifest.kinds).pflicht, ctx.installedVersion, manifest.version)) {
+        mandatory = true;
     }
 
     return {
@@ -271,9 +232,7 @@ function evaluateManifest(manifest, ctx) {
             runtimeKey: manifest.runtimeKey,
             releaseTag,
             changelog: truncateChangelog(manifest.changelog),
-            mandatory,
-            // Version, deren Admin-Freigabe noetig ist, sonst null
-            approval: mandatory ? null : kinds.approval
+            mandatory
         }
     };
 }
@@ -470,11 +429,8 @@ function buildRuntimeSwapBatch({ items, initialWaitSeconds = 5, retries = 15 }) 
 module.exports = {
     MANIFEST_SCHEMA,
     readMandatory,
-    evaluateMandatory,
     readKinds,
-    evaluateKinds,
     minVersionFor,
-    highestMandatory,
     CHANGELOG_MAX_CHARS,
     truncateChangelog,
     PRESERVED_INSTALL_ITEMS,

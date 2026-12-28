@@ -6,16 +6,15 @@
  * Voraussetzung: vorher einmal "npm run build" ausfuehren.
  *
  * Verwendung:
- *   node publish-update.js [Zielordner] [--runtime] [--legacy] [--mandatory[=Tage]] [--github [--gesperrt]]
+ *   node publish-update.js [Zielordner] [--runtime] [--legacy] [--github [--gesperrt]]
  *
  *   Zielordner  optional, Standard: "update-package" im Projektordner
  *   --runtime   GROSSES Update: zusaetzlich den kompletten Programmordner
  *               (Electron/Chromium, native Module) als Zip verpacken.
  *               Noetig, sobald sich Electron, das SQLCipher-Modul oder
  *               "runtimeRevision" in package.json aendert.
- *   --mandatory Pflichtupdate mit Frist (--mandatory=Tage). Die ART des Updates (normal,
- *               Pflicht, Admin-Freigabe) steht in update-kinds.json und wird VOR dem
- *               Build mit "node tools/set-update-kind.js" festgelegt.
+ *   Die ART des Updates (normal oder Pflicht) steht in update-kinds.json und wird
+ *   VOR dem Build mit "node tools/set-update-kind.js" festgelegt.
  *   --github    Zusaetzlich fuer die Update-Quelle GitHub: manifest.json signieren
  *               (manifest.sig) und als GitHub-Release v<version> veroeffentlichen
  *               (benoetigt die GitHub-CLI "gh", angemeldet, und den privaten
@@ -45,7 +44,7 @@ const shared = require('./update-shared');
 
 // ---------- Argumente ----------
 const args = process.argv.slice(2);
-const KNOWN_FLAGS = ['--runtime', '--legacy', '--mandatory', '--github', '--gesperrt'];
+const KNOWN_FLAGS = ['--runtime', '--legacy', '--github', '--gesperrt'];
 const flagName = a => a.split('=')[0];
 const unknownFlags = args.filter(a => a.startsWith('--') && !KNOWN_FLAGS.includes(flagName(a)));
 if (unknownFlags.length > 0) {
@@ -56,17 +55,6 @@ const wantLegacyFlag = args.includes('--legacy');
 const wantGithub = args.includes('--github');
 const wantLocked = args.includes('--gesperrt');
 if (wantLocked && !wantGithub) fail('--gesperrt geht nur zusammen mit --github.');
-// --mandatory=<Tage>  Pflichtupdate mit Frist (1-30 Tage) fuer bereits laufende Instanzen;
-//                     neu gestartete Instanzen muessen immer sofort aktualisieren.
-const mandatoryArg = args.find(a => flagName(a) === '--mandatory');
-let mandatoryGraceDays = null;
-if (mandatoryArg !== undefined) {
-    const raw = mandatoryArg.includes('=') ? mandatoryArg.split('=')[1] : '0';
-    mandatoryGraceDays = Number(raw);
-    if (!/^\d+$/.test(raw) || mandatoryGraceDays > 30) {
-        fail('--mandatory erwartet eine ganze Zahl von 0 bis 30 (Tage), z.B. --mandatory=3. Ohne Zahl gilt das Update sofort als Pflicht.');
-    }
-}
 const positional = args.filter(a => !a.startsWith('--'));
 const targetDir = path.resolve(positional[0] || path.join(__dirname, 'update-package'));
 
@@ -112,16 +100,10 @@ function writeFileAtomic(target, contentOrSourcePath, isCopy) {
 const packageJson = JSON.parse(fs.readFileSync(path.join(__dirname, 'package.json'), 'utf-8'));
 const version = String(packageJson.version || '').trim();
 if (!shared.parseVersion(version)) fail('Ungültige oder fehlende Versionsnummer in package.json: ' + version);
-// Art des Updates: steckt auch in der gebauten App (Pruefung beim Start), deshalb
+// Art des Updates: wird vor dem Build festgelegt und mit committet, deshalb
 // kommt sie aus der Datei und nicht aus einer Option.
 const kinds = shared.readKinds(JSON.parse(fs.readFileSync(path.join(__dirname, 'update-kinds.json'), 'utf-8')));
 const isMandatory = kinds.pflicht.includes(version);
-const needsApproval = kinds.freigabe.includes(version);
-if (isMandatory && needsApproval) fail(`Version ${version} steht in update-kinds.json als Pflicht UND mit Freigabe.`);
-if (mandatoryArg !== undefined && !isMandatory) {
-    fail(`Version ${version} ist nicht als Pflichtupdate eingetragen. Bitte "node tools/set-update-kind.js pflicht" ausführen und neu bauen.`);
-}
-if (isMandatory && mandatoryGraceDays === null) mandatoryGraceDays = 0;
 if (wantRuntime && wantLegacyFlag) {
     fail('--runtime und --legacy schliessen sich aus: Die Dateien für ältere Clients (version.txt/app.asar) dürfen nie zu einer neuen Programmbasis gehören, sonst starten diese Clients nicht mehr.');
 }
@@ -140,7 +122,7 @@ if (sourceStat.size <= 0) fail('Die gebaute app.asar ist leer - Veröffentlichun
 // alten Build (Endlos-Update). MUSS mit "build.files" in der package.json
 // uebereinstimmen - jede Datei, die in die app.asar gebaut wird, gehoert hier hinein.
 const buildInputs = [
-    'package.json', 'main.js', 'preload.js', 'startup-preload.js', 'db.js', 'userRights.js', 'trash.js', 'measurementExport.js', 'chatNotice.js', 'closeGuard.js', 'notice-preload.js', 'notice.html', 'update-shared.js', 'update-github.js', 'update-public-key.js', 'update-kinds.json', 'build-info.json',
+    'package.json', 'main.js', 'preload.js', 'startup-preload.js', 'db.js', 'userRights.js', 'trash.js', 'measurementExport.js', 'chatNotice.js', 'closeGuard.js', 'notice-preload.js', 'notice.html', 'update-shared.js', 'update-github.js', 'update-unzip.js', 'update-public-key.js', 'update-kinds.json', 'build-info.json',
     'startup.html', 'icons.js', 'tailwind-local.css', 'workflow-manager.html', 'logo.png', 'logo-header.png', 'icon.ico',
     'LICENSE', 'THIRD-PARTY-NOTICES.txt'
 ];
@@ -207,9 +189,9 @@ if (previous) {
             + 'Erhöhe zuerst die Version in package.json und baue die App erneut.');
     }
     // Fehlt ein frueherer Eintrag (z.B. update-kinds.json nicht committet), wuerde
-    // diese Version die Aenderungen eines uebersprungenen Updates ungefragt verteilen.
+    // ein Programm unter dieser Pflichtversion das Update nur noch als normales sehen.
     const before = shared.readKinds(previous.kinds);
-    const lost = ['pflicht', 'freigabe'].flatMap(kind => before[kind].filter(v => v !== version && !kinds[kind].includes(v)).map(v => `${v} (${kind})`));
+    const lost = before.pflicht.filter(v => v !== version && !kinds.pflicht.includes(v));
     if (lost.length > 0) {
         fail('In update-kinds.json fehlen Versionen, die schon veröffentlicht wurden: ' + lost.join(', ') + '\nBitte wieder eintragen und neu bauen.');
     }
@@ -319,7 +301,8 @@ const manifest = {
 if (runtimeEntry) manifest.runtime = runtimeEntry;
 if (legacy) manifest.legacy = legacy;
 manifest.kinds = kinds;
-if (mandatoryGraceDays !== null) manifest.mandatory = { graceDays: mandatoryGraceDays };
+// graceDays bleibt fuer Programme bis 4.5.0 im Manifest (0 = sofort)
+if (isMandatory) manifest.mandatory = { graceDays: 0 };
 manifest.publishedAt = new Date().toISOString();
 writeFileAtomic(manifestPath, JSON.stringify(manifest, null, 2));
 
@@ -392,7 +375,7 @@ for (const name of fs.readdirSync(updateDir)) {
 // ---------- Zusammenfassung ----------
 console.log('');
 console.log(`Update-Paket für Version ${version} erstellt (${wantRuntime ? 'GROSSES Update mit Runtime-Paket' : 'kleines Update (nur app.asar)'}).`);
-console.log('Art: ' + (isMandatory ? 'PFLICHTUPDATE' : needsApproval ? 'ADMIN-FREIGABE (ein Admin entscheidet, ob es installiert wird)' : 'normales Update'));
+console.log('Art: ' + (isMandatory ? 'PFLICHTUPDATE' : 'normales Update'));
 console.log('Ordner: ' + updateDir);
 console.log('Programmbasis: ' + runtimeKey);
 console.log(notes ? 'Änderungstext aus "update-notes.txt" ist enthalten.' : 'Kein Änderungstext (keine "update-notes.txt" gefunden).');

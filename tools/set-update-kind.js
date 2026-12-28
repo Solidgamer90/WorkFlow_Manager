@@ -4,10 +4,9 @@
  *
  *   node tools/set-update-kind.js normal     Nutzer koennen es verschieben
  *   node tools/set-update-kind.js pflicht    sofort fuer alle
- *   node tools/set-update-kind.js freigabe   erst wenn ein Admin zustimmt, dann fuer alle Pflicht
  *
  * update-kinds.json danach mit committen: Spaetere Versionen brauchen auch die
- * frueheren Eintraege (siehe evaluateKinds in update-shared.js).
+ * frueheren Eintraege (siehe readKinds in update-shared.js).
  */
 const fs = require('fs');
 const path = require('path');
@@ -15,18 +14,16 @@ const shared = require('../update-shared');
 
 function setKind(source, version, kind) {
     const kinds = shared.readKinds(source);
-    for (const name of ['pflicht', 'freigabe']) {
-        kinds[name] = kinds[name].filter(v => v !== version);
-        if (name === kind) kinds[name].push(version);
-        kinds[name].sort(shared.compareVersions);
-    }
+    kinds.pflicht = kinds.pflicht.filter(v => v !== version);
+    if (kind === 'pflicht') kinds.pflicht.push(version);
+    kinds.pflicht.sort(shared.compareVersions);
     return kinds;
 }
 
 if (require.main === module) {
     const kind = process.argv[2];
-    if (!['normal', 'pflicht', 'freigabe'].includes(kind)) {
-        console.error('Verwendung: node tools/set-update-kind.js normal|pflicht|freigabe');
+    if (!['normal', 'pflicht'].includes(kind)) {
+        console.error('Verwendung: node tools/set-update-kind.js normal|pflicht');
         process.exit(1);
     }
     const version = require('../package.json').version;

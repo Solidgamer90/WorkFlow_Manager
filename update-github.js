@@ -45,16 +45,6 @@ function createGithubSource({ fetchFn, publicKey, fsImpl, repositoryUrl }) {
     // Liefern { manifest, manifestBytes } oder werfen einen Error mit lesbarer Meldung.
     const fetchLatestManifest = () => fetchManifest(`${base}/releases/latest/download`);
 
-    // Manifest einer bestimmten Version (fuer Programme unter der Mindestversion,
-    // solange die neueste Version noch auf die Admin-Freigabe wartet).
-    async function fetchManifestOf(version) {
-        const tag = shared.releaseTagFor(version);
-        if (!shared.isSafeReleaseTag(tag)) throw new Error('Ungültiger Release-Tag: ' + tag);
-        const result = await fetchManifest(`${base}/releases/download/${tag}`);
-        if (result.manifest.version !== version) throw new Error(`Das Release ${tag} enthält die Version ${result.manifest.version}.`);
-        return result;
-    }
-
     async function fetchManifest(folderUrl) {
         let manifestBytes;
         let signature;
@@ -123,7 +113,7 @@ function createGithubSource({ fetchFn, publicKey, fsImpl, repositoryUrl }) {
         }
     }
 
-    return { fetchLatestManifest, fetchManifestOf, downloadAsset, repositoryUrl: base };
+    return { fetchLatestManifest, downloadAsset, repositoryUrl: base };
 }
 
 module.exports = { createGithubSource, DEFAULT_REPOSITORY_URL };

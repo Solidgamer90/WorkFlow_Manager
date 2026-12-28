@@ -75,18 +75,6 @@ async function expectReject(promise, pattern, label) {
     const { manifest } = await source.fetchLatestManifest();
     assert.strictEqual(manifest.version, '9.9.9');
 
-    // Manifest einer bestimmten Version: eigene Signatur, richtige Version
-    const older = Buffer.from(JSON.stringify(makeManifest({ version: '9.9.8' })));
-    state.files['v9.9.8/manifest.json'] = older;
-    state.files['v9.9.8/manifest.sig'] = Buffer.from(shared.signBytes(older, privatePem));
-    state.files['v9.9.7/manifest.json'] = older;
-    state.files['v9.9.7/manifest.sig'] = state.files['v9.9.8/manifest.sig'];
-    assert.strictEqual((await source.fetchManifestOf('9.9.8')).manifest.version, '9.9.8');
-    await expectReject(source.fetchManifestOf('9.9.7'), /enthält die Version 9.9.8/, 'falsche Version');
-    await expectReject(source.fetchManifestOf('9.9.6'), /nicht erreichbar/, 'kein Release');
-    await expectReject(source.fetchManifestOf('../x'), /Release-Tag/, 'ungueltiger Tag');
-    state.files['v9.9.8/manifest.sig'] = Buffer.from('kaputt');
-    await expectReject(source.fetchManifestOf('9.9.8'), /Signatur/, 'Signatur der einzelnen Version');
 
     publish(makeManifest(), { sign: false });
     await expectReject(source.fetchLatestManifest(), /Signatur/, 'ungueltige Signatur');

@@ -1,3 +1,11 @@
+Version 4.5.1
+
+Geändert:
+- Updates gibt es nur noch als „Normal“ oder „Pflicht“, die Admin-Freigabe entfällt.
+- Ein Pflichtupdate gilt immer sofort, eine Frist in Tagen gibt es nicht mehr.
+
+----------------------------------------
+
 Version 4.5.0
 
 Neu:

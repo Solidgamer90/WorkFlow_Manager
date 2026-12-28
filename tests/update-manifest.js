@@ -122,57 +122,27 @@ assert.notStrictEqual(KEY_OLD, shared.makeRuntimeKey({ electron: '43.2.0', sqlit
 assert.notStrictEqual(KEY_OLD, shared.makeRuntimeKey({ electron: '43.2.0', sqlite: '12.11.1', revision: 2 }));
 assert.strictEqual(KEY_OLD, shared.makeRuntimeKey({ electron: '43.2.0', sqlite: '12.11.1', revision: undefined }), 'fehlende Revision = 1');
 
-// 11. Pflichtupdate: ohne Angabe null; mit Angabe Frist + Veroeffentlichungszeit; ungueltige Werte werden sicher behandelt.
+// 11. Pflichtupdate: gilt immer sofort, eine Frist aus alten Manifesten zaehlt nicht.
 {
     const plain = evaluate(manifest({ runtimeKey: KEY_OLD }), KEY_OLD, '3.32.0').plan;
-    assert.strictEqual(plain.mandatory, null);
-    const iso = '2026-10-22T08:00:00.000Z';
-    const withGrace = evaluate(manifest({ runtimeKey: KEY_OLD, mandatory: { graceDays: 3 }, publishedAt: iso }), KEY_OLD, '3.32.0').plan;
-    assert.deepStrictEqual(withGrace.mandatory, { graceDays: 3, publishedAt: Date.parse(iso) });
-    assert.deepStrictEqual(shared.readMandatory({ mandatory: { graceDays: -1 }, publishedAt: iso }), { graceDays: 0, publishedAt: Date.parse(iso) });
-    assert.deepStrictEqual(shared.readMandatory({ mandatory: { graceDays: 999 }, publishedAt: iso }).graceDays, 30);
-    assert.strictEqual(shared.readMandatory({ mandatory: { graceDays: 2 } }).publishedAt, null, 'ohne publishedAt keine Frist');
+    assert.strictEqual(plain.mandatory, false);
+    const old = evaluate(manifest({ runtimeKey: KEY_OLD, mandatory: { graceDays: 3 } }), KEY_OLD, '3.32.0').plan;
+    assert.strictEqual(old.mandatory, true);
 }
 
-// 11b. Arten: Freigabe und Pflicht wirken auch in spaeteren kleinen Versionen weiter.
+// 11b. Pflichtversionen wirken auch in spaeteren kleinen Versionen weiter.
 {
-    const kinds = { pflicht: ['4.4.0', '4.10.0', 'x', 5], freigabe: ['4.5.0', '4.9.0', '5.0.0'] };
-    const ev = (from, to) => { const r = shared.evaluateKinds(kinds, from, to); return r.mandatory ? 'pflicht' : r.approval; };
-    assert.deepStrictEqual([ev('4.4.0', '4.4.9'), ev('4.4.0', '4.5.0'), ev('4.4.0', '4.9.3'), ev('4.5.0', '4.8.0'), ev('4.4.0', '4.10.1'), ev('4.4.0', '5.0.1'), ev('4.3.0', '4.4.0')],
-        [null, '4.5.0', '4.9.0', null, 'pflicht', '5.0.0', 'pflicht']);
-    assert.deepStrictEqual([undefined, null, {}, { freigabe: '4.5.0' }].map(k => shared.evaluateKinds(k, '4.0.0', '9.0.0').approval), [null, null, null, null], 'aeltere Manifeste');
+    const kinds = { pflicht: ['4.4.0', '4.10.0', 'x', 5] };
+    assert.deepStrictEqual(shared.readKinds(kinds), { pflicht: ['4.4.0', '4.10.0'] });
+    assert.deepStrictEqual(shared.readKinds({ pflicht: [], freigabe: ['4.5.0'] }), { pflicht: [] }, 'alte Angabe wird uebergangen');
 
-    // GitHub: wartet auf die Freigabe. Netzlaufwerk: Das Kopieren ist die Freigabe, also Pflicht.
-    const m = manifest({ kinds: { pflicht: [], freigabe: ['4.0.0'] }, runtimeKey: KEY_NEW });
-    const plan = remoteFiles => shared.evaluateManifest(m, { runningKey: KEY_NEW, installedVersion: '3.32.0', getFileSize, remoteFiles }).plan;
-    assert.deepStrictEqual([plan(true).approval, plan(true).mandatory], ['4.0.0', null]);
-    assert.deepStrictEqual([plan(false).approval, plan(false).mandatory.graceDays], [null, 0]);
-    // Die grosse Datei gehoert zu 4.0.0, die Freigabe erst zu 4.0.1: dafuer ist noch keine noetig
-    const older = shared.evaluateManifest(manifest({ kinds: { freigabe: ['4.0.1'] } }), { runningKey: KEY_OLD, installedVersion: '3.32.0', getFileSize, remoteFiles: true }).plan;
-    assert.deepStrictEqual([older.version, older.approval], ['4.0.0', null]);
-    assert.strictEqual(shared.minVersionFor({ version: '4.9.1', kinds }, '4.9.1'), '4.9.0');
+    const m = manifest({ kinds: { pflicht: ['4.0.0'] }, runtimeKey: KEY_NEW });
+    const mandatory = (installedVersion, remoteFiles) => shared.evaluateManifest(m, { runningKey: KEY_NEW, installedVersion, getFileSize, remoteFiles }).plan.mandatory;
+    assert.deepStrictEqual([mandatory('3.32.0', true), mandatory('3.32.0', false), mandatory('4.0.0', true)], [true, true, false]);
+    assert.strictEqual(shared.minVersionFor({ version: '4.10.1', kinds }, '4.10.1'), '4.10.0');
     assert.strictEqual(shared.minVersionFor({ version: '4.4.2', kinds }, '4.5.0'), '4.4.0', 'nur Veroeffentlichtes');
     assert.strictEqual(shared.minVersionFor({ version: '4.3.0', mandatory: { graceDays: 0 } }, '4.3.0'), '4.3.0', 'Manifest ohne Arten');
     assert.strictEqual(shared.minVersionFor({ version: '4.3.0', mandatory: { graceDays: 0 } }, '4.2.0'), null);
-}
-
-// 12. Pflichtupdate-Entscheidung je Instanz (Frist nur fuer bereits laufende Instanzen).
-{
-    const DAY = 24 * 60 * 60 * 1000;
-    const pub = Date.parse('2026-10-22T08:00:00.000Z');
-    const ev = (graceDays, startedAt, now, publishedAt = pub) => shared.evaluateMandatory({ graceDays, publishedAt }, startedAt, now);
-    assert.strictEqual(shared.evaluateMandatory(null, 0, 0), null, 'kein Pflichtupdate');
-    // Laufende Instanz, innerhalb der Frist: nicht blockierend, Deadline = pub + 3 Tage
-    assert.deepStrictEqual(ev(3, pub - DAY, pub + DAY), { blocking: false, deadline: pub + 3 * DAY });
-    // Laufende Instanz, Frist exakt abgelaufen bzw. danach: blockierend
-    assert.strictEqual(ev(3, pub - DAY, pub + 3 * DAY).blocking, true);
-    assert.strictEqual(ev(3, pub - DAY, pub + 4 * DAY).blocking, true);
-    // Neu gestartete Instanz (nach Veroeffentlichung): sofort blockierend, trotz Frist
-    assert.deepStrictEqual(ev(3, pub + 1000, pub + 2000), { blocking: true, deadline: null });
-    // Frist 0 = sofort, auch fuer laufende Instanzen
-    assert.strictEqual(ev(0, pub - DAY, pub + 1).blocking, true);
-    // Ohne Veroeffentlichungszeit: fail-safe blockierend
-    assert.strictEqual(ev(3, pub - DAY, pub, null).blocking, true);
 }
 
 // Update-Notes: bei mehr als 4000 Zeichen fallen ganze aeltere Versionsbloecke
