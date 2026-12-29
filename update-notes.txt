@@ -1,3 +1,13 @@
+Version 4.5.4
+
+Neu:
+- Status-Optionen: Der Master Status Verlauf lässt sich für Nutzer ohne Teamleitung oder Admin Level ausblenden.
+
+Geändert:
+- Status-Optionen: Die Texte der Master-Einstellungen sind einheitlicher.
+
+----------------------------------------
+
 Version 4.5.3
 
 Geändert:

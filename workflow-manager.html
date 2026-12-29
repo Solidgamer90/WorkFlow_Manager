@@ -1419,21 +1419,28 @@
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
                     <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master Status ändern nur mit Teamleitung / Admin Level</span>
+                    <span class="text-sm text-gray-700">Master Status nur mit Teamleitung / Admin Level ändern</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
                        title="Ohne aktives Admin Level oder Teamleitung fehlen Master-Arbeitsschritte in Liste, Kanban und Verlauf, so bleiben nur Slaves und normale Schritte übrig. Ausdruck und PDF enthalten sie weiterhin. Gilt für alle Nutzer.">
                     <input type="checkbox" id="admin_hide_master_entries" onchange="toggleHideMasterEntries()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master-Arbeitsschritte anzeigen nur mit Teamleitung / Admin Level</span>
+                    <span class="text-sm text-gray-700">Master Arbeitsschritte nur mit Teamleitung / Admin Level anzeigen</span>
+                </label>
+
+                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
+                       title="Ohne aktives Admin Level oder Teamleitung fehlt im Fenster &quot;Verlauf&quot; der Reiter &quot;Master Status Verlauf&quot;. Statuswechsel von Master-Arbeitsschritten erscheinen dann auch unter &quot;Alle Änderungen&quot; und &quot;Zuletzt geändert&quot; nicht. Gilt für alle Nutzer.">
+                    <input type="checkbox" id="admin_hide_master_history" onchange="toggleHideMasterHistory()"
+                           class="w-4 h-4 accent-purple-600 cursor-pointer">
+                    <span class="text-sm text-gray-700">Master Status Verlauf nur für Teamleitung / Admin Level anzeigen</span>
                 </label>
 
                 <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
                        title="Zeigt neben &quot;Verlauf&quot; den Button &quot;Master Status&quot; (nur mit aktivem Admin Level oder Teamleitung). Er öffnet eine Liste über alle Datensätze: Master-Arbeitsschritte im Master-Ziel-Status sowie Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot;. Gilt für alle Nutzer.">
                     <input type="checkbox" id="admin_master_status_window_enabled" onchange="toggleMasterStatusWindowEnabled()"
                            class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master Status anzeigen</span>
+                    <span class="text-sm text-gray-700">Fenster „Master Status“ aktivieren</span>
                 </label>
 
                 <div id="statusOptionsList" class="flex flex-col gap-2 mb-4" style="max-width: 48rem;">
@@ -2370,7 +2377,7 @@
                     </button>
                 </div>
                 <p class="text-xs text-gray-400 mt-1">Status-Änderungen, Titel- und Textänderungen, Anhänge sowie Stammdaten-Änderungen über alle Kennungen hinweg, neueste zuerst. Klick auf eine Zeile öffnet den zugehörigen Datensatz und - bei Änderungen an einem Arbeitsschritt - direkt diesen Arbeitsschritt.</p>
-                <div class="flex gap-2 mt-3">
+                <div id="globalActivityTabs" class="flex gap-2 mt-3">
                     <button id="globalActivityTabAll" onclick="setGlobalActivityTab('all')" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Alle Änderungen</button>
                     <button id="globalActivityTabMaster" onclick="setGlobalActivityTab('master')" class="text-xs font-medium px-3 py-1.5 rounded-full border transition">Master Status Verlauf</button>
                 </div>
@@ -5983,6 +5990,7 @@
             masterStatusRequiresAdmin = result.masterStatusRequiresAdmin === true;
             document.getElementById('admin_master_status_requires_admin').checked = masterStatusRequiresAdmin;
             applyHideMasterEntries(result.hideMasterEntries);
+            applyHideMasterHistory(result.hideMasterHistory);
             masterStatusWindowEnabled = result.masterStatusWindowEnabled !== false;
             document.getElementById('admin_master_status_window_enabled').checked = masterStatusWindowEnabled;
             syncMasterStatusButton();
@@ -6028,6 +6036,20 @@
             showToast(checkbox.checked
                 ? 'Master-Arbeitsschritte sind nur noch mit Admin Level oder Teamleitung sichtbar.'
                 : 'Master-Arbeitsschritte sind wieder für alle sichtbar.');
+        }
+
+        async function toggleHideMasterHistory() {
+            const checkbox = document.getElementById('admin_hide_master_history');
+            const result = await window.electronAPI.setHideMasterHistory(checkbox.checked);
+            if (!result.success) {
+                showToast('Konnte Einstellung nicht speichern.');
+                checkbox.checked = !checkbox.checked;
+                return;
+            }
+            applyHideMasterHistory(checkbox.checked);
+            showToast(checkbox.checked
+                ? 'Master Status Verlauf ist nur noch mit Admin Level oder Teamleitung sichtbar.'
+                : 'Master Status Verlauf ist wieder für alle sichtbar.');
         }
 
         async function toggleMasterStatusRequiresAdmin() {
@@ -6690,6 +6712,30 @@
             if (result && result.success) applyHideMasterEntries(result.hideMasterEntries);
         }
 
+        let hideMasterHistory = false; // zentral in der Datenbank: Master Status Verlauf nur mit Admin Level / Teamleitung
+
+        // Die Zeilen selbst laesst main.js weg (getHistoryFilter), hier geht es nur
+        // um die Reiter: Ohne "Master Status Verlauf" bliebe ein einzelner uebrig.
+        function syncGlobalActivityTabs() {
+            const hidden = hideMasterHistory && !isAdminLevelActive;
+            document.getElementById('globalActivityTabs').classList.toggle('hidden', hidden);
+            if (hidden && globalActivityTab === 'master') setGlobalActivityTab('all');
+        }
+
+        function applyHideMasterHistory(value) {
+            if (typeof value !== 'boolean') return; // gerade nicht lesbar - Stand behalten
+            document.getElementById('admin_hide_master_history').checked = value;
+            if (value === hideMasterHistory) return;
+            hideMasterHistory = value;
+            syncGlobalActivityTabs();
+            loadLatestActivity();
+        }
+
+        async function refreshHideMasterHistory() {
+            const result = await window.electronAPI.getHideMasterHistory();
+            if (result && result.success) applyHideMasterHistory(result.hideMasterHistory);
+        }
+
         function isMasterStatusLocked(entry) {
             return !!entry && entry.role === 'master' && masterStatusRequiresAdmin && !isAdminLevelActive;
         }
@@ -6889,6 +6935,7 @@
             applyLeadAccountUI();
             syncMyTimesWithAdminLevel();
             syncMasterStatusButton();
+            syncGlobalActivityTabs();
             // Welche Felder Admin Level benötigen, ist jetzt im Admin Bereich frei
             // konfigurierbar (siehe stammdatenFieldSettings) statt fest einprogrammiert.
             // Ist die Einstellung für ein Feld ausnahmsweise noch nicht geladen
@@ -8539,6 +8586,7 @@
         }
 
         async function openGlobalActivityModal() {
+            await refreshHideMasterHistory(); // auch ohne geladenen Datensatz aktuell
             const result = await window.electronAPI.db.getGlobalActivity();
             if (!result.success) {
                 showToast(result.error);
@@ -8574,6 +8622,7 @@
                 stopGlobalActivityPolling(); // Sicherheitsnetz, falls doch mal ohne close() geschlossen
                 return;
             }
+            await refreshHideMasterHistory();
 
             const result = await window.electronAPI.db.getGlobalActivity();
             if (!result.success) return; // stiller Fehlschlag - naechster Poll versucht's erneut
@@ -9917,6 +9966,7 @@
                 await refreshMasterStatusPermission();
                 await refreshMasterStatusWindowEnabled();
                 await refreshHideMasterEntries();
+                await refreshHideMasterHistory();
                 await refreshStammdatenFieldSettingsLive();
                 await refreshStatusOptionsLive();
             } catch (err) {

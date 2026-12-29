@@ -188,7 +188,7 @@ app.whenReady().then(async () => {
         assert.equal((await handlers['time:getTotalForEntries']({}, [10])).data.rows[0].total_minutes, 85);
         // Slave-Zeitsumme an automatischen Master-Meldungen nur mit Admin Level.
         vm.runInContext(main.match(/async function stripSlaveMinutesUnlessAdmin\([\s\S]*?\n\}/)[0], context);
-        context.isMasterHiddenInHistory = async () => false;
+        context.getHistoryFilter = async () => ({});
         for (const channel of ['getGlobalActivity', 'getStatusHistory', 'getLatestActivityForBarcode']) {
             vm.runInContext(main.match(new RegExp(`ipcMain.handle\\('db:${channel}'[\\s\\S]*?\\n\\}\\);`))[0], context);
         }

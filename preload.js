@@ -16,6 +16,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     getMasterStatusRequiresAdmin: () => ipcRenderer.invoke('config:getMasterStatusRequiresAdmin'),
     setHideMasterEntries: (hide) => ipcRenderer.invoke('config:setHideMasterEntries', hide),
     getHideMasterEntries: () => ipcRenderer.invoke('config:getHideMasterEntries'),
+    setHideMasterHistory: (hide) => ipcRenderer.invoke('config:setHideMasterHistory', hide),
+    getHideMasterHistory: () => ipcRenderer.invoke('config:getHideMasterHistory'),
     setMasterStatusWindowEnabled: (enabled) => ipcRenderer.invoke('config:setMasterStatusWindowEnabled', enabled),
     getMasterStatusWindowEnabled: () => ipcRenderer.invoke('config:getMasterStatusWindowEnabled'),
     setBackupEnabled: (enabled) => ipcRenderer.invoke('config:setBackupEnabled', enabled),

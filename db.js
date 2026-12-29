@@ -1810,16 +1810,18 @@ function getStatusHistory(db, entryId) {
 // Liefert die zuletzt protokollierte Aenderung UEBER ALLE Arbeitsschritte
 // eines Barcodes hinweg (Status/Titel/Text/Anhaenge) - fuer die "Zuletzt
 // geaendert"-Anzeige oberhalb der Arbeitsschritt-Liste auf der Startseite.
-function getLatestActivityForBarcode(db, barcode, { hideMaster = false } = {}) {
+// hideMaster/hideMasterStatus: siehe getGlobalActivity.
+function getLatestActivityForBarcode(db, barcode, { hideMaster = false, hideMasterStatus = false } = {}) {
     return withRetry(() => {
         return db.prepare(`
             SELECT sh.*, e.title AS entry_title
             FROM status_history sh
             JOIN entries e ON e.id = sh.entry_id
             WHERE e.barcode = ? AND NOT (? = 1 AND e.role IS 'master')
+                AND NOT (? = 1 AND sh.field_name = 'Status' AND (e.role IS 'master' OR sh.entry_role IS 'master'))
             ORDER BY sh.id DESC
             LIMIT 1
-        `).get(barcode, hideMaster ? 1 : 0) || null;
+        `).get(barcode, hideMaster ? 1 : 0, hideMasterStatus ? 1 : 0) || null;
     }, `getLatestActivityForBarcode(${barcode})`);
 }
 
@@ -2352,7 +2354,9 @@ function attachMasterHistoryMinutes(db, rows) {
     });
 }
 
-function getGlobalActivity(db, limit = 300, { hideMaster = false } = {}) {
+// hideMaster: alle Zeilen heutiger Master weglassen. hideMasterStatus: nur die
+// Statuswechsel von Mastern (heutige und solche, die es beim Wechsel waren).
+function getGlobalActivity(db, limit = 300, { hideMaster = false, hideMasterStatus = false } = {}) {
     return withRetry(() => {
         const rows = db.prepare(`
             SELECT * FROM (
@@ -2380,6 +2384,7 @@ function getGlobalActivity(db, limit = 300, { hideMaster = false } = {}) {
                 JOIN datasets d ON d.barcode = e.barcode
                 WHERE sh.field_name IN ('Status', 'Anhang hinzugefügt', 'Anhang gelöscht', 'Titel', 'Text', 'Sollzeit')
                     AND NOT (? = 1 AND e.role IS 'master')
+                    AND NOT (? = 1 AND sh.field_name = 'Status' AND (e.role IS 'master' OR sh.entry_role IS 'master'))
 
                 UNION ALL
 
@@ -2407,7 +2412,7 @@ function getGlobalActivity(db, limit = 300, { hideMaster = false } = {}) {
             )
             ORDER BY changed_at DESC
             LIMIT ?
-        `).all(hideMaster ? 1 : 0, limit);
+        `).all(hideMaster ? 1 : 0, hideMasterStatus ? 1 : 0, limit);
         attachMasterHistoryMinutes(db, rows);
         return rows;
     }, 'getGlobalActivity');
@@ -2790,6 +2795,21 @@ function setHideMasterEntries(db, hide) {
             ON CONFLICT(key) DO UPDATE SET value = excluded.value
         `).run(hide ? '1' : '0');
     }, 'setHideMasterEntries');
+}
+
+// "Master Status Verlauf nur fuer Teamleitung / Admin Level anzeigen" (seit 4.5.4), Standard aus.
+function getHideMasterHistory(db) {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'hide_master_history'").get();
+    return !!row && row.value === '1';
+}
+
+function setHideMasterHistory(db, hide) {
+    return withRetry(() => {
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('hide_master_history', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(hide ? '1' : '0');
+    }, 'setHideMasterHistory');
 }
 
 // ==========================================
@@ -3698,6 +3718,8 @@ module.exports = {
     setReportSettings,
     getHideMasterEntries,
     setHideMasterEntries,
+    getHideMasterHistory,
+    setHideMasterHistory,
     getDetailFields,
     parseMeasurements,
     normalizeMeasurements,

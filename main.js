@@ -2028,6 +2028,7 @@ ipcMain.handle('config:get', () => {
         barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
         reportSettings: readReportSettingsForUi(),
         hideMasterEntries: readHideMasterEntries(),
+        hideMasterHistory: readHideMasterHistory(),
         // Update-Quelle: 'folder' (Netzlaufwerk) oder 'github' - aus der Datenbank, nicht aus config.json
         updateSource: getUpdateSource()
     };
@@ -2744,6 +2745,32 @@ function readHideMasterEntries() {
 ipcMain.handle('config:getHideMasterEntries', () => {
     const hideMasterEntries = readHideMasterEntries();
     return { success: hideMasterEntries !== null, hideMasterEntries };
+});
+
+// Master Status Verlauf nur mit Admin Level oder Teamleitung (seit 4.5.4). Liegt
+// in der Datenbank, gefiltert wird in getHistoryFilter().
+ipcMain.handle('config:setHideMasterHistory', async (event, hide) => {
+    try {
+        await requireAdminSession();
+        await dbFunctions.setHideMasterHistory(db, !!hide);
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err && err.message ? err.message : String(err) };
+    }
+});
+
+// null = Datenbank gerade nicht lesbar, siehe readHideMasterEntries().
+function readHideMasterHistory() {
+    try {
+        return db ? dbFunctions.getHideMasterHistory(db) : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+ipcMain.handle('config:getHideMasterHistory', () => {
+    const hideMasterHistory = readHideMasterHistory();
+    return { success: hideMasterHistory !== null, hideMasterHistory };
 });
 
 // Fenster "Master Status" fuer alle Nutzer ein-/ausschalten (seit 3.45.0).
@@ -3469,9 +3496,13 @@ async function stripSlaveMinutesUnlessAdmin(rows) {
     return Array.isArray(rows) ? rows.map(strip) : strip(rows);
 }
 
-// "Master-Schritte nur fuer Admins und Teamleitung anzeigen" gilt auch fuer den Verlauf.
-async function isMasterHiddenInHistory() {
-    return readHideMasterEntries() === true && !await hasElevatedSession().catch(() => false);
+// Was "Verlauf" und "Zuletzt geaendert" ohne Admin Level und Teamleitung weglassen:
+// alle Zeilen von Mastern (hideMaster) und/oder nur deren Statuswechsel (hideMasterStatus).
+async function getHistoryFilter() {
+    const hideMaster = readHideMasterEntries() === true;
+    const hideMasterStatus = readHideMasterHistory() === true;
+    if ((!hideMaster && !hideMasterStatus) || await hasElevatedSession().catch(() => false)) return {};
+    return { hideMaster, hideMasterStatus };
 }
 
 ipcMain.handle('db:getStatusHistory', (event, entryId) => {
@@ -3502,7 +3533,7 @@ ipcMain.handle('db:getStammdatenHistory', (event, barcode) => {
 
 ipcMain.handle('db:getLatestActivityForBarcode', (event, barcode) => {
     return safeDbCall(async () => stripSlaveMinutesUnlessAdmin(
-        await dbFunctions.getLatestActivityForBarcode(db, barcode, { hideMaster: await isMasterHiddenInHistory() })));
+        await dbFunctions.getLatestActivityForBarcode(db, barcode, await getHistoryFilter())));
 });
 
 ipcMain.handle('db:addStammdatenHistory', (event, payload) => {
@@ -3704,7 +3735,7 @@ ipcMain.handle('db:getGlobalActivity', () => {
         // Die Slave-Zeitsumme an automatischen Master-Meldungen enthaelt Zeiten
         // ALLER Nutzer - wie die uebrigen Gesamtzeiten nur mit aktivem Admin
         // Level. Ohne Admin Level wird sie hier entfernt, nicht erst im Renderer.
-        return stripSlaveMinutesUnlessAdmin(await dbFunctions.getGlobalActivity(db, undefined, { hideMaster: await isMasterHiddenInHistory() }));
+        return stripSlaveMinutesUnlessAdmin(await dbFunctions.getGlobalActivity(db, undefined, await getHistoryFilter()));
     });
 });
 
