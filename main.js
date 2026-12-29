@@ -1097,6 +1097,8 @@ async function setupBrandNewFolderWithFirstAccount() {
 async function migrateExistingInstallationToAccounts() {
     const key = await prepareDatabaseEncryption();
     if (!key) return false;
+    databaseKey = key;
+    if (!(await updateBeforeOpeningDatabases())) return false;
 
     // Race: ein anderer PC koennte accounts.sqlite zwischenzeitlich bereits
     // angelegt haben - dann ganz normal einloggen statt erneut zu migrieren.
@@ -1723,10 +1725,17 @@ async function initializeApp() {
         if (!currentConfig) {
             currentConfig = loadConfig({ allowCreate: false });
         }
+        if (!(await updateBeforeOpeningDatabases())) {
+            app.quit();
+            return;
+        }
         await setStartupStatus('Datenbanken werden geöffnet …');
+        // USERS.sqlite zuerst: Die Mindestversion steht dann schon fest, bevor die
+        // Hauptdatenbank angepasst wird.
+        usersDb = dbFunctions.initUsersDatabase(USERS_DB_PATH, databaseKey);
+        await syncMinVersion(readPublishedManifest());
         db = dbFunctions.initDatabase(DB_PATH, databaseKey);
         chatDb = dbFunctions.initChatDatabase(CHAT_DB_PATH, databaseKey);
-        usersDb = dbFunctions.initUsersDatabase(USERS_DB_PATH, databaseKey);
         await initializeAccountRights();
         if (offerAdminPasswordSetup) await promptAdminPasswordSetup();
     } catch (err) {
@@ -1758,9 +1767,9 @@ async function initializeApp() {
     // Instanz laenger als einen Tag durchgehend geoeffnet bleibt.
     setInterval(runBackupCheck, BACKUP_CHECK_INTERVAL_MS);
 
-    // Update-Quelle GitHub: einmal beim Start (auch Pflichtupdates), danach stuendlich.
-    // Ist die Quelle der Ordner, passiert hier nichts.
-    refreshGithubIfEnabled();
+    // Update-Quelle GitHub: beim Start (meist schon in updateBeforeOpeningDatabases
+    // geschehen), danach stuendlich. Ist die Quelle der Ordner, passiert hier nichts.
+    if (!githubUpdate.manifest) refreshGithubIfEnabled();
     setInterval(refreshGithubIfEnabled, GITHUB_UPDATE_CHECK_INTERVAL_MS);
 
     await setStartupStatus('WorkFlow Manager wird gestartet …');
@@ -1826,10 +1835,12 @@ app.on('before-quit', () => {
 // Datei-Handle von better-sqlite3 dauerhaft ungueltig machen kann, selbst
 // nachdem das Netzlaufwerk laengst wieder erreichbar ist - ohne aktives
 // Neu-Oeffnen wuerde die App sonst bis zum manuellen Neustart fehlerhaft bleiben.
-function tryReopenDb() {
+// migrate = false: Dieses Programm liegt unter der Mindestversion und darf den Aufbau
+// der Datenbanken nicht mehr anfassen, Offenes laesst sich aber noch speichern.
+function tryReopenDb(migrate) {
     try {
         try { if (db) db.close(); } catch (e) { /* alte Verbindung ignorieren */ }
-        db = dbFunctions.initDatabase(DB_PATH, databaseKey);
+        db = dbFunctions.initDatabase(DB_PATH, databaseKey, { migrate });
         return true;
     } catch (e) {
         console.error('[DB] Neuverbindung fehlgeschlagen:', e.message);
@@ -1837,10 +1848,10 @@ function tryReopenDb() {
     }
 }
 
-function tryReopenChatDb() {
+function tryReopenChatDb(migrate) {
     try {
         try { if (chatDb) chatDb.close(); } catch (e) { /* alte Verbindung ignorieren */ }
-        chatDb = dbFunctions.initChatDatabase(CHAT_DB_PATH, databaseKey);
+        chatDb = dbFunctions.initChatDatabase(CHAT_DB_PATH, databaseKey, { migrate });
         return true;
     } catch (e) {
         console.error('[Chat-DB] Neuverbindung fehlgeschlagen:', e.message);
@@ -1848,10 +1859,10 @@ function tryReopenChatDb() {
     }
 }
 
-function tryReopenUsersDb() {
+function tryReopenUsersDb(migrate) {
     try {
         try { if (usersDb) usersDb.close(); } catch (e) { /* alte Verbindung ignorieren */ }
-        usersDb = dbFunctions.initUsersDatabase(USERS_DB_PATH, databaseKey);
+        usersDb = dbFunctions.initUsersDatabase(USERS_DB_PATH, databaseKey, { migrate });
         return true;
     } catch (e) {
         console.error('[Anmeldeliste-DB] Neuverbindung fehlgeschlagen:', e.message);
@@ -1885,10 +1896,13 @@ function reconnectDatabases() {
     if (reconnectInProgress) return reconnectInProgress; // schon jemand am Neuverbinden - einfach mitwarten
 
     reconnectInProgress = Promise.resolve()
-        .then(() => {
-            const dbOk = tryReopenDb();
-            const chatOk = tryReopenChatDb();
-            const usersOk = tryReopenUsersDb();
+        .then(async () => {
+            // Waehrend der Unterbrechung koennen andere PCs aktualisiert haben.
+            const minVersion = await readMinAppVersionFromFile();
+            const migrate = !updateShared.isBelowMinVersion(app.getVersion(), minVersion);
+            const dbOk = tryReopenDb(migrate);
+            const chatOk = tryReopenChatDb(migrate);
+            const usersOk = tryReopenUsersDb(migrate);
             const accountsOk = tryReopenAccountsDb();
             // safeDbCall() wiederholt danach genau die urspruengliche Aktion.
             // Deshalb reicht es hier, wenn mindestens eine Verbindung wieder
@@ -5566,9 +5580,11 @@ let updateInstallInProgress = false;
 // neuesten Release geholt und im Speicher gehalten. update:checkStatus (vom
 // Renderer jede Minute aufgerufen) liest nur diesen Stand - kein Netzzugriff
 // pro Minute. Eine Pflichtsperre ueber die Datenbank (min_app_version) greift
-// dadurch trotzdem binnen einer Minute (siehe checkGithubStatus).
+// dadurch trotzdem binnen einer Minute (siehe checkUpdateStatus).
 const GITHUB_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const GITHUB_FIRST_CHECK_WAIT_MS = 10 * 1000;
+// Kuerzer vor dem Oeffnen der Datenbanken: Ohne Internet soll der Start nicht haengen.
+const STARTUP_UPDATE_WAIT_MS = 5 * 1000;
 const UPDATE_SOURCE_REREAD_MS = 5 * 60 * 1000;
 
 const githubUpdate = {
@@ -5633,13 +5649,17 @@ function refreshGithubManifest() {
     return githubUpdate.promise;
 }
 
-// GitHub-Modus: Steckt in DIESER App ein Pflichtupdate, traegt sie dessen Version
+// Steckt in DIESER App ein veroeffentlichtes Pflichtupdate, traegt sie dessen Version
 // als Mindestversion in die Datenbank ein. Aeltere Apps sehen das beim naechsten
-// Pruefen und sperren sich (siehe checkGithubStatus). Der Wert steigt nur, nie sinkt er.
+// Pruefen und sperren sich (siehe checkUpdateStatus). Der Wert steigt nur, nie sinkt er.
 async function syncMinVersion(manifest) {
+    if (!app.isPackaged || !usersDb) return;
     const version = updateShared.minVersionFor(manifest, app.getVersion());
-    if (!usersDb || !version) return;
+    if (!version) return;
     try {
+        // Der Ordner wird jede Minute geprueft - nicht jedes Mal zum Schreiben sperren.
+        const current = dbFunctions.getMinAppVersion(usersDb);
+        if (current && updateShared.compareVersions(version, current) !== 1) return;
         if (await dbFunctions.raiseMinAppVersion(usersDb, version)) {
             console.log('[Update] Mindestversion auf ' + version + ' angehoben.');
         }
@@ -5653,12 +5673,78 @@ function refreshGithubIfEnabled() {
     refreshGithubManifest();
 }
 
+// Zuletzt gelesene Mindestversion. Gilt auch, solange USERS.sqlite nicht offen ist.
+let knownMinVersion = null;
+
 function readMinAppVersion() {
     try {
-        return usersDb ? dbFunctions.getMinAppVersion(usersDb) : null;
+        if (usersDb) knownMinVersion = dbFunctions.getMinAppVersion(usersDb);
+    } catch (err) { /* letzten bekannten Stand behalten */ }
+    return knownMinVersion;
+}
+
+// Oeffnet eine Datenbank nur kurz zum Lesen, ohne ihren Aufbau anzufassen.
+// null, wenn es die Datei oder die Tabelle nicht gibt: Das darf niemanden aussperren.
+async function peekDatabase(dbPath, read) {
+    try {
+        return fs.existsSync(dbPath) ? await dbFunctions.withExistingDatabase(dbPath, databaseKey, read) : null;
     } catch (err) {
         return null;
     }
+}
+
+async function readMinAppVersionFromFile() {
+    knownMinVersion = await peekDatabase(USERS_DB_PATH, handle => dbFunctions.getMinAppVersion(handle)) || knownMinVersion;
+    return knownMinVersion;
+}
+
+// Beim Start, VOR dem Oeffnen der Datenbanken: Ein Pflichtupdate kommt sofort. Bis
+// dahin wird nichts migriert, gesichert oder aufgeraeumt.
+// Rueckgabe: true = normal weiter starten, false = Programm beenden.
+async function updateBeforeOpeningDatabases() {
+    if (!app.isPackaged) return true;
+    await setStartupStatus('Es wird nach Updates gesucht …');
+    // Das Startfenster ist bei automatischer Anmeldung unsichtbar.
+    const showTimer = setTimeout(ensureStartupWindowVisible, 1500);
+    let status;
+    try {
+        cachedUpdateSource = await peekDatabase(DB_PATH, handle => userRights.getUpdateSource(handle)) || userRights.DEFAULT_UPDATE_SOURCE;
+        status = await checkUpdateStatus(STARTUP_UPDATE_WAIT_MS);
+    } catch (err) {
+        console.warn('[Update] Prüfung vor dem Start nicht möglich:', err.message);
+        return true;
+    } finally {
+        clearTimeout(showTimer);
+    }
+
+    let error = getLastUpdateFailure();
+    while (status.available && status.mandatory) {
+        const missing = status.unavailableReason;
+        const { response } = await showStartupMessageBox({
+            type: 'warning',
+            title: 'Pflichtupdate',
+            message: missing
+                ? `Mindestens Version ${status.newVersion} ist erforderlich (installiert: ${status.currentVersion}).`
+                : `Version ${status.newVersion} muss installiert werden, bevor du weiterarbeiten kannst (installiert: ${status.currentVersion}).`,
+            detail: missing ? 'Das Update kann gerade nicht abgerufen werden. Bitte später erneut versuchen oder den Admin fragen.' : status.changelog,
+            error: missing || error,
+            buttons: [missing ? 'Erneut versuchen' : 'Jetzt installieren', 'Beenden'],
+            defaultId: 0,
+            cancelId: 1
+        });
+        if (response !== 0) return false;
+        error = '';
+        if (!missing) {
+            await setStartupStatus('Update wird vorbereitet …', 'Das kann einen Moment dauern. Das Programm startet danach neu.');
+            const result = await runUpdateInstall();
+            if (result.success) return false;
+            error = result.error;
+        } else {
+            await setStartupStatus('Es wird nach Updates gesucht …');
+        }
+        status = await checkUpdateStatus();
+    }
+    return true;
 }
 
 // Alles, was NICHT in der app.asar steckt: Electron-Version, SQLCipher-Modul und
@@ -5744,7 +5830,7 @@ function readManifestPlan(paths) {
         }
     });
     if (result.plan) result.plan.filePath = path.join(paths.updateDir, result.plan.file);
-    return result;
+    return { ...result, manifest };
 }
 
 // Ermittelt, was diese Installation aktuell installieren kann.
@@ -5758,6 +5844,13 @@ function readUpdatePlan() {
     } catch (err) {
         return { plan: null, reason: 'Der Update-Ordner ist nicht sicher lesbar: ' + err.message, problem: true };
     }
+}
+
+// Manifest der eingestellten Quelle oder null, wenn es keins (oder nur ein fehlerhaftes) gibt.
+function readPublishedManifest() {
+    if (getUpdateSource() === 'github') return githubUpdate.manifest;
+    const { manifest, problem } = readUpdatePlan();
+    return manifest && !problem ? manifest : null;
 }
 
 function readGithubPlan() {
@@ -5821,30 +5914,35 @@ ipcMain.handle('app:getThirdPartyNotices', () => {
     return [readText('LICENSE'), readText('THIRD-PARTY-NOTICES.txt')].filter(Boolean).join(separator);
 });
 
-// GitHub-Modus: Stand aus dem Speicher (siehe refreshGithubManifest) plus
+// Stand der Quelle (GitHub: aus dem Speicher, siehe refreshGithubManifest) plus
 // Mindestversion aus der Datenbank. Ist die eigene Version kleiner als die
-// Mindestversion, ist das Update zwingend - auch wenn GitHub gerade nicht
-// erreichbar ist (dann meldet das Fenster, was fehlt).
-async function checkGithubStatus() {
+// Mindestversion, ist das Update zwingend - auch wenn es gerade nicht abrufbar
+// ist (dann meldet das Fenster, was fehlt).
+async function checkUpdateStatus(firstCheckWaitMs = GITHUB_FIRST_CHECK_WAIT_MS) {
+    const github = getUpdateSource() === 'github';
     // Beim allerersten Aufruf nach dem Start kurz auf die Erstpruefung warten,
     // damit ein Pflichtupdate sofort beim Start erkannt wird.
-    if (!githubUpdate.attempted) {
-        await Promise.race([refreshGithubManifest(), delayMs(GITHUB_FIRST_CHECK_WAIT_MS)]);
+    if (github && !githubUpdate.attempted) {
+        await Promise.race([refreshGithubManifest(), delayMs(firstCheckWaitMs)]);
     }
+    // Bei GitHub geschieht das gleich nach dem Abruf (refreshGithubManifest).
+    if (!github) await syncMinVersion(readPublishedManifest());
 
-    const minVersion = readMinAppVersion();
+    // Beim Start erst NACH dem Warten lesen: Waehrenddessen kann ein anderer PC aktualisiert haben.
+    const minVersion = usersDb ? readMinAppVersion() : await readMinAppVersionFromFile();
     const forced = updateShared.isBelowMinVersion(app.getVersion(), minVersion);
-    let { plan, reason, problem } = readGithubPlan();
+    let { plan, reason, problem } = readUpdatePlan();
     // Gesperrt, aber das gemerkte Manifest (bis zu eine Stunde alt) kennt das
     // Pflichtupdate noch nicht: sofort neu holen statt "nicht abrufbar" zu melden.
-    if (forced && (!plan || updateShared.isBelowMinVersion(plan.version, minVersion))) {
+    if (github && forced && (!plan || updateShared.isBelowMinVersion(plan.version, minVersion))) {
         await Promise.race([refreshGithubManifest(), delayMs(GITHUB_FIRST_CHECK_WAIT_MS)]);
-        ({ plan, reason, problem } = readGithubPlan());
+        ({ plan, reason, problem } = readUpdatePlan());
     }
 
     if (!plan && !forced) {
+        // Ein dauerhaft fehlerhaftes Manifest würde sonst jede Minute dieselbe Zeile loggen.
         if (problem && reason !== lastLoggedUpdateProblem) {
-            console.warn('[Update/GitHub] ' + reason);
+            console.warn('[Update] ' + reason);
             lastLoggedUpdateProblem = reason;
         }
         return { available: false };
@@ -5853,26 +5951,27 @@ async function checkGithubStatus() {
 
     return {
         available: true,
-        source: 'github',
+        source: github ? 'github' : 'folder',
         kind: plan ? plan.kind : 'asar',
         newVersion: plan ? plan.version : minVersion,
         currentVersion: app.getVersion(),
         changelog: plan ? plan.changelog : '',
-        mandatory: forced || plan.mandatory,
+        mandatory: forced || !!plan.mandatory,
         forced,
-        // Pflicht, aber das Paket ist gerade nicht abrufbar (GitHub nicht erreichbar).
-        unavailableReason: plan ? '' : (githubUpdate.error || reason || '')
+        // Pflicht, aber das Paket ist gerade nicht abrufbar (z.B. GitHub nicht erreichbar).
+        unavailableReason: plan ? '' : ((github && githubUpdate.error) || reason || 'Unbekannter Grund')
     };
 }
 
 // Meldung zum letzten, gescheiterten Austausch ('' = keiner). Wird einmal pro
 // Programmstart ermittelt und vom Renderer im Update-Fenster angezeigt.
 let lastUpdateFailure = null;
-ipcMain.handle('update:getLastFailure', () => {
+function getLastUpdateFailure() {
     if (!app.isPackaged) return '';
     if (lastUpdateFailure === null) lastUpdateFailure = readLastUpdateFailure();
     return lastUpdateFailure;
-});
+}
+ipcMain.handle('update:getLastFailure', () => getLastUpdateFailure());
 
 ipcMain.handle('update:checkStatus', async () => {
     // Auto-Update ergibt nur im gepackten Zustand Sinn (im Entwicklungsmodus
@@ -5880,27 +5979,7 @@ ipcMain.handle('update:checkStatus', async () => {
     if (!app.isPackaged) {
         return { available: false };
     }
-    if (getUpdateSource() === 'github') return checkGithubStatus();
-
-    const { plan, reason, problem } = readUpdatePlan();
-    if (!plan) {
-        // Ein dauerhaft fehlerhaftes Manifest würde sonst jede Minute dieselbe Zeile loggen.
-        if (problem && reason !== lastLoggedUpdateProblem) {
-            console.warn('[Update] ' + reason);
-            lastLoggedUpdateProblem = reason;
-        }
-        return { available: false };
-    }
-    lastLoggedUpdateProblem = '';
-
-    return {
-        available: true,
-        kind: plan.kind,
-        newVersion: plan.version,
-        currentVersion: app.getVersion(),
-        changelog: plan.changelog,
-        mandatory: !!plan.mandatory
-    };
+    return checkUpdateStatus();
 });
 
 // Kopiert eine Update-Datei vom (evtl. instabilen) Netzlaufwerk lokal - mit
@@ -5950,9 +6029,9 @@ async function copyUpdateFileWithRetry(sourcePath, destPath, expected) {
                 return { success: true, sha256: destHash };
             }
 
-            lastError = new Error(
-                `Kopierte Datei konnte nicht verifiziert werden (erwartet: ${sourceSize} Bytes/${wantedHash}, Kopie: ${destSize} Bytes/${destHash}).`
-            );
+            // Die genauen Werte helfen nur bei der Fehlersuche, nicht dem Nutzer.
+            console.warn(`[Update] Prüfsumme falsch (erwartet: ${sourceSize} Bytes/${wantedHash}, Kopie: ${destSize} Bytes/${destHash}).`);
+            lastError = new Error('Die Update-Datei ist beschädigt oder unvollständig (Prüfsumme stimmt nicht).');
         } catch (err) {
             lastError = err;
         }
@@ -6286,7 +6365,7 @@ async function installUpdate() {
     return plan.kind === 'runtime' ? installRuntimeUpdate(plan) : installAsarUpdate(plan);
 }
 
-ipcMain.handle('update:install', async () => {
+async function runUpdateInstall() {
     if (!app.isPackaged) {
         return { success: false, error: 'Updates sind nur in der gebauten App möglich.' };
     }
@@ -6316,4 +6395,5 @@ ipcMain.handle('update:install', async () => {
         console.error('[Update-Installation fehlgeschlagen]', err);
         return { success: false, error: 'Update konnte nicht installiert werden: ' + err.message };
     }
-});
+}
+ipcMain.handle('update:install', () => runUpdateInstall());

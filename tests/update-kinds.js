@@ -30,8 +30,9 @@ function sliceFunction(name) {
 }
 const source = [
     main.match(/\nconst githubUpdate = \{[\s\S]*?\n\};/)[0].replace('const', 'var'),
-    ...['refreshGithubManifest', 'syncMinVersion', 'readMinAppVersion', 'readGithubPlan', 'evaluateGithubManifest',
-        'checkGithubStatus', 'installGithubUpdate'].map(sliceFunction)
+    'var knownMinVersion = null;',
+    ...['refreshGithubManifest', 'syncMinVersion', 'readMinAppVersion', 'readUpdatePlan', 'readGithubPlan', 'evaluateGithubManifest',
+        'checkUpdateStatus', 'installGithubUpdate'].map(sliceFunction)
 ].join('\n');
 
 const RUNTIME = updateShared.makeRuntimeKey({ electron: '43.2.0', sqlite: '12.11.1', revision: 5 });
@@ -52,7 +53,7 @@ function createWorld(name) {
         const install = async plan => { installed.push(plan.version); return { success: true }; };
         const context = vm.createContext({
             console: { warn() {}, log() {}, error() {} }, Date, Promise, fs, os, path, process: { pid: process.pid + Math.floor(Math.random() * 1e6) },
-            app: { getVersion: () => version }, updateShared, dbFunctions, usersDb,
+            app: { isPackaged: true, getVersion: () => version }, getUpdateSource: () => 'github', updateShared, dbFunctions, usersDb,
             lastLoggedUpdateProblem: '', GITHUB_FIRST_CHECK_WAIT_MS: 2000, delayMs: wait,
             getRunningRuntimeKey: () => runtime, removeQuietly: p => fs.rmSync(p, { recursive: true, force: true }),
             getGithubSource: () => ({ fetchLatestManifest: async () => ({ manifest: world.latest }), downloadAsset: async () => {} }),
@@ -63,7 +64,7 @@ function createWorld(name) {
             // Stand nach der naechsten stuendlichen Abfrage: [Version, blockiert?] oder null
             async status() {
                 await context.refreshGithubManifest();
-                const s = await context.checkGithubStatus();
+                const s = await context.checkUpdateStatus();
                 return s.available ? [s.newVersion, s.mandatory] : null;
             },
             install: () => context.installGithubUpdate() };
@@ -130,6 +131,12 @@ async function testUi() {
         $('headerUpdateBtn').click(); $('installUpdateBtn').click(); await new Promise(r => setTimeout(r, 200));
         o.fehler = [calls.length, $('updateErrorText').textContent, $('installUpdateBtn').disabled, state().knoepfe];
         upd = { ...upd, mandatory: true }; await checkForUpdate(); o.pflicht = state();
+        const texts = () => ['updateAvailableTitle', 'updateAvailableText', 'updateMandatoryText'].map(id => $(id).textContent).join('|');
+        upd = { ...upd, forced: true, unavailableReason: 'Ordner leer' }; await checkForUpdate();
+        o.fehlt = [state().knoepfe, texts(), vis('updateRestartHint')];
+        $('installUpdateBtn').click(); await new Promise(r => setTimeout(r, 200)); o.nochmal = [calls.length, state().knoepfe, $('installUpdateBtn').disabled];
+        upd = { ...upd, unavailableReason: '' }; $('installUpdateBtn').click(); await new Promise(r => setTimeout(r, 200));
+        o.wiederDa = [calls.length, state().knoepfe, texts(), vis('updateRestartHint')];
         upd = { available: false }; await checkForUpdate(); o.weg = state().pille;
         return o;
     })()`);
@@ -137,6 +144,11 @@ async function testUi() {
     assert.deepEqual([r.spaeter.fenster, r.spaeter.pille], [false, true]);
     assert.deepEqual(r.fehler, [1, 'Kein Platz', false, ['Später', 'Jetzt installieren']]);
     assert.deepEqual([r.pflicht.fenster, r.pflicht.knoepfe], [true, ['Jetzt installieren']]);
+    assert.deepEqual([r.fehlt[0], r.fehlt[2]], [['Erneut versuchen'], false]);
+    assert.match(r.fehlt[1], /^Update erforderlich\|Mindestens Version 4\.5\.0 .*4\.4\.0.*nicht abgerufen[^]*Ordner leer$/);
+    assert.deepEqual(r.nochmal, [1, ['Erneut versuchen'], false], 'sucht neu, installiert nicht');
+    assert.deepEqual([r.wiederDa[0], r.wiederDa[1], r.wiederDa[3]], [1, ['Jetzt installieren'], true]);
+    assert.match(r.wiederDa[2], /^Update verfügbar\|Version 4\.5\.0 ist verfügbar/);
     assert.equal(r.weg, false);
     assert.deepEqual(errors, []);
     console.log('PASS: Update-Fenster für Normal und Pflicht');

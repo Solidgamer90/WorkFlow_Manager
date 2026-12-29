@@ -694,7 +694,9 @@ async function backupAccountsDatabase(accountsDb, destinationPath) {
     }
 }
 
-function initDatabase(dbPath, dbKey) {
+// migrate: false oeffnet nur, ohne den Aufbau anzufassen (Programm unter der Mindestversion).
+// Gilt genauso fuer initChatDatabase und initUsersDatabase.
+function initDatabase(dbPath, dbKey, { migrate = true } = {}) {
     const schemaLockPath = acquireSchemaInitLock(dbPath);
     let db = null;
     try {
@@ -721,6 +723,8 @@ function initDatabase(dbPath, dbKey) {
         const re = new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu');
         return re.test(String(text)) ? 1 : 0;
     });
+
+    if (!migrate) return db;
 
     userRights.ensureSchema(db);
     trash.ensureSchema(db);
@@ -2446,7 +2450,7 @@ function normalizeUsername(name) {
 // Workflow-Daten zu tun hat.
 const CHAT_MAX_MESSAGES = 200;
 
-function initChatDatabase(dbPath, dbKey) {
+function initChatDatabase(dbPath, dbKey, { migrate = true } = {}) {
     const schemaLockPath = acquireSchemaInitLock(dbPath);
     let db = null;
     try {
@@ -2457,6 +2461,8 @@ function initChatDatabase(dbPath, dbKey) {
     db.pragma('journal_mode = DELETE');
     db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
     db.pragma('synchronous = FULL');
+
+    if (!migrate) return db;
 
     db.exec(`
         CREATE TABLE IF NOT EXISTS chat_messages (
@@ -2618,7 +2624,7 @@ function deleteDirectChatsOfUser(chatDb, username) {
 // 5-Minuten-Heartbeat aktualisiert - ist die App laenger geschlossen, bleibt
 // der Wert unveraendert stehen und zeigt so zuverlaessig "zuletzt gesehen
 // am ...", auch wenn das Wochen zurückliegt.
-function initUsersDatabase(dbPath, dbKey) {
+function initUsersDatabase(dbPath, dbKey, { migrate = true } = {}) {
     const schemaLockPath = acquireSchemaInitLock(dbPath);
     let db = null;
     try {
@@ -2629,6 +2635,8 @@ function initUsersDatabase(dbPath, dbKey) {
     db.pragma('journal_mode = DELETE');
     db.pragma(`busy_timeout = ${BUSY_TIMEOUT_MS}`);
     db.pragma('synchronous = FULL');
+
+    if (!migrate) return db;
 
     db.exec(`
         CREATE TABLE IF NOT EXISTS user_sessions (

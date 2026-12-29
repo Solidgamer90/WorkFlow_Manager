@@ -86,9 +86,13 @@ Bei einem Pflichtupdate muss sofort installiert werden, weiterarbeiten ist nicht
 
 **Pflichtupdate über GitHub:** Die App sucht beim Start und danach alle 60 Minuten nach
 Updates. Bei einem Pflichtupdate wird das Update angezeigt und die App gesperrt, bis der
-Nutzer auf Installieren klickt. Läuft eine App auf der neuen Version, trägt sie diese als
-Mindestversion in die Datenbank ein. Alle anderen Instanzen mit demselben
-Konfigurationsordner sperren sich dann und müssen ebenfalls aktualisieren.
+Nutzer auf Installieren klickt.
+
+**Mindestversion (GitHub und Netzlaufwerk):** Jedes Pflichtupdate ist die neue Mindestversion.
+Läuft eine App auf dieser oder einer neueren Version, trägt sie die Mindestversion in die
+Datenbank ein. Alle älteren Instanzen mit demselben Konfigurationsordner sperren sich dann und
+müssen ebenfalls aktualisieren. Ab 4.5.2 prüft die App das direkt nach der Anmeldung: Bis zum
+Update wird keine Datenbank angepasst, nichts gesichert und nichts aufgeräumt.
 
 Die letzten drei Pflichtversionen stehen in `update-kinds.json` (gesetzt mit
 `node tools/set-update-kind.js normal|pflicht` vor dem Build).
@@ -161,6 +165,7 @@ die `Key.txt` sicher und nicht im Datenordner.
 npm run test:account-rights
 npm run test:update
 npm run test:update-kinds
+npm run test:startup-update
 npm run test:master-slave
 npm run test:time-bookings
 npm run test:field-labels

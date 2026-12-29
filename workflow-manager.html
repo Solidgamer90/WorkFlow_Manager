@@ -2490,7 +2490,7 @@
                     <button id="updateLaterBtn" onclick="closeUpdateAvailableModal()" class="flex-1 py-2 rounded bg-gray-100 text-gray-700 hover:bg-gray-200 transition font-medium">Später</button>
                     <button onclick="installUpdateNow()" id="installUpdateBtn" class="flex-1 py-2 rounded bg-indigo-600 text-white hover:bg-indigo-700 transition font-medium">Jetzt installieren</button>
                 </div>
-                <p class="text-xs text-center text-gray-400 mt-3">Die App wird dabei automatisch neu gestartet.</p>
+                <p id="updateRestartHint" class="text-xs text-center text-gray-400 mt-3">Die App wird dabei automatisch neu gestartet.</p>
             </div>
         </div>
     </div>
@@ -5682,8 +5682,13 @@
             // "runtime" = groesseres Update mit neuer Programmbasis (Electron/Chromium):
             // der komplette Programmordner wird getauscht, die Vorbereitung dauert laenger.
             const isRuntimeUpdate = pendingUpdateInfo.kind === 'runtime';
-            document.getElementById('updateAvailableText').textContent =
-                `Version ${pendingUpdateInfo.newVersion} ist verfügbar (aktuell installiert: ${pendingUpdateInfo.currentVersion}).`
+            // Pflicht, aber gerade nicht abrufbar: Es gibt nichts zu installieren, nur "Erneut versuchen".
+            const missing = pendingUpdateInfo.unavailableReason;
+            document.getElementById('updateAvailableTitle').textContent = missing ? 'Update erforderlich' : 'Update verfügbar';
+            document.getElementById('updateRestartHint').classList.toggle('hidden', !!missing);
+            document.getElementById('updateAvailableText').textContent = missing
+                ? `Mindestens Version ${pendingUpdateInfo.newVersion} ist erforderlich (aktuell installiert: ${pendingUpdateInfo.currentVersion}).`
+                : `Version ${pendingUpdateInfo.newVersion} ist verfügbar (aktuell installiert: ${pendingUpdateInfo.currentVersion}).`
                 + (isRuntimeUpdate ? ' Dieses Update erneuert auch die Programmbasis - das Herunterladen kann einen Moment dauern.' : '');
 
             // changelog ist optional (siehe checkForUpdate/publish-update.js) -
@@ -5704,12 +5709,11 @@
             const mandatoryText = document.getElementById('updateMandatoryText');
             if (mandatory) {
                 laterBtn.classList.add('hidden');
-                mandatoryText.textContent = pendingUpdateInfo.forced
+                mandatoryText.textContent = missing
+                    ? `Das Update kann gerade nicht abgerufen werden. Bitte später erneut versuchen oder den Admin fragen.\n\n${missing}`
+                    : pendingUpdateInfo.forced
                     ? `Pflichtupdate: Mindestens Version ${pendingUpdateInfo.newVersion} ist erforderlich. Das Update muss installiert werden, bevor du weiterarbeiten kannst.`
                     : 'Pflichtupdate: Es muss installiert werden, bevor du weiterarbeiten kannst.';
-                if (pendingUpdateInfo.unavailableReason) {
-                    mandatoryText.textContent += `\nDas Update kann gerade nicht abgerufen werden: ${pendingUpdateInfo.unavailableReason}`;
-                }
                 mandatoryText.style.whiteSpace = 'pre-line';
                 mandatoryText.className = 'text-xs text-center font-medium rounded p-2 mb-4 bg-red-50 text-red-700 border border-red-200';
                 mandatoryText.style.overflowWrap = 'anywhere'; // lange Adresse in der Fehlermeldung
@@ -5760,8 +5764,9 @@
             document.getElementById('updateUnsavedBox').classList.toggle('hidden', unsaved.length === 0);
             document.getElementById('updateUnsavedText').textContent = unsaved.length
                 ? `Nicht gespeichert: ${unsaved.join(', ')}. Ohne Speichern gehen diese Änderungen beim Update verloren.` : '';
-            installBtn.textContent = unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren';
-            installBtn.className = 'flex-1 py-2 rounded transition font-medium ' + (unsaved.length
+            const missing = !!(pendingUpdateInfo && pendingUpdateInfo.unavailableReason);
+            installBtn.textContent = missing ? 'Erneut versuchen' : unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren';
+            installBtn.className = 'flex-1 py-2 rounded transition font-medium ' + (unsaved.length && !missing
                 ? 'bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-indigo-600 text-white hover:bg-indigo-700');
         }
 
@@ -5904,6 +5909,13 @@
 
         async function installUpdateNow() {
             const btn = document.getElementById('installUpdateBtn');
+            if (pendingUpdateInfo && pendingUpdateInfo.unavailableReason) {
+                showUpdateError('');
+                btn.disabled = true;
+                btn.textContent = 'Es wird gesucht …';
+                try { await checkForUpdate(); } finally { btn.disabled = false; refreshUpdateUnsavedState(); }
+                return;
+            }
             // Seit dem Oeffnen des Fensters kam Ungespeichertes dazu: erst darauf hinweisen.
             if (getUnsavedBeforeUpdate().length && document.getElementById('updateUnsavedBox').classList.contains('hidden')) {
                 refreshUpdateUnsavedState();

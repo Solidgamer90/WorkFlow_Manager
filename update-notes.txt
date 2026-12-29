@@ -1,3 +1,11 @@
+Version 4.5.2
+
+Geändert:
+- Ein Pflichtupdate erscheint jetzt direkt nach der Anmeldung, noch bevor das Programm die Datenbank öffnet.
+- Klarere Meldungen, wenn ein Pflichtupdate gerade nicht abrufbar oder die Update-Datei beschädigt ist.
+
+----------------------------------------
+
 Version 4.5.1
 
 Geändert:
