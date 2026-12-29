@@ -205,8 +205,19 @@ function getLegacyRoleRights(db, config) {
     };
 }
 
-// readConfig wird nur aufgerufen, wenn etwas noch nicht gespeichert ist.
+// Ausgeblendete Master kann niemand umstellen. Gespeichert bleibt die eigene Stufe,
+// sie gilt wieder, sobald Master sichtbar sind.
+function applyRightDependencies(rights) {
+    return rights.masterEntries === 'lead' ? { ...rights, masterStatusChange: 'lead' } : rights;
+}
+
+// Die Stufen, die tatsaechlich gelten.
 function getRoleRights(db, readConfig) {
+    return applyRightDependencies(readRoleRights(db, readConfig));
+}
+
+// readConfig wird nur aufgerufen, wenn etwas noch nicht gespeichert ist.
+function readRoleRights(db, readConfig) {
     const stored = parseObject(readAppSetting(db, 'role_rights'));
     const keys = Object.keys(ROLE_RIGHTS);
     const known = key => ROLE_RIGHTS[key].includes(stored[key]);
@@ -221,17 +232,18 @@ function saveRoleRights(db, readConfig, changes = {}) {
         if (!Object.hasOwn(ROLE_RIGHTS, key) || !ROLE_RIGHTS[key].includes(level)) throw new Error('Ungültige Angabe für die Rechte.');
     }
     return db.transaction(() => {
-        const rights = { ...getRoleRights(db, readConfig), ...changes };
+        const rights = { ...readRoleRights(db, readConfig), ...changes };
         db.prepare(`
             INSERT INTO app_settings (key, value) VALUES ('role_rights', ?)
             ON CONFLICT(key) DO UPDATE SET value = excluded.value
         `).run(JSON.stringify(rights));
-        return rights;
+        return applyRightDependencies(rights);
     }).immediate();
 }
 
 module.exports = {
     ROLE_RIGHTS,
+    applyRightDependencies,
     getRoleRights,
     saveRoleRights,
     NO_RIGHTS,

@@ -5340,19 +5340,23 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
 async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
     let settings = loadReportSettings();
     // Gilt fuer Vorschau, PDF und Druck. Die Oberflaeche blendet den Knopf nur aus.
-    await requireRight(options && options.central === true ? 'centralPrint' : 'print');
-    if (options && options.central === true) {
+    const central = !!options && options.central === true;
+    await requireRight(central ? 'centralPrint' : 'print');
+    if (central) {
         ({ settings, options } = resolveCentralReport(settings, options, loggedInCanWrite || adminSessionUnlocked));
     } else {
         // Protokoll-Filter, Unterschrift und Name gibt es allein beim zentralen Ausdruck
         options = { ...options, protocol: false, signature: false, signName: '' };
     }
     const { includeHistory, roles, protocol } = normalizeReportOptions(options);
+    // Der zentrale Ausdruck sieht bei allen gleich aus, nur der eigene laesst sie weg.
+    const hideMasters = !central && !await hasRight('masterEntries');
     const dataset = await dbFunctions.getDataset(db, barcode);
     if (!dataset) {
         throw new Error('Datensatz wurde nicht gefunden.');
     }
-    dataset.eintraege = filterEntriesByRole(dataset.eintraege, roles, protocol);
+    dataset.eintraege = filterEntriesByRole(dataset.eintraege, roles, protocol)
+        .filter(e => !hideMasters || e.role !== 'master');
 
     // Status-Farben aus der (geteilten) status_options-Tabelle laden, damit die
     // Farben im Ausdruck exakt den Farben in der App entsprechen.

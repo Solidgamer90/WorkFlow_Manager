@@ -47,6 +47,13 @@ app.whenReady().then(async () => {
         configReads = 0;
         assert.deepEqual(rights(), { ...taken, print: 'lead' }, 'einmal gespeichert zaehlen die alten Angaben nicht mehr');
         assert.equal(configReads, 0, 'config.json wird dann nicht mehr gelesen');
+        // Ausgeblendete Master kann niemand umstellen, die eigene Stufe bleibt gespeichert
+        const saved = changes => userRights.saveRoleRights(db, readConfig, changes);
+        assert.equal(saved({ masterEntries: 'read', masterStatusChange: 'write' }).masterStatusChange, 'write');
+        assert.equal(saved({ masterEntries: 'lead' }).masterStatusChange, 'lead');
+        assert.equal(saved({ print: 'read' }).masterStatusChange, 'lead');
+        assert.equal(rights().masterStatusChange, 'lead');
+        assert.equal(saved({ masterEntries: 'write' }).masterStatusChange, 'write', 'Stufe kommt zurueck');
         console.log('PASS: Stufen in der Datenbank, alte Einstellungen uebernommen, ungueltige abgelehnt');
 
         // --- Hauptprozess: echte Funktionen aus main.js ---
@@ -86,6 +93,7 @@ app.whenReady().then(async () => {
         const set = (key, level) => as('admin', async () => assert.equal((await handlers['config:setRoleRight']({}, key, level)).success, true, key));
         // Jede Stufe gegen jede Rolle
         for (const key of Object.keys(userRights.ROLE_RIGHTS)) {
+            await set('masterEntries', 'read');
             for (const level of userRights.ROLE_RIGHTS[key]) {
                 await set(key, level);
                 const result = [];
@@ -122,6 +130,23 @@ app.whenReady().then(async () => {
         assert.deepEqual(await as('lead', rows), all, 'Teamleitung sieht alles');
         console.log('PASS: Verlauf und "Zuletzt geaendert" folgen den Rechten');
 
+        // Eigener Ausdruck laesst ausgeblendete Master weg, der zentrale ist bei allen gleich
+        Object.assign(context, { fs, path, __dirname: root, loggedInUsername: 'eve', loggedInCanWrite: true, adminSessionUnlocked: false, loadReportSettings: () => ({}),
+            resolveCentralReport: (settings, options) => ({ settings, options }), resolveStatusColorHex: () => '', loadStammdatenFieldLabels: async () => ({}),
+            buildReportFileName: () => '', buildReportHtml: dataset => dataset.eintraege.map(e => e.title).join() });
+        for (const name of ['normalizeReportOptions', 'filterEntriesByRole', 'prepareReportHtml']) {
+            vm.runInContext(main.match(new RegExp(`(?:async )?function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`))[0], context);
+        }
+        const printed = (who, options) => as(who, async () => (await context.prepareReportHtml('V1', '', '', options)).html);
+        await set('print', 'read'); await set('centralPrint', 'read'); await set('masterEntries', 'lead');
+        assert.deepEqual([await printed('reader'), await printed('writer', { roles: ['master'] }), await printed('writer', { roles: ['master', 'slave'] })], ['Slave,Frueher Master', '', 'Slave']);
+        assert.equal(await printed('writer', { central: true }), 'Master,Slave,Frueher Master');
+        assert.equal(await printed('lead', { roles: ['master'] }), 'Master');
+        await set('masterEntries', 'write');
+        assert.deepEqual([await printed('reader'), await printed('writer')], ['Slave,Frueher Master', 'Master,Slave,Frueher Master']);
+        await set('masterEntries', 'lead');
+        console.log('PASS: Ausgeblendete Master fehlen im eigenen Ausdruck, nicht im zentralen');
+
         // Fenster "Master Status": ohne Zeiten, ausgeblendete Master fehlen
         const done = db.prepare("SELECT id FROM status_options WHERE name = 'Erledigt'").get().id;
         await dbFunctions.setMasterDoneStatus(db, done, true);
@@ -145,6 +170,9 @@ app.whenReady().then(async () => {
         assert.deepEqual([await change('writer'), await change('lead')], [false, true]);
         await set('masterStatusChange', 'write');
         assert.deepEqual([await change('reader'), await change('writer')], [false, true]);
+        await set('masterEntries', 'lead');
+        assert.deepEqual([await change('writer'), await change('lead')], [false, true], 'ausgeblendete Master');
+        await set('masterEntries', 'read');
         for (const channel of ['db:getMeasurementTemplates', 'db:getMeasurementReport']) {
             const call = who => as(who, async () => (await handlers[channel]({}, { template: 'x', mode: 'all' })).success);
             await set('measureExport', 'lead'); assert.deepEqual([await call('writer'), await call('lead')], [false, true], channel);
@@ -172,6 +200,13 @@ app.whenReady().then(async () => {
             const shown = id => !$(id).classList.contains('hidden');
             const out = { old: ['admin_report_write_only', 'admin_central_write_only', 'admin_multicopy_requires_admin', 'admin_master_status_requires_admin',
                 'admin_hide_master_entries', 'admin_hide_master_history', 'admin_master_status_window_enabled'].filter(id => $(id)) };
+            // Ohne geoeffneten Datensatz: Freigabe und Entzug kommen mit der Verbindungspruefung an
+            onAdminLevelDeactivated(); hasWriteAccess = true; applyWriteAccessUI();
+            const grant = async level => { await stub.setRoleRight('masterStatusWindow', level); await stub.setRoleRight('measureExport', level); await checkDbHealth(); };
+            const idle = () => [!!currentDataset, shown('masterStatusBtn'), shown('measureExportBtn'), shown('masterStatusModal'), shown('measureExportModal')];
+            out.idle = [idle()];
+            await grant('write'); await openMasterStatusModal(); await openMeasureExportModal(); out.idle.push(idle());
+            await grant('lead'); out.idle.push(idle());
             await performLoadDataset('TEST1'); clearInterval(entriesPollingInterval);
             onAdminLevelActivated(); switchView('admin'); toggleUserAccountsCard(); await sleep(200);
             out.start = table();
@@ -182,6 +217,9 @@ app.whenReady().then(async () => {
             await click(0, 0); out.middle = table()[0];
             await click(2, 1); await click(5, 1); await click(4, 1); await click(7, 1); await click(3, 1);
             out.after = table(); out.calls = calls.map(c => c.join('=')).join(' ');
+            // Master ausgeblendet: Ändern gesperrt, beim Einblenden wieder wie vorher
+            const notes = () => [4, 5, 6].map(row => document.querySelectorAll('#roleRightsBody tr')[row].querySelector('span').textContent);
+            out.hidden = [table()[6], ...notes()]; await click(3, 1); out.visible = [table()[6], ...notes()]; await click(3, 1);
             fail = true; await click(0, 0); out.failed = table()[0]; fail = false;
             // Wirkung fuer normale Nutzer, reine Leserechte und Admin
             switchView('main');
@@ -190,6 +228,10 @@ app.whenReady().then(async () => {
             onAdminLevelDeactivated(); hasWriteAccess = true; applyWriteAccessUI(); out.writer = look();
             hasWriteAccess = false; applyWriteAccessUI(); out.reader = look();
             hasWriteAccess = true; applyWriteAccessUI();
+            // Druckdialog: "Nur Master" gibt es nur, wenn Master sichtbar sind
+            const dialog = async () => { await openExportOptions(); const o = [shown('exportOptionsModal'), shown('exportRoleMasterRow'), $('exportRoleAllText').textContent]; closeExportOptions(); return o; };
+            await stub.setRoleRight('masterEntries', 'lead'); out.dialog = [await dialog()];
+            await stub.setRoleRight('masterEntries', 'read'); out.dialog.push(await dialog());
             // Anderer Admin aendert etwas: kommt mit dem naechsten Abgleich an
             await stub.setRoleRight('print', 'lead'); await refreshRoleRights(); out.live = shown('exportBtn');
             await stub.setRoleRight('print', 'read'); await refreshRoleRights();
@@ -197,14 +239,19 @@ app.whenReady().then(async () => {
             return out;`);
         const [open, some, none] = ['x* x* x', '- x* x', '- -* x'];
         assert.deepEqual(r.old, [], 'alte Haken sind weg');
+        assert.deepEqual(r.idle, [[false, false, false, false, false], [false, true, true, true, true], [false, false, false, false, false]], 'ohne Datensatz');
         assert.deepEqual(r.start, [open, open, '-* -* x', open, some, none, some, some]);
         assert.deepEqual([r.up, r.down, r.middle], ['-* -* x', open, '-* x* x']);
-        assert.deepEqual(r.after, ['-* x* x', open, '-* x* x', '-* -* x', none, some, some, none]);
+        assert.deepEqual(r.after, ['-* x* x', open, '-* x* x', '-* -* x', none, some, '- - x', none]);
+        const marked = 'Nur Schritte mit dafür markiertem Status, Master sind ausgeblendet';
+        assert.deepEqual(r.hidden, ['- - x', marked, marked, 'Geht nur, wenn „Master Arbeitsschritte sehen“ freigegeben ist']);
+        assert.equal(r.visible[0], some); assert.ok(r.visible.slice(1).every(text => !/ausgeblendet|Geht nur/.test(text)));
         assert.equal(r.calls, 'print=lead print=read print=write measureExport=write masterStatusWindow=write masterHistory=lead multiCopy=lead masterEntries=lead');
         assert.equal(r.failed, '-* x* x', 'Fehler: Haken springt zurueck');
         assert.deepEqual(r.admin, [true, true, true, true, true, false]);
         assert.deepEqual(r.writer, [true, true, true, false, false, true]);
         assert.deepEqual(r.reader, [false, false, false, false, false, true]);
+        assert.deepEqual(r.dialog, [[true, false, 'Alle Arbeitsschritte ohne Master'], [true, true, 'Alle Arbeitsschritte']]);
         assert.equal(r.live, false);
         assert.deepEqual(errors, []);
         await wait(3500); // bis der Hinweis unten rechts weg ist

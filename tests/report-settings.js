@@ -124,7 +124,7 @@ app.whenReady().then(async () => {
         {
         // Welche Rolle drucken darf, prueft role-rights.js
         const prepare = main.slice(main.indexOf('async function prepareReportHtml('));
-        const guard = prepare.indexOf("await requireRight(options && options.central === true ? 'centralPrint' : 'print')");
+        const guard = prepare.indexOf("await requireRight(central ? 'centralPrint' : 'print')");
         assert.ok(guard > 0 && guard < prepare.indexOf('resolveCentralReport('), 'Pruefung vor jedem Ausdruck');
         console.log('PASS: Rechte werden vor jedem Ausdruck geprueft');
         }

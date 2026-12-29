@@ -174,7 +174,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <section class="neu"><h1>Drucken und PDF</h1>
 <figure class="k">{{img:drucken}}<figcaption>Auswahl vor dem Ausdruck</figcaption></figure>
 <ol><li>Datensatz öffnen und <b>Drucken / PDF</b> klicken.</li><li>Auswählen, was ausgegeben werden soll.</li><li>Mit <b>Vorschau</b> prüfen.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
-<p>Du kannst den Änderungsverlauf weglassen, leere Stammdaten-Felder ausblenden, die Master/Slave-Markierung abschalten und nur Master- oder nur Slave-Schritte ausgeben. Je nach Einstellung lassen sich auch die beiden Zusatzfelder abwählen. Titel, Dateiname und Fußzeile legt euer Admin für alle fest.</p>
+<p>Du kannst den Änderungsverlauf weglassen, leere Stammdaten-Felder ausblenden, die Master/Slave-Markierung abschalten und nur Master- oder nur Slave-Schritte ausgeben. Sind Master-Schritte für dein Konto ausgeblendet, fehlen sie auch hier. Je nach Einstellung lassen sich auch die beiden Zusatzfelder abwählen. Titel, Dateiname und Fußzeile legt euer Admin für alle fest.</p>
 <p>Fehlt der Knopf, ist das Drucken für dein Konto nicht freigegeben.</p>
 
 <h2 style="break-before:page">Zentraler Ausdruck</h2>
@@ -279,7 +279,8 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <p>Gib am besten zwei Personen Adminlevel. Dann bleibt der Zugang erhalten, wenn jemand ausfällt oder das Admin-Kennwort vergessen wird. Das Programm ist für Teams bis etwa 15 Personen gedacht.</p>
 <h2>Rechte festlegen</h2>
 <p>In der Karte „Nutzerkonten“ legst du in der Tabelle <b>Rechte</b> für jede Funktion fest, welche Konten sie nutzen dürfen. Teamleitung und Admin dürfen immer alles. Die Rechte bauen aufeinander auf: Was mit Leserechten geht, geht auch mit Schreibrechten. Änderungen gelten sofort für alle Nutzer.</p>
-<ul><li><b>Master Arbeitsschritte sehen:</b> Ohne Haken fehlen Master-Schritte in Liste, Kanban und Verlauf. Im Ausdruck stehen sie weiterhin.</li>
+<ul><li><b>Master Arbeitsschritte sehen:</b> Ohne Haken fehlen Master-Schritte in Liste, Kanban, Verlauf und bei „Drucken / PDF“. Der zentrale Ausdruck ist für alle gleich, dort stehen sie weiterhin. Das Fenster „Master Status“ und der Master Status Verlauf zeigen dann nur noch andere Schritte, deren Status dafür markiert ist.</li>
+<li><b>Status von Master Arbeitsschritten ändern:</b> Geht nur, wenn die Master Arbeitsschritte sichtbar sind. Blendest du sie aus, ist der Haken gesperrt. Beim Einblenden gilt wieder die vorherige Einstellung.</li>
 <li><b>Master Status Verlauf sehen:</b> Ohne Haken fehlen im Fenster „Verlauf“ der Reiter „Master Status Verlauf“ und alle Statuswechsel von Master-Schritten.</li></ul>
 <figure>{{img:rechte}}<figcaption>Tabelle „Rechte“, graue Haken sind fest vorgegeben</figcaption></figure>
 <h2>Sicherungen</h2>

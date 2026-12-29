@@ -6,6 +6,7 @@ Neu:
 
 Geändert:
 - Die einzelnen Haken dafür in „Status-Optionen“, „Textfelder“ und „Ausdruck & PDF“ entfallen, bisherige Einstellungen bleiben erhalten.
+- Wer Master Arbeitsschritte nicht sehen darf, bekommt sie auch bei „Drucken / PDF“ nicht mehr ausgegeben.
 
 ----------------------------------------
 
