@@ -123,7 +123,7 @@ async function testDatabase() {
     const context = {
         console: { error() {} }, db, dbFunctions: db_, measurementsToCsv: toCsv,
         fs: { writeFileSync: (...args) => { if (writeError) throw writeError; fs.writeFileSync(...args); } },
-        ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }, safeDbCall: fn => fn(), requireElevatedSession: async () => {},
+        ipcMain: { handle: (name, fn) => { handlers[name] = fn; } }, safeDbCall: fn => fn(), requireRight: async key => assert.equal(key, 'measureExport'),
         createUserError: message => new Error(message), dialog: { showSaveDialog: async o => { suggested = o.defaultPath; return answer; } }
     };
     vm.runInNewContext([main.match(/function writeCsvFile[\s\S]*?\n\}\n/)[0],

@@ -20,6 +20,7 @@
     "test:archive": "node tests/run-electron-test.js archive.js",
     "test:field-labels": "node tests/run-electron-test.js field-labels.js",
     "test:hide-master": "node tests/run-electron-test.js hide-master-entries.js",
+    "test:role-rights": "node tests/run-electron-test.js role-rights.js",
     "test:lead-role": "node tests/run-electron-test.js lead-role.js",
     "test:read-only": "node tests/run-electron-test.js read-only.js",
     "test:report-settings": "node tests/run-electron-test.js report-settings.js",

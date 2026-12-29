@@ -1228,14 +1228,10 @@ const DEFAULT_CONFIG = {
     adminPasswordHash: ADMIN_HASH_PLACEHOLDER,
     headerInfoText: '',
     chatEnabled: true,
-    // Legt zentral fest, ob Mehrfachauswahl/Kopieren von Arbeitsschritten Admin
-    // Level erfordert (true, Standard) oder fuer alle Nutzer erlaubt ist (false).
+    // Seit 4.5.4 abgeloest durch die Rechte in der Datenbank (userRights.js, ROLE_RIGHTS).
+    // Nur noch deren Ausgangswert und fuer aeltere Programmversionen.
     multiCopyRequiresAdmin: true,
-    // Optionaler Schutz fuer manuelle Statusaenderungen an Master-Schritten.
-    // Standard AUS erhaelt das bisherige Verhalten, bis ein Admin ihn aktiviert.
     masterStatusRequiresAdmin: false,
-    // Fenster "Master Status" (Button neben "Verlauf", nur Admin Level), seit
-    // 3.45.0. Standard AN; im Admin Bereich (Status-Optionen) abschaltbar.
     masterStatusWindowEnabled: true,
     // Automatisches Backup (siehe Admin Bereich, Karte "Automatisches Backup"):
     // backupEnabled=false schaltet die automatische Pruefung komplett ab, ein
@@ -2008,9 +2004,6 @@ ipcMain.handle('config:get', () => {
         dataDir: dataDir,
         headerInfoText: currentConfig.headerInfoText || '',
         chatEnabled: currentConfig.chatEnabled !== false, // Standard: aktiviert
-        multiCopyRequiresAdmin: currentConfig.multiCopyRequiresAdmin !== false, // Standard: Admin Level noetig
-        masterStatusRequiresAdmin: currentConfig.masterStatusRequiresAdmin === true,
-        masterStatusWindowEnabled: currentConfig.masterStatusWindowEnabled !== false, // Standard: an
         backupEnabled: currentConfig.backupEnabled !== false,
         backupIntervalDays: clampBackupIntervalDays(currentConfig.backupIntervalDays),
         backupRetentionDays: clampBackupRetentionDays(currentConfig.backupRetentionDays),
@@ -2027,8 +2020,7 @@ ipcMain.handle('config:get', () => {
         // uebernommen wird (seit 3.38.0). '' = aus.
         barcodeMirrorField: BARCODE_MIRROR_FIELDS.has(currentConfig.barcodeMirrorField) ? currentConfig.barcodeMirrorField : '',
         reportSettings: readReportSettingsForUi(),
-        hideMasterEntries: readHideMasterEntries(),
-        hideMasterHistory: readHideMasterHistory(),
+        roleRights: readRoleRightsForUi(),
         // Update-Quelle: 'folder' (Netzlaufwerk) oder 'github' - aus der Datenbank, nicht aus config.json
         updateSource: getUpdateSource()
     };
@@ -2066,6 +2058,8 @@ ipcMain.handle('config:setBarcodeMirrorField', (event, field) => {
 ipcMain.handle('config:setReportSettings', async (event, settings) => {
     try {
         await requireAdminSession();
+        // Die Druck-Rechte standen bis 4.5.3 in diesen Einstellungen - erst sichern, dann ueberschreiben
+        await dbFunctions.withRetry(() => userRights.saveRoleRights(db, readLegacyRightsConfig), 'saveRoleRights');
         await dbFunctions.setReportSettings(db, normalizeReportSettings(settings));
         return { success: true };
     } catch (err) {
@@ -2178,6 +2172,47 @@ async function hasElevatedSession() {
         return false;
     }
 }
+
+// --- Tabelle "Rechte" (Einstellungen > Nutzerkonten), siehe ROLE_RIGHTS in userRights.js ---
+function readLegacyRightsConfig() {
+    return loadConfigReadOnly() || currentConfig;
+}
+
+function loadRoleRights() {
+    return userRights.getRoleRights(db, readLegacyRightsConfig);
+}
+
+// null = Datenbank gerade nicht lesbar, die Oberflaeche behaelt ihren Stand.
+function readRoleRightsForUi() {
+    try {
+        return db ? loadRoleRights() : null;
+    } catch (err) {
+        return null;
+    }
+}
+
+// Live gelesen wie die Kontorechte: Eine Aenderung wirkt sofort in allen Sitzungen.
+async function hasRight(key) {
+    const level = loadRoleRights()[key];
+    if (level === 'read' || await hasElevatedSession()) return true;
+    return level === 'write' && (await getOwnAccountRights()).canWrite;
+}
+
+async function requireRight(key) {
+    if (await hasRight(key)) return;
+    throw createUserError(loadRoleRights()[key] === 'write'
+        ? 'Dafür sind mindestens Schreibrechte nötig.'
+        : 'Dafür ist Admin Level oder Teamleitung erforderlich.');
+}
+
+ipcMain.handle('config:getRoleRights', () => safeDbCall(async () => loadRoleRights()));
+
+ipcMain.handle('config:setRoleRight', (event, key, level) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        return dbFunctions.withRetry(() => userRights.saveRoleRights(db, readLegacyRightsConfig, { [key]: level }), 'setRoleRight');
+    });
+});
 
 function acquireConfigWriteLock() {
     const lockPath = getConfigSwapPaths().lock;
@@ -2573,14 +2608,14 @@ function writeCsvFile(filePath, text) {
 // count, from, to }. Nutzernamen kommen bewusst nicht vor.
 ipcMain.handle('db:getMeasurementTemplates', () => {
     return safeDbCall(async () => {
-        await requireElevatedSession();
+        await requireRight('measureExport');
         return dbFunctions.getMeasurementTemplates(db);
     });
 });
 
 ipcMain.handle('db:getMeasurementReport', (event, filter) => {
     return safeDbCall(async () => {
-        await requireElevatedSession();
+        await requireRight('measureExport');
         const { units, columns, withoutDate } = await dbFunctions.getMeasurementReport(db, filter || {});
         return { unitCount: units.length, columns, withoutDate };
     });
@@ -2588,7 +2623,7 @@ ipcMain.handle('db:getMeasurementReport', (event, filter) => {
 
 ipcMain.handle('db:exportMeasurementsCsv', (event, filter) => {
     return safeDbCall(async () => {
-        await requireElevatedSession();
+        await requireRight('measureExport');
         const report = await dbFunctions.getMeasurementReport(db, filter || {});
         if (!report.units.length) throw createUserError('Für diese Auswahl gibt es keine Messwerte.');
         const name = String(filter.template || '').replace(/[<>:"/\\|?*\x00-\x1f]+/g, '_').slice(0, 80).trim();
@@ -2707,77 +2742,6 @@ ipcMain.handle('db:exportAllCsv', async (event, { includeAttachments } = {}) => 
     });
 });
 
-// Arbeitsplan kopieren (siehe Kapitel 5 im Handbuch):
-// legt zentral fest, ob Mehrfachauswahl/Kopieren von Arbeitsschritten Admin
-// Level erfordert oder fuer alle Nutzer erlaubt ist.
-ipcMain.handle('config:setMultiCopyRequiresAdmin', (event, requiresAdmin) => {
-    return updateConfigAsAdmin(cfg => { cfg.multiCopyRequiresAdmin = !!requiresAdmin; });
-});
-
-// Legt zentral fest, ob der Status eines Master-Arbeitsschritts manuell nur mit
-// aktivem Admin Level geaendert werden darf. Die automatische Vervollstaendigung
-// laeuft direkt in db.js und ist von dieser manuellen IPC-Grenze nicht betroffen.
-ipcMain.handle('config:setMasterStatusRequiresAdmin', (event, requiresAdmin) => {
-    return updateConfigAsAdmin(cfg => { cfg.masterStatusRequiresAdmin = !!requiresAdmin; });
-});
-
-// Master-Arbeitsschritte nur mit Admin Level anzeigen (seit 4.3.1). Reine
-// Anzeige-Einstellung, liegt in der Datenbank und gilt fuer alle Nutzer.
-ipcMain.handle('config:setHideMasterEntries', async (event, hide) => {
-    try {
-        await requireAdminSession();
-        await dbFunctions.setHideMasterEntries(db, !!hide);
-        return { success: true };
-    } catch (err) {
-        return { success: false, error: err && err.message ? err.message : String(err) };
-    }
-});
-
-// null = Datenbank gerade nicht lesbar, die Oberflaeche behaelt ihren Stand.
-function readHideMasterEntries() {
-    try {
-        return db ? dbFunctions.getHideMasterEntries(db) : null;
-    } catch (err) {
-        return null;
-    }
-}
-
-ipcMain.handle('config:getHideMasterEntries', () => {
-    const hideMasterEntries = readHideMasterEntries();
-    return { success: hideMasterEntries !== null, hideMasterEntries };
-});
-
-// Master Status Verlauf nur mit Admin Level oder Teamleitung (seit 4.5.4). Liegt
-// in der Datenbank, gefiltert wird in getHistoryFilter().
-ipcMain.handle('config:setHideMasterHistory', async (event, hide) => {
-    try {
-        await requireAdminSession();
-        await dbFunctions.setHideMasterHistory(db, !!hide);
-        return { success: true };
-    } catch (err) {
-        return { success: false, error: err && err.message ? err.message : String(err) };
-    }
-});
-
-// null = Datenbank gerade nicht lesbar, siehe readHideMasterEntries().
-function readHideMasterHistory() {
-    try {
-        return db ? dbFunctions.getHideMasterHistory(db) : null;
-    } catch (err) {
-        return null;
-    }
-}
-
-ipcMain.handle('config:getHideMasterHistory', () => {
-    const hideMasterHistory = readHideMasterHistory();
-    return { success: hideMasterHistory !== null, hideMasterHistory };
-});
-
-// Fenster "Master Status" fuer alle Nutzer ein-/ausschalten (seit 3.45.0).
-ipcMain.handle('config:setMasterStatusWindowEnabled', (event, enabled) => {
-    return updateConfigAsAdmin(cfg => { cfg.masterStatusWindowEnabled = !!enabled; });
-});
-
 // Automatisches Backup ein-/ausschalten (Admin Bereich). Deaktiviert wirkt
 // sich NUR auf die automatische Hintergrund-Pruefung aus - ein manuelles
 // "Jetzt sichern" (backup:runNow) bleibt davon unabhaengig immer moeglich.
@@ -2795,28 +2759,6 @@ ipcMain.handle('config:setBackupIntervalDays', (event, days) => {
 // 14-28 Tage - gleiche Begrenzungslogik wie oben.
 ipcMain.handle('config:setBackupRetentionDays', (event, days) => {
     return updateConfigAsAdmin(cfg => { cfg.backupRetentionDays = clampBackupRetentionDays(days); });
-});
-
-// Wird alle paar Sekunden vom Polling abgefragt, damit eine Aenderung dieser
-// Einstellung auch bei bereits laufenden Sitzungen ankommt. Bewusst rein lesend
-// (loadConfigReadOnly) - siehe Kommentar dort. Ist die Datei gerade nicht
-// erreichbar, wird null zurueckgegeben und die App behaelt ihren bisherigen Stand.
-ipcMain.handle('config:getMultiCopyRequiresAdmin', () => {
-    const cfg = loadConfigReadOnly();
-    if (!cfg) return { success: false };
-    return { success: true, multiCopyRequiresAdmin: cfg.multiCopyRequiresAdmin !== false };
-});
-
-ipcMain.handle('config:getMasterStatusRequiresAdmin', () => {
-    const cfg = loadConfigReadOnly();
-    if (!cfg) return { success: false };
-    return { success: true, masterStatusRequiresAdmin: cfg.masterStatusRequiresAdmin === true };
-});
-
-ipcMain.handle('config:getMasterStatusWindowEnabled', () => {
-    const cfg = loadConfigReadOnly();
-    if (!cfg) return { success: false };
-    return { success: true, masterStatusWindowEnabled: cfg.masterStatusWindowEnabled !== false };
 });
 
 // Reine Anzeige-Einstellungen PRO PC (z.B. Filter-Checkboxen), gespeichert in
@@ -3472,12 +3414,8 @@ ipcMain.handle('db:updateEntry', (event, payload = {}) => {
         }
 
         if (roleChanged || protocolChanged) await requireElevatedSession();
-        if (statusChanged && current.role === 'master' && !await hasElevatedSession()) {
-            const freshConfig = loadConfigReadOnly();
-            if (freshConfig) currentConfig = freshConfig;
-            if (currentConfig && currentConfig.masterStatusRequiresAdmin === true) {
-                throw createUserError('Der Status eines Master-Arbeitsschritts darf nur mit aktivem Admin Level oder als Teamleitung geaendert werden.');
-            }
+        if (statusChanged && current.role === 'master' && !await hasRight('masterStatusChange')) {
+            throw createUserError('Der Status eines Master-Arbeitsschritts darf nur mit aktivem Admin Level oder als Teamleitung geändert werden.');
         }
 
         const result = await dbFunctions.updateEntry(db, { ...payload, role });
@@ -3496,13 +3434,10 @@ async function stripSlaveMinutesUnlessAdmin(rows) {
     return Array.isArray(rows) ? rows.map(strip) : strip(rows);
 }
 
-// Was "Verlauf" und "Zuletzt geaendert" ohne Admin Level und Teamleitung weglassen:
-// alle Zeilen von Mastern (hideMaster) und/oder nur deren Statuswechsel (hideMasterStatus).
+// Was "Verlauf" und "Zuletzt geaendert" fuer diese Sitzung weglassen: alle Zeilen
+// von Mastern (hideMaster) und/oder nur deren Statuswechsel (hideMasterStatus).
 async function getHistoryFilter() {
-    const hideMaster = readHideMasterEntries() === true;
-    const hideMasterStatus = readHideMasterHistory() === true;
-    if ((!hideMaster && !hideMasterStatus) || await hasElevatedSession().catch(() => false)) return {};
-    return { hideMaster, hideMasterStatus };
+    return { hideMaster: !await hasRight('masterEntries'), hideMasterStatus: !await hasRight('masterHistory') };
 }
 
 ipcMain.handle('db:getStatusHistory', (event, entryId) => {
@@ -3767,15 +3702,20 @@ ipcMain.handle('db:setStatusShowInMasterHistory', (event, { id, enabled }) => {
 });
 
 // Fenster "Master Status" (seit 3.45.0): Arbeitsschritte im Master-Ziel-Status
-// ueber alle Barcodes - nur mit aktivem Admin Level.
+// ueber alle Barcodes. Ohne Teamleitung/Admin Level fehlen die Zeiten (Zeiten
+// ALLER Nutzer) und, falls ausgeblendet, die Master-Arbeitsschritte.
 ipcMain.handle('db:getMasterStatusEntries', () => {
     return safeDbCall(async () => {
-        await requireElevatedSession();
-        const cfg = loadConfigReadOnly() || currentConfig;
-        if (cfg && cfg.masterStatusWindowEnabled === false) {
-            throw createUserError('Das Fenster "Master Status" ist in den Einstellungen deaktiviert.');
-        }
-        return dbFunctions.getMasterStatusEntries(db);
+        await requireRight('masterStatusWindow');
+        const data = await dbFunctions.getMasterStatusEntries(db);
+        if (await hasElevatedSession()) return data;
+        const showMasters = await hasRight('masterEntries');
+        return {
+            ...data,
+            statusName: showMasters ? data.statusName : null,
+            entries: data.entries.filter(e => showMasters || e.role !== 'master')
+                .map(e => ({ ...e, total_minutes: null, slave_minutes: null }))
+        };
     });
 });
 
@@ -5079,9 +5019,6 @@ const DEFAULT_REPORT_SETTINGS = {
     // true = beim Drucken laesst sich statt des Unterschriftsfelds ein Name eintragen
     nameField: false,
     nameFieldLabel: 'Name',
-    // true = "Drucken / PDF" bzw. der zentrale Ausdruck nur mit Schreibrechten oder hoeher
-    printWriteOnly: false,
-    centralWriteOnly: false,
     // Zentraler Ausdruck: zweiter Knopf, dessen Inhalt hier fuer alle feststeht
     centralEnabled: false,
     centralButton: 'Protokoll',
@@ -5109,8 +5046,6 @@ function normalizeReportSettings(settings) {
         textOptional: s.textOptional === true,
         nameField: s.nameField === true,
         nameFieldLabel: line(s.nameFieldLabel, 40) || DEFAULT_REPORT_SETTINGS.nameFieldLabel,
-        printWriteOnly: s.printWriteOnly === true,
-        centralWriteOnly: s.centralWriteOnly === true,
         centralEnabled: s.centralEnabled === true,
         centralButton: line(s.centralButton, 25) || DEFAULT_REPORT_SETTINGS.centralButton,
         centralTitle: line(s.centralTitle, 80) || DEFAULT_REPORT_SETTINGS.centralTitle,
@@ -5400,22 +5335,12 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
     </html>`;
 }
 
-// Gilt fuer Vorschau, PDF und Druck. Die Oberflaeche blendet den Knopf nur aus.
-async function requirePrintAccess(settings, options) {
-    const central = !!options && options.central === true;
-    if (!(central ? settings.centralWriteOnly : settings.printWriteOnly)) return;
-    try {
-        await requireWriteAccess();
-    } catch (err) {
-        throw new Error('Dafür sind mindestens Schreibrechte nötig.');
-    }
-}
-
 // Lädt Datensatz, Status-Farben, Änderungsverlauf und Logo und baut daraus das
 // fertige Report-HTML - wird sowohl für den PDF-Export als auch fürs Drucken genutzt.
 async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
     let settings = loadReportSettings();
-    await requirePrintAccess(settings, options);
+    // Gilt fuer Vorschau, PDF und Druck. Die Oberflaeche blendet den Knopf nur aus.
+    await requireRight(options && options.central === true ? 'centralPrint' : 'print');
     if (options && options.central === true) {
         ({ settings, options } = resolveCentralReport(settings, options, loggedInCanWrite || adminSessionUnlocked));
     } else {

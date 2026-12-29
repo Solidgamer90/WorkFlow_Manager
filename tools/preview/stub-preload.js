@@ -82,14 +82,17 @@ function writePrefs(prefs) {
 const forcedTheme = process.argv.find(a => a === '--preview-dark' || a === '--preview-light');
 if (forcedTheme) writePrefs({ ...readPrefs(), darkMode: forcedTheme === '--preview-dark' });
 
+let roleRights = { print: 'read', centralPrint: 'read', measureExport: 'lead', masterEntries: 'read', masterHistory: 'write', masterStatusWindow: 'lead', masterStatusChange: 'write', multiCopy: 'write' };
 let titleMarker = { enabled: true, word: 'Reklamation' };
 const overrides = {
     getConfig: () => ({
         dbPath: 'X:\\Workflow\\Workflow Manager.sqlite', dataDir: 'X:\\Workflow', headerInfoText: 'Vorschau – keine echten Daten',
         chatEnabled: true, backupEnabled: true, backupIntervalDays: 1, backupRetentionDays: 14, backupRedundantEnabled: true, backupRedundantPath: '\\\\server\\sicherung', timeTrackingEnabled: true, timeTrackingManualTimestamp: true,
-        multiCopyRequiresAdmin: false, masterStatusRequiresAdmin: false, masterStatusWindowEnabled: true, barcodeMirrorField: 'feld7',
+        roleRights: { ...roleRights }, barcodeMirrorField: 'feld7',
         reportSettings: { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true }
     }),
+    getRoleRights: () => ({ success: true, data: { ...roleRights } }),
+    setRoleRight: (key, level) => { roleRights = { ...roleRights, [key]: level }; return { success: true, data: { ...roleRights } }; },
     getUsername: () => ({ success: true, username: 'vorschau' }),
     checkTermsAccepted: () => ({ success: true, accepted: true, data: { accepted: true } }),
     getSession: () => ({ success: true, data: { username: 'vorschau', canWrite: true, isAdmin: true } }),

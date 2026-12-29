@@ -16,7 +16,7 @@ const main = fs.readFileSync(path.join(root, 'main.js'), 'utf8').replace(/\r\n/g
 const slice = main.slice(main.indexOf('function escapeHtml('), main.indexOf('// Lädt Datensatz, Status-Farben'));
 const { buildReportHtml, buildReportFileName, normalizeReportSettings, resolveCentralReport } =
     new Function(slice + ';return { buildReportHtml, buildReportFileName, normalizeReportSettings, resolveCentralReport }')();
-const CENTRAL = { printWriteOnly: false, centralWriteOnly: false, centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
+const CENTRAL = { centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
     centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', protocolEnabled: false, centralSign: 'name', centralNameLabel: 'Name' };
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wm-report-settings-'));
@@ -122,20 +122,11 @@ app.whenReady().then(async () => {
         }
 
         {
-        // Nur mit Schreibrechten: je Ausdruck eigener Haken, geprueft im Hauptprozess
-        const start = main.indexOf('async function requirePrintAccess(');
-        const source = main.slice(start, main.indexOf('\n}\n', start) + 2);
-        const check = mayWrite => new Function('requireWriteAccess', source + ';return requirePrintAccess')(async () => { if (!mayWrite) throw new Error('x'); });
-        const result = async (settings, options, mayWrite) => check(mayWrite)(normalizeReportSettings(settings), options).then(() => 'ok', err => err.message);
-        const no = 'Dafür sind mindestens Schreibrechte nötig.', central = { central: true };
-        for (const [settings, own, other] of [[{}, 'ok', 'ok'], [{ printWriteOnly: true }, no, 'ok'], [{ centralWriteOnly: true }, 'ok', no], [{ printWriteOnly: true, centralWriteOnly: true }, no, no]]) {
-            assert.deepEqual([await result(settings, {}, false), await result(settings, central, false)], [own, other]);
-            assert.deepEqual([await result(settings, undefined, true), await result(settings, central, true)], ['ok', 'ok']);
-        }
+        // Welche Rolle drucken darf, prueft role-rights.js
         const prepare = main.slice(main.indexOf('async function prepareReportHtml('));
-        const guard = prepare.indexOf('await requirePrintAccess(settings, options)');
+        const guard = prepare.indexOf("await requireRight(options && options.central === true ? 'centralPrint' : 'print')");
         assert.ok(guard > 0 && guard < prepare.indexOf('resolveCentralReport('), 'Pruefung vor jedem Ausdruck');
-        console.log('PASS: Drucken nur mit Schreibrechten');
+        console.log('PASS: Rechte werden vor jedem Ausdruck geprueft');
         }
 
         const pdfWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });

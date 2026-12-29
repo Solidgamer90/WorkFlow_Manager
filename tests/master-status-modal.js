@@ -215,41 +215,24 @@ app.whenReady().then(async () => {
         assert.deepEqual(r, { closed: true, hidden: true });
         pass('Admin Level aus: Fenster schliesst, Button verschwindet');
 
+        // Freigegeben fuer Schreibrechte: Fenster ohne Zeiten, Master-Status je nach Recht gesperrt
         r = await page(`
-            isAdminLevelActive = true; updateAdminLevelUI();
-            const checkbox = document.getElementById('admin_master_status_window_enabled');
-            const initiallyChecked = checkbox.checked;
-            let saved = null;
-            const api = window.electronAPI;
-            window.electronAPI = new Proxy(api, { get(t, p) {
-                if (p === 'setMasterStatusWindowEnabled') return async (v) => { saved = v; return { success: true }; };
-                return t[p];
-            } });
+            const before = { ...roleRights };
             await openMasterStatusModal();
-            const openBefore = !document.getElementById('masterStatusModal').classList.contains('hidden');
-            checkbox.checked = false;
-            await toggleMasterStatusWindowEnabled();
-            const afterOff = {
-                saved,
-                btnHidden: document.getElementById('masterStatusBtn').classList.contains('hidden'),
-                modalClosed: document.getElementById('masterStatusModal').classList.contains('hidden')
-            };
-            __toasts.length = 0;
+            const blocked = [document.getElementById('masterStatusModal').classList.contains('hidden'), __toasts.at(-1)];
+            applyRoleRights({ ...before, masterStatusWindow: 'write', masterStatusChange: 'lead' });
+            const btn = !document.getElementById('masterStatusBtn').classList.contains('hidden');
             await openMasterStatusModal();
-            const blocked = { stillClosed: document.getElementById('masterStatusModal').classList.contains('hidden'), toast: __toasts.at(-1) };
-            checkbox.checked = true;
-            await toggleMasterStatusWindowEnabled();
-            const afterOn = { saved, btnHidden: document.getElementById('masterStatusBtn').classList.contains('hidden') };
-            window.electronAPI = api;
-            return { initiallyChecked, openBefore, afterOff, blocked, afterOn };`);
-        assert.deepEqual(r, {
-            initiallyChecked: true,
-            openBefore: true,
-            afterOff: { saved: false, btnHidden: true, modalClosed: true },
-            blocked: { stillClosed: true, toast: 'Das Fenster "Master Status" ist in den Einstellungen deaktiviert.' },
-            afterOn: { saved: true, btnHidden: false }
-        });
-        pass('Status-Optionen: Checkbox schaltet das Fenster "Master Status" ab und wieder an');
+            const open = !document.getElementById('masterStatusModal').classList.contains('hidden');
+            const items = [...document.querySelectorAll('#masterStatusList > li')];
+            const locked = items.map(li => li.querySelector('select').disabled);
+            const times = document.querySelectorAll('#masterStatusList button[data-master-status-time]').length;
+            applyRoleRights(before);
+            const closed = document.getElementById('masterStatusModal').classList.contains('hidden');
+            return { blocked, btn, open, locked, times, closed };`);
+        assert.deepEqual(r, { blocked: [true, 'Dafür ist Admin Level oder Teamleitung erforderlich.'], btn: true, open: true,
+            locked: [true, true, false], times: 0, closed: true });
+        pass('Fenster für Schreibrechte freigegeben: ohne Zeiten, Master-Status gesperrt, Entzug schliesst es');
 
         assert.deepEqual(errors, [], 'keine Konsolenfehler');
         console.log(`\n${passed} Pruefungen bestanden.`);

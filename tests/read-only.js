@@ -54,9 +54,9 @@ app.whenReady().then(async () => {
             // Drucken: erst mit der Einstellung gesperrt, je Knopf einzeln; mit Admin-Kennwort wieder da
             setEntriesViewMode('list'); await sleep(200);
             const printIds = ['exportBtn', 'centralPrintBtn'], print = [], toasts = []; showToast = t => toasts.push(t);
-            const stub = window.electronAPI; let report = {};
-            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'getConfig' ? async () => ({ ...(await stub.getConfig()), reportSettings: { centralEnabled: true, ...report } }) : stub[p] });
-            for (report of [{}, { printWriteOnly: true }, { centralWriteOnly: true }, { printWriteOnly: true, centralWriteOnly: true }]) { await refreshReportSettings(); print.push(printIds.filter(isVisible)); }
+            const stub = window.electronAPI, rights = { ...roleRights }; let report = {};
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'getConfig' ? async () => ({ ...(await stub.getConfig()), roleRights: { ...rights, ...report }, reportSettings: { centralEnabled: true } }) : stub[p] });
+            for (report of [{}, { print: 'write' }, { centralPrint: 'write' }, { print: 'write', centralPrint: 'write' }]) { await refreshReportSettings(); print.push(printIds.filter(isVisible)); }
             await openExportOptions(); await openExportOptions(true); print.push([!$('exportOptionsModal').classList.contains('hidden'), [...toasts]]);
             onAdminLevelActivated(); print.push(printIds.filter(isVisible)); onAdminLevelDeactivated(); print.push(printIds.filter(isVisible));
             return { print, saveShown, saveAdmin, saveAfter, timesButton, historyButton, historyShown, light, dark, open, unselectable, listPills, kanban: [cards.length > 0, cards.every(c => !c.draggable)] };

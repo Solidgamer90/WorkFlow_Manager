@@ -39,15 +39,16 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <tr><td><b>Vorlage</b></td><td>Fertiger Arbeitsplan, aus dem die Arbeitsschritte eines neuen Datensatzes entstehen.</td></tr>
 <tr><td><b>Master / Slave</b></td><td>Ein Master fasst die Slave-Schritte darunter zusammen und wird automatisch weitergestellt, sobald sie alle erledigt sind.</td></tr></table>
 <h2>Wer darf was?</h2>
-<p>Was du siehst und ändern kannst, hängt von deinem Konto ab. Fehlt bei dir ein Knopf aus diesem Handbuch, liegt es meist daran oder die Funktion ist für euer Team abgeschaltet.</p>
+<p>Was du siehst und ändern kannst, hängt von deinem Konto ab. Bei <b>○</b> legt euer Admin fest, ob die Funktion freigegeben ist. „Mit Admin Level oder Teamleitung“ bedeutet in diesem Handbuch, dass das jeweilige Symbol in der Kopfzeile eingeschaltet sein muss.</p>
 <table><tr><th>Funktion</th><th class="c">Leserechte</th><th class="c">Schreibrechte</th><th class="c">Teamleitung</th><th class="c">Adminlevel</th></tr>
-<tr><td>Datensätze ansehen, drucken, Anhänge öffnen</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Datensätze ansehen, Anhänge öffnen</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Drucken, Messwerte-Export, Master-Schritte sehen</td><td class="c">○</td><td class="c">○</td><td class="c">✓</td><td class="c">✓</td></tr>
 <tr><td>Arbeitsschritte bearbeiten und einfügen</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
 <tr><td>Verlauf, Chat, Zeiten erfassen</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>„Master Status“, Master Status Verlauf, Status von Master-Schritten ändern, mehrere Schritte kopieren</td><td class="c">–</td><td class="c">○</td><td class="c">✓</td><td class="c">✓</td></tr>
 <tr><td>Geschützte Felder ändern, Schritte umsortieren, Sollzeit ändern</td><td class="c">–</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td></tr>
-<tr><td>Datensätze anlegen, umbenennen, löschen, archivieren; Vorlagen, Papierkorb und Messwerte-Export</td><td class="c">–</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td></tr>
-<tr><td>Einstellungen</td><td class="c">–</td><td class="c">–</td><td class="c">mit Admin-Kennwort</td><td class="c">✓</td></tr></table>
-<p>In diesem Handbuch bedeutet „mit Admin Level oder Teamleitung“, dass das jeweilige Symbol in der Kopfzeile eingeschaltet sein muss.</p>
+<tr><td>Datensätze anlegen, umbenennen, löschen, archivieren; Vorlagen und Papierkorb</td><td class="c">–</td><td class="c">–</td><td class="c">✓</td><td class="c">✓</td></tr>
+<tr><td>Einstellungen</td><td class="c" colspan="3">mit Admin-Kennwort</td><td class="c">✓</td></tr></table>
 </section>
 
 <section class="neu"><h1>Ersteinrichtung</h1>
@@ -156,7 +157,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <h2>Archiv</h2>
 <p>Abgeschlossene Datensätze lassen sich archivieren, damit die Übersicht kurz bleibt. Im Reiter <b>Archiv</b> findest du sie wieder, über ihre Kennung lassen sie sich weiterhin öffnen. Mit Admin Level oder Teamleitung markierst du Datensätze vorn mit einem Haken und klickst auf <b>Archivieren</b>, im Archiv entsprechend auf <b>Dearchivieren</b>.</p>
 <h2>Messwerte auswerten und exportieren</h2>
-<p>Mit Admin Level oder Teamleitung öffnet der Knopf <b>Messwerte exportieren</b> eine Übersicht: Wie liegen die Maße über viele Anlagen hinweg?</p>
+<p>Der Knopf <b>Messwerte exportieren</b> öffnet eine Übersicht: Wie liegen die Maße über viele Anlagen hinweg? Admin Level und Teamleitung sehen ihn immer, andere Konten nach Freigabe durch euren Admin.</p>
 <ol><li>Vorlage wählen.</li><li>Umfang wählen: die letzten Anlagen (die Anzahl lässt sich ändern), ein Zeitraum oder alle.</li><li>Übersicht ansehen, bei Bedarf <b>Als CSV speichern</b> klicken.</li></ol>
 <figure>{{img:messwerte}}<figcaption>Messwerte der letzten 100 Anlagen</figcaption></figure>
 <ul><li><b>Streuung</b> ist die Standardabweichung: So weit liegen die Werte üblicherweise vom Mittelwert entfernt. Unter etwa 20 Werten sagt sie noch wenig aus.</li>
@@ -174,7 +175,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <figure class="k">{{img:drucken}}<figcaption>Auswahl vor dem Ausdruck</figcaption></figure>
 <ol><li>Datensatz öffnen und <b>Drucken / PDF</b> klicken.</li><li>Auswählen, was ausgegeben werden soll.</li><li>Mit <b>Vorschau</b> prüfen.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
 <p>Du kannst den Änderungsverlauf weglassen, leere Stammdaten-Felder ausblenden, die Master/Slave-Markierung abschalten und nur Master- oder nur Slave-Schritte ausgeben. Je nach Einstellung lassen sich auch die beiden Zusatzfelder abwählen. Titel, Dateiname und Fußzeile legt euer Admin für alle fest.</p>
-<p>Fehlt der Knopf, hat euer Admin das Drucken auf Konten mit Schreibrechten oder höher beschränkt.</p>
+<p>Fehlt der Knopf, ist das Drucken für dein Konto nicht freigegeben.</p>
 
 <h2 style="break-before:page">Zentraler Ausdruck</h2>
 <p>Neben „Drucken / PDF“ kann ein zweiter Knopf stehen, im Bild heißt er „Prüfprotokoll“. Was er druckt, hat euer Admin für alle festgelegt. So sieht zum Beispiel ein Protokoll bei jedem gleich aus.</p>
@@ -182,7 +183,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <ol><li>Datensatz öffnen und auf den Knopf klicken.</li><li>Namen eintragen oder <b>Nutzernamen übernehmen</b> anhaken. Name und aktuelles Datum stehen dann am Ende des Ausdrucks.</li><li><b>PDF speichern</b> oder <b>Drucken</b> klicken.</li></ol>
 <p>Der Admin kann den zentralen Ausdruck auch auf die Protokoll-Schritte beschränken.</p>
 <p>„Drucken / PDF“ bleibt daneben bestehen, dort wählst du weiter selbst aus.</p>
-<p><b>Für Admins:</b> Den Knopf schaltest du in den Einstellungen in der Karte „Ausdruck &amp; PDF“ unter „Zentraler Ausdruck“ ein. Dort legst du den Text des Knopfs, den Titel und den Inhalt fest. Am Ende steht wahlweise ein Namensfeld mit Datum, ein Unterschriftsfeld oder nichts. Dateiname, Fußzeile und Seitenzahlen gelten für beide Ausdrucke. Der Ersteller steht nur bei „Drucken / PDF“, Unterschriftsfeld und Namensfeld gibt es nur beim zentralen Ausdruck. Für jeden der beiden Knöpfe kannst du festlegen, dass ihn nur Konten mit Schreibrechten oder höher sehen. Offene Programme zeigen den Knopf, sobald dort der nächste Datensatz geöffnet wird.</p>
+<p><b>Für Admins:</b> Den Knopf schaltest du in den Einstellungen in der Karte „Ausdruck &amp; PDF“ unter „Zentraler Ausdruck“ ein. Dort legst du den Text des Knopfs, den Titel und den Inhalt fest. Am Ende steht wahlweise ein Namensfeld mit Datum, ein Unterschriftsfeld oder nichts. Dateiname, Fußzeile und Seitenzahlen gelten für beide Ausdrucke. Der Ersteller steht nur bei „Drucken / PDF“, Unterschriftsfeld und Namensfeld gibt es nur beim zentralen Ausdruck. Wer die beiden Knöpfe sieht, legst du in der Karte „Nutzerkonten“ in der Tabelle „Rechte“ fest. Offene Programme zeigen den Knopf, sobald dort der nächste Datensatz geöffnet wird.</p>
 </section>
 
 <section class="neu"><h1>Zeiten erfassen</h1>
@@ -234,7 +235,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <li><b>Min und Max eintragen:</b> Das Programm rechnet keine Einheiten um. Mit Grenzen fällt ein Wert in der falschen Einheit meist sofort rot auf.</li>
 <li><b>Mehr als sechs Werte:</b> Verteil sie auf mehrere Schritte. Im Export stehen sie trotzdem in einer Zeile.</li></ul>
 <h2>Master Status</h2>
-<p><b>Master Status</b> sammelt aus allen Datensätzen die fertigen Master-Schritte und alle Schritte, deren Status dafür markiert ist. So siehst du auf einen Blick, was als Nächstes weiterbearbeitet werden kann.</p>
+<p><b>Master Status</b> sammelt aus allen Datensätzen die fertigen Master-Schritte und alle Schritte, deren Status dafür markiert ist. So siehst du auf einen Blick, was als Nächstes weiterbearbeitet werden kann. Ist das Fenster auch für Konten mit Schreibrechten freigegeben, sehen sie darin keine Zeiten.</p>
 <figure class="k">{{img:master}}<figcaption>Fenster „Master Status“</figcaption></figure>
 <h2>Kennung ändern</h2>
 <p>Datensatz öffnen, auf den Stift neben dem Kennungsfeld klicken und die neue Kennung eintragen. Sie darf noch nicht vergeben sein.</p>
@@ -254,10 +255,10 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <figure class="k">{{img:einstellungen}}<figcaption>Einstellungen</figcaption></figure>
 <table><thead><tr><th style="width:44mm">Karte</th><th>Wofür sie da ist</th></tr></thead><tbody>
 <tr><td><b>Header Text</b></td><td>Kurzer Text in der Kopfzeile bei allen Nutzern, zum Beispiel die Abteilung.</td></tr>
-<tr><td><b>Ausdruck &amp; PDF</b></td><td>Titel, Dateiname, Fußzeile, Seitenzahlen, Ersteller. Legt auch fest, ob die Zusatzfelder beim Drucken abwählbar sind. Unter „Zentraler Ausdruck“ richtest du den zweiten Druck-Knopf ein. Beide Knöpfe lassen sich auf Konten mit Schreibrechten oder höher beschränken.</td></tr>
-<tr><td><b>Textfelder</b></td><td>Ganz oben: Stichwort-Markierung für „Alle Datensätze“ einschalten und das Stichwort festlegen. Darunter Namen der Stammdaten- und Textfelder, Schutz, Pflichtfelder und Spalten in „Alle Datensätze“ (höchstens 8). Hier schaltest du auch die Zusatzfelder ein und aus und beschränkst das Kopieren von Schritten.</td></tr>
+<tr><td><b>Ausdruck &amp; PDF</b></td><td>Titel, Dateiname, Fußzeile, Seitenzahlen, Ersteller. Legt auch fest, ob die Zusatzfelder beim Drucken abwählbar sind. Unter „Zentraler Ausdruck“ richtest du den zweiten Druck-Knopf ein.</td></tr>
+<tr><td><b>Textfelder</b></td><td>Ganz oben: Stichwort-Markierung für „Alle Datensätze“ einschalten und das Stichwort festlegen. Darunter Namen der Stammdaten- und Textfelder, Schutz, Pflichtfelder und Spalten in „Alle Datensätze“ (höchstens 8). Hier schaltest du auch die Zusatzfelder ein und aus.</td></tr>
 <tr><td><b>Zeiterfassung</b></td><td>Zeiterfassung für alle ein- oder ausschalten.</td></tr>
-<tr><td><b>Nutzerkonten</b></td><td>Konten anlegen, Rechte vergeben, Passwörter zurücksetzen, Konten löschen oder aus einer TXT-Datei einlesen (<code>Nutzername;Passwort</code> je Zeile).</td></tr>
+<tr><td><b>Nutzerkonten</b></td><td>Konten anlegen, Rechte vergeben, Passwörter zurücksetzen, Konten löschen oder aus einer TXT-Datei einlesen (<code>Nutzername;Passwort</code> je Zeile). In der Tabelle „Rechte“ gibst du einzelne Funktionen frei, siehe unten.</td></tr>
 <tr><td><b>Anmeldeliste</b></td><td>Wer zuletzt aktiv war und mit welcher Version.</td></tr>
 <tr><td><b>Status-Optionen verwalten</b></td><td>Status anlegen, umbenennen, färben und löschen. Siehe unten.</td></tr>
 <tr><td><b>Team-Chat</b></td><td>Chat ein- oder ausschalten und den Team-Chat leeren.</td></tr>
@@ -274,11 +275,13 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 <li><b>Im Master Status Verlauf anzeigen:</b> Schritte mit diesem Status erscheinen im Fenster „Master Status“ und in dessen Verlauf.</li>
 <li><b>Auswahl für Master, Slave, Normal:</b> Bei welchen Schritten der Status zur Wahl steht.</li></ul>
 <p>Ohne gesetzten Zielstatus werden Master nicht automatisch weitergestellt.</p>
-<p>Über der Status-Liste legst du fest, was normalen Nutzern ohne Teamleitung oder Admin Level verborgen bleibt:</p>
-<ul><li><b>Master Arbeitsschritte nur mit Teamleitung / Admin Level anzeigen:</b> Master-Schritte fehlen in Liste, Kanban und Verlauf.</li>
-<li><b>Master Status Verlauf nur für Teamleitung / Admin Level anzeigen:</b> Im Fenster „Verlauf“ fehlen der Reiter „Master Status Verlauf“ und alle Statuswechsel von Master-Schritten.</li></ul>
 <h2>Konten einrichten</h2>
 <p>Gib am besten zwei Personen Adminlevel. Dann bleibt der Zugang erhalten, wenn jemand ausfällt oder das Admin-Kennwort vergessen wird. Das Programm ist für Teams bis etwa 15 Personen gedacht.</p>
+<h2>Rechte festlegen</h2>
+<p>In der Karte „Nutzerkonten“ legst du in der Tabelle <b>Rechte</b> für jede Funktion fest, welche Konten sie nutzen dürfen. Teamleitung und Admin dürfen immer alles. Die Rechte bauen aufeinander auf: Was mit Leserechten geht, geht auch mit Schreibrechten. Änderungen gelten sofort für alle Nutzer.</p>
+<ul><li><b>Master Arbeitsschritte sehen:</b> Ohne Haken fehlen Master-Schritte in Liste, Kanban und Verlauf. Im Ausdruck stehen sie weiterhin.</li>
+<li><b>Master Status Verlauf sehen:</b> Ohne Haken fehlen im Fenster „Verlauf“ der Reiter „Master Status Verlauf“ und alle Statuswechsel von Master-Schritten.</li></ul>
+<figure>{{img:rechte}}<figcaption>Tabelle „Rechte“, graue Haken sind fest vorgegeben</figcaption></figure>
 <h2>Sicherungen</h2>
 <p>Das Programm sichert automatisch, solange es bei jemandem läuft. Abstand (1 bis 7 Tage) und Anzahl (14 bis 28 Sicherungen) sind einstellbar. Aktiviere möglichst auch den zweiten Speicherort auf einem anderen Laufwerk.</p>
 <div class="warn"><p><b>Sicherung zurückspielen:</b> Vorher müssen alle Nutzer das Programm schließen. Die vollständige Anleitung steht in der Karte „Automatisches Backup“ unter <b>Anleitung: Sicherung zurückspielen</b>.</p></div>
@@ -294,7 +297,7 @@ figure.m img { max-height: 72mm; } figure.s img { max-height: 56mm; } figure.duo
 
 <section class="neu faq"><h1>Häufige Fragen</h1>
 <h2>Ich kann nichts ändern.</h2><p>Steht in der Kopfzeile „Nur Leserechte“, darf dein Konto nur ansehen. Ist nur ein einzelnes Feld grau, ist es geschützt. In beiden Fällen hilft ein Admin weiter.</p>
-<h2>Ein Knopf aus dem Handbuch fehlt bei mir.</h2><p>Vergleiche die Tabelle „Wer darf was?“ im Kapitel „Überblick“. Prüfe auch, ob Admin Level oder Teamleitung in der Kopfzeile eingeschaltet ist. Zeiterfassung, Chat und „Master Status“ lassen sich außerdem für alle abschalten.</p>
+<h2>Ein Knopf aus dem Handbuch fehlt bei mir.</h2><p>Vergleiche die Tabelle „Wer darf was?“ im Kapitel „Überblick“. Prüfe auch, ob Admin Level oder Teamleitung in der Kopfzeile eingeschaltet ist. Zeiterfassung und Chat lassen sich außerdem für alle abschalten.</p>
 <h2>Der Master springt nicht auf erledigt.</h2><p>Prüfe, ob alle Slaves unter ihm erledigt sind und vor dem nächsten Master stehen. In den Status-Optionen muss außerdem ein Zielstatus für Master gesetzt sein.</p>
 <h2>„Kennung nicht in Datenbank registriert“</h2><p>Zu dieser Kennung gibt es keinen Datensatz. Prüfe die Schreibweise oder suche unter <b>Alle Datensätze</b>. Neue Datensätze legen Admins und Teamleitung an.</p>
 <h2>Der Datenordner ist nicht erreichbar.</h2><p>Prüfe, ob das Netzlaufwerk verbunden ist, und starte das Programm neu. Wähle nur dann einen anderen Ordner, wenn euer Admin dir das sagt.</p>

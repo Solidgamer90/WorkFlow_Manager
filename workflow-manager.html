@@ -1158,9 +1158,6 @@
                         <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
                             <input type="checkbox" id="admin_report_creator" class="w-4 h-4 rounded border-gray-300 text-indigo-600" checked> Ersteller des Ausdrucks nennen
                         </label>
-                        <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700" title="Konten mit reinen Leserechten sehen den Knopf dann nicht">
-                            <input type="checkbox" id="admin_report_write_only" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> „Drucken / PDF“ nur mit Schreibrechten oder höher
-                        </label>
                         <div data-report-field="extra" class="text-sm text-gray-700">
                             <span class="block text-xs font-medium mb-1"><span data-detail-label="extra">Zusatzfeld 1</span> mit ausgeben</span>
                             <div class="flex flex-wrap gap-4">
@@ -1196,7 +1193,6 @@
                                         <input type="text" id="admin_central_title" maxlength="80" placeholder="Protokoll" class="w-full border border-gray-300 rounded p-2 focus:border-indigo-500 outline-none text-sm">
                                     </div>
                                 </div>
-                                <label class="flex w-fit items-center gap-2 cursor-pointer select-none" title="Konten mit reinen Leserechten sehen den Knopf dann nicht"><input type="checkbox" id="admin_central_write_only" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Zentraler Ausdruck nur mit Schreibrechten oder höher</label>
                                 <label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_central_history" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> Änderungsverlauf mit ausgeben</label>
                                 <div data-report-field="extra"><label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_central_extra" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> <span><span data-detail-label="extra">Zusatzfeld 1</span> mit ausgeben</span></label></div>
                                 <div data-report-field="text"><label class="flex w-fit items-center gap-2 cursor-pointer select-none"><input type="checkbox" id="admin_central_text" class="w-4 h-4 rounded border-gray-300 text-indigo-600"> <span><span data-detail-label="text">Zusatzfeld 2</span> mit ausgeben</span></label></div>
@@ -1277,14 +1273,6 @@
                     <i data-lucide="save" class="w-4 h-4"></i> Einstellungen speichern
                 </button>
 
-                <div class="mt-3 pt-4 border-t border-gray-100">
-                    <label class="flex w-fit items-center gap-2 cursor-pointer select-none text-sm text-gray-700">
-                        <input type="checkbox" id="admin_multicopy_requires_admin" onchange="toggleMultiCopyRequiresAdmin()"
-                               class="w-4 h-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                        Mehrfachauswahl/Kopieren von Arbeitsschritten erfordert Admin Level oder Teamleitung
-                    </label>
-                    <p class="text-xs text-gray-400 mt-1">Deaktiviert: Jeder Nutzer kann Arbeitsschritte per Strg+Klick/Umschalt+Klick markieren, kopieren und einfügen. Aktiviert: nur mit aktivem Admin Level oder Teamleitung möglich</p>
-                </div>
                 </div>
             </div>
 
@@ -1324,13 +1312,34 @@
                 </h3>
 
                 <div id="userAccountsCardBody" class="hidden">
-                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperren sich die Einstellungen für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss. Die <strong>Teamleitung</strong> darf auf der Startseite alles, was Admins dürfen, in die Einstellungen kommt sie aber nur mit dem Admin-Kennwort. Ein Konto hat entweder Adminlevel oder Teamleitung.</p>
+                    <p class="text-gray-500 text-sm mb-4">Jeder Nutzer meldet sich beim Start der App mit einem eigenen <strong>Konto</strong> (Nutzername + Passwort) an. Hier legst du neue Konten an, setzt Passwörter zurück und legst fest, wer Daten <strong>ändern</strong> darf (Schreibrechte) und wer nur ansehen kann. Mit <strong>Adminlevel</strong> entsperren sich die Einstellungen für dieses Konto automatisch beim Anmelden, ohne dass zusätzlich das gemeinsame Admin-Passwort eingegeben werden muss. Die <strong>Teamleitung</strong> darf auf der Startseite alles, was Admins dürfen. Konten ohne Adminlevel öffnen die Einstellungen mit dem Admin-Kennwort. Ein Konto hat entweder Adminlevel oder Teamleitung.</p>
 
                     <div class="mb-2 text-sm text-gray-600">Dein eigenes Konto: <strong id="writeAccessOwnUsername" class="font-mono">–</strong></div>
 
                     <ul id="userAccountsList" class="border border-gray-200 rounded divide-y divide-gray-100 mb-3 max-h-64 overflow-y-auto">
                         <!-- wird per JS befüllt -->
                     </ul>
+
+                    <!-- Rechte je Rolle (seit 4.5.4), siehe ROLE_RIGHTS -->
+                    <div class="pt-4 border-t border-gray-100 mb-4">
+                        <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
+                            <i data-lucide="list-checks" class="w-4 h-4 text-indigo-500"></i> Rechte
+                        </h4>
+                        <p class="text-xs text-gray-500 mb-3">Teamleitung und Admin dürfen immer alles, graue Haken sind fest vorgegeben. Wer mehr Rechte hat, darf auch alles aus den Spalten links davon. Änderungen gelten sofort für alle Nutzer.</p>
+                        <table class="w-full text-left text-sm border-collapse" style="max-width: 56rem;">
+                            <thead>
+                                <tr class="bg-gray-50 border-b border-gray-200 text-gray-600 font-semibold">
+                                    <th class="p-2">Funktion</th>
+                                    <th class="p-2 text-center" style="width: 8rem;">Leserechte</th>
+                                    <th class="p-2 text-center" style="width: 8rem;">Schreibrechte</th>
+                                    <th class="p-2 text-center" style="width: 11rem;">Teamleitung / Admin</th>
+                                </tr>
+                            </thead>
+                            <tbody id="roleRightsBody" class="divide-y divide-gray-100">
+                                <!-- wird per JS befüllt -->
+                            </tbody>
+                        </table>
+                    </div>
 
                     <div class="pt-4 border-t border-gray-100">
                         <h4 class="font-semibold text-sm text-gray-700 mb-1 flex items-center gap-2">
@@ -1415,33 +1424,6 @@
                 <div id="statusOptionsCardBody" class="hidden">
                 <p class="text-gray-500 text-sm mb-2">Hier können die Auswahlpunkte für den Arbeitsschritt-Status (aktuell "Offen" / "Erledigt") umbenannt, gelöscht oder um weitere Status erweitert werden. Die Farbe lässt sich für jeden Status frei wählen – auch nachträglich; Änderungen gelten sofort für alle Nutzer.</p>
                 <p class="text-gray-500 text-sm mb-4">Die beiden Checkboxen je Status steuern die Spalte <strong>"Erledigt"</strong> in der Übersicht "Alle Datensätze" (z.B. <span class="text-xs font-bold font-mono px-2 py-0.5 rounded border bg-yellow-100 text-yellow-800 border-yellow-200">10/20</span>): <strong>Gilt als "Erledigt"</strong> lässt Arbeitsschritte mit diesem Status als erledigt zählen, <strong>In "Erledigt"-Anzeige ignorieren</strong> nimmt sie ganz aus der Zählung heraus (z.B. für reine Info-Einträge). Pro Status kann immer nur eine der beiden gesetzt sein; ohne Häkchen zählt der Status ganz normal als offener Arbeitsschritt mit. Neu angelegte Status starten ohne Häkchen und lassen sich direkt danach in der Liste oben einstellen.</p>
-
-                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;">
-                    <input type="checkbox" id="admin_master_status_requires_admin" onchange="toggleMasterStatusRequiresAdmin()"
-                           class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master Status nur mit Teamleitung / Admin Level ändern</span>
-                </label>
-
-                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
-                       title="Ohne aktives Admin Level oder Teamleitung fehlen Master-Arbeitsschritte in Liste, Kanban und Verlauf, so bleiben nur Slaves und normale Schritte übrig. Ausdruck und PDF enthalten sie weiterhin. Gilt für alle Nutzer.">
-                    <input type="checkbox" id="admin_hide_master_entries" onchange="toggleHideMasterEntries()"
-                           class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master Arbeitsschritte nur mit Teamleitung / Admin Level anzeigen</span>
-                </label>
-
-                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
-                       title="Ohne aktives Admin Level oder Teamleitung fehlt im Fenster &quot;Verlauf&quot; der Reiter &quot;Master Status Verlauf&quot;. Statuswechsel von Master-Arbeitsschritten erscheinen dann auch unter &quot;Alle Änderungen&quot; und &quot;Zuletzt geändert&quot; nicht. Gilt für alle Nutzer.">
-                    <input type="checkbox" id="admin_hide_master_history" onchange="toggleHideMasterHistory()"
-                           class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Master Status Verlauf nur für Teamleitung / Admin Level anzeigen</span>
-                </label>
-
-                <label class="flex w-fit items-center gap-2 mb-4 cursor-pointer" style="max-width: 48rem;"
-                       title="Zeigt neben &quot;Verlauf&quot; den Button &quot;Master Status&quot; (nur mit aktivem Admin Level oder Teamleitung). Er öffnet eine Liste über alle Datensätze: Master-Arbeitsschritte im Master-Ziel-Status sowie Arbeitsschritte in Status mit &quot;Im Master Status Verlauf anzeigen&quot;. Gilt für alle Nutzer.">
-                    <input type="checkbox" id="admin_master_status_window_enabled" onchange="toggleMasterStatusWindowEnabled()"
-                           class="w-4 h-4 accent-purple-600 cursor-pointer">
-                    <span class="text-sm text-gray-700">Fenster „Master Status“ aktivieren</span>
-                </label>
 
                 <div id="statusOptionsList" class="flex flex-col gap-2 mb-4" style="max-width: 48rem;">
                     <!-- Status-Zeilen werden hier per JS eingefügt -->
@@ -3311,7 +3293,7 @@
             window.electronAPI.closeGuard?.onRequest(requestAppClose);
             document.getElementById('appVersionText').textContent = `v${APP_VERSION}${APP_IS_BETA ? ' BETA' : ''}`;
             // Bewusst awaited: syncConfigUI() setzt u.a. timeTrackingEnabled und
-            // multiCopyRequiresAdmin, auf die der restliche Start bereits
+            // roleRights, auf die der restliche Start bereits
             // zugreift. Fehler werden dort selbst abgefangen und gemeldet
             // (siehe dort), der Programmstart laeuft in jedem Fall weiter.
             await syncConfigUI();
@@ -3584,7 +3566,7 @@
             // Mit reinen Leserechten gibt es den Verlauf nicht.
             document.getElementById('globalActivityBtn').classList.toggle('hidden', readOnly);
             document.body.classList.toggle('read-only', readOnly);
-            updatePrintButtons();
+            syncRoleRightsUI();
             if (readOnly) {
                 closeGlobalActivityModal();
                 document.getElementById('stammdatenHistoryModal').classList.add('hidden');
@@ -5985,15 +5967,7 @@
             mergeReportSettings(result.reportSettings);
             document.getElementById('admin_chat_enabled').checked = result.chatEnabled !== false;
             document.getElementById(result.updateSource === 'folder' ? 'admin_update_source_folder' : 'admin_update_source_github').checked = true;
-            multiCopyRequiresAdmin = result.multiCopyRequiresAdmin !== false;
-            document.getElementById('admin_multicopy_requires_admin').checked = multiCopyRequiresAdmin;
-            masterStatusRequiresAdmin = result.masterStatusRequiresAdmin === true;
-            document.getElementById('admin_master_status_requires_admin').checked = masterStatusRequiresAdmin;
-            applyHideMasterEntries(result.hideMasterEntries);
-            applyHideMasterHistory(result.hideMasterHistory);
-            masterStatusWindowEnabled = result.masterStatusWindowEnabled !== false;
-            document.getElementById('admin_master_status_window_enabled').checked = masterStatusWindowEnabled;
-            syncMasterStatusButton();
+            applyRoleRights(result.roleRights);
 
             populateBackupDropdowns();
             document.getElementById('backup_enabled_checkbox').checked = result.backupEnabled !== false;
@@ -6010,77 +5984,113 @@
             applyTimeTrackingUI();
         }
 
-        // Schaltet zentral (fuer alle Nutzer) um, ob Mehrfachauswahl/
-        // Kopieren von Arbeitsschritten Admin Level erfordert.
-        async function toggleMultiCopyRequiresAdmin() {
-            const checkbox = document.getElementById('admin_multicopy_requires_admin');
-            const result = await window.electronAPI.setMultiCopyRequiresAdmin(checkbox.checked);
-            if (!result.success) {
-                showToast('Konnte Einstellung nicht speichern.');
-                checkbox.checked = !checkbox.checked;
-                return;
-            }
-            multiCopyRequiresAdmin = checkbox.checked;
-            showToast(checkbox.checked ? 'Mehrfachauswahl/Kopieren erfordert jetzt Admin Level oder Teamleitung.' : 'Mehrfachauswahl/Kopieren für alle Nutzer freigegeben.');
+        // --- Tabelle "Rechte" in der Kachel Nutzerkonten ---
+        // Je Funktion die niedrigste erlaubte Rolle: 'read' (alle Konten), 'write' (ab
+        // Schreibrechten) oder 'lead' (nur Teamleitung und Admin, die duerfen immer alles).
+        // Die Schluessel, erlaubten Stufen und die Pruefung stehen in userRights.js/main.js.
+        // readers: auch mit reinen Leserechten moeglich.
+        const ROLE_LEVELS = ['read', 'write', 'lead'];
+        const ROLE_NAMES = ['Leserechte', 'Schreibrechte', 'Teamleitung / Admin'];
+        const ROLE_RIGHTS = [
+            { key: 'print', label: 'Drucken / PDF', note: 'Datensatz drucken oder als PDF speichern', readers: true },
+            { key: 'centralPrint', label: 'Zentraler Ausdruck', note: 'Zweiter Druck-Knopf, wird unter „Ausdruck & PDF“ eingerichtet', readers: true },
+            { key: 'measureExport', label: 'Messwerte exportieren', note: 'Auswertung und CSV-Datei in „Alle Datensätze“', readers: true },
+            { key: 'masterEntries', label: 'Master Arbeitsschritte sehen', note: 'Ohne Haken fehlen sie in Liste, Kanban und Verlauf, im Ausdruck stehen sie weiterhin', readers: true },
+            { key: 'masterHistory', label: 'Master Status Verlauf sehen', note: 'Reiter und Statuswechsel von Mastern im Fenster „Verlauf“' },
+            { key: 'masterStatusWindow', label: 'Fenster „Master Status“ öffnen', note: 'Fertige Master und markierte Schritte aus allen Datensätzen' },
+            { key: 'masterStatusChange', label: 'Status von Master Arbeitsschritten ändern', note: 'Betrifft nur das Ändern von Hand, nicht das automatische Weiterstellen' },
+            { key: 'multiCopy', label: 'Arbeitsschritte mehrfach auswählen und kopieren', note: 'Mit Strg+Klick oder Umschalt+Klick' }
+        ];
+        // Bis zum ersten Laden: Standard einer neuen Installation.
+        let roleRights = { print: 'read', centralPrint: 'read', measureExport: 'lead', masterEntries: 'read',
+            masterHistory: 'write', masterStatusWindow: 'lead', masterStatusChange: 'write', multiCopy: 'lead' };
+
+        // Nur fuer die Oberflaeche, main.js prueft selbst noch einmal.
+        function hasRight(key) {
+            const level = roleRights[key];
+            return isAdminLevelActive || level === 'read' || (level === 'write' && canWrite());
         }
 
-        async function toggleHideMasterEntries() {
-            const checkbox = document.getElementById('admin_hide_master_entries');
-            const result = await window.electronAPI.setHideMasterEntries(checkbox.checked);
-            if (!result.success) {
-                showToast('Konnte Einstellung nicht speichern.');
-                checkbox.checked = !checkbox.checked;
-                return;
-            }
-            applyHideMasterEntries(checkbox.checked);
-            showToast(checkbox.checked
-                ? 'Master-Arbeitsschritte sind nur noch mit Admin Level oder Teamleitung sichtbar.'
-                : 'Master-Arbeitsschritte sind wieder für alle sichtbar.');
+        function missingRightText(key) {
+            return roleRights[key] === 'write' ? 'Dafür sind mindestens Schreibrechte nötig.' : 'Dafür ist Admin Level oder Teamleitung erforderlich.';
         }
 
-        async function toggleHideMasterHistory() {
-            const checkbox = document.getElementById('admin_hide_master_history');
-            const result = await window.electronAPI.setHideMasterHistory(checkbox.checked);
-            if (!result.success) {
-                showToast('Konnte Einstellung nicht speichern.');
-                checkbox.checked = !checkbox.checked;
-                return;
-            }
-            applyHideMasterHistory(checkbox.checked);
-            showToast(checkbox.checked
-                ? 'Master Status Verlauf ist nur noch mit Admin Level oder Teamleitung sichtbar.'
-                : 'Master Status Verlauf ist wieder für alle sichtbar.');
-        }
-
-        async function toggleMasterStatusRequiresAdmin() {
-            const checkbox = document.getElementById('admin_master_status_requires_admin');
-            const result = await window.electronAPI.setMasterStatusRequiresAdmin(checkbox.checked);
-            if (!result.success) {
-                showToast('Konnte Einstellung nicht speichern.');
-                checkbox.checked = !checkbox.checked;
-                return;
-            }
-            masterStatusRequiresAdmin = checkbox.checked;
-            applyMasterStatusPermissionUI();
-            showToast(checkbox.checked
-                ? 'Master-Status kann manuell nur noch mit Admin Level oder als Teamleitung geändert werden.'
-                : 'Master-Status ist für Nutzer mit Schreibrechten wieder freigegeben.');
-        }
-
-        // Fenster "Master Status" fuer alle Nutzer ein-/ausschalten (seit 3.45.0).
-        async function toggleMasterStatusWindowEnabled() {
-            const checkbox = document.getElementById('admin_master_status_window_enabled');
-            const result = await window.electronAPI.setMasterStatusWindowEnabled(checkbox.checked);
-            if (!result.success) {
-                showToast('Konnte Einstellung nicht speichern.');
-                checkbox.checked = !checkbox.checked;
-                return;
-            }
-            masterStatusWindowEnabled = checkbox.checked;
+        // Knoepfe, Reiter und Fenster an die Rechte anpassen (auch beim Umschalten des Admin Levels).
+        function syncRoleRightsUI() {
             syncMasterStatusButton();
-            showToast(checkbox.checked
-                ? 'Fenster "Master Status" ist aktiviert.'
-                : 'Fenster "Master Status" ist deaktiviert.');
+            syncGlobalActivityTabs();
+            updatePrintButtons();
+            const mayExport = hasRight('measureExport');
+            document.getElementById('measureExportBtn').classList.toggle('hidden', !mayExport);
+            if (!mayExport) closeMeasureExportModal();
+            if (!canUseMultiSelect() && selectedEntryIds.size > 0) clearEntrySelection();
+        }
+
+        function applyRoleRights(latest) {
+            if (!latest || typeof latest !== 'object') return; // gerade nicht lesbar - Stand behalten
+            const changed = ROLE_RIGHTS.some(({ key }) => latest[key] !== roleRights[key]);
+            roleRights = { ...latest };
+            renderRoleRights();
+            syncRoleRightsUI();
+            if (!changed || !currentDataset) return;
+            const openId = parseInt(document.getElementById('currentEntryId').value);
+            applyStatusFieldLock(currentDataset.eintraege.find(entry => entry.id === openId));
+            lastEntriesListSignature = null;
+            lastKanbanSignature = null;
+            renderList();
+            loadLatestActivity();
+        }
+
+        // Laeuft mit jedem Poll, damit eine Aenderung auch in bereits offenen Sitzungen ankommt.
+        async function refreshRoleRights() {
+            const result = await window.electronAPI.getRoleRights();
+            if (result && result.success) applyRoleRights(result.data);
+        }
+
+        async function setRoleRight(key, level) {
+            const result = await window.electronAPI.setRoleRight(key, level);
+            if (!result.success) {
+                showToast(result.error || 'Konnte Einstellung nicht speichern.');
+                renderRoleRights();
+                return;
+            }
+            applyRoleRights({ ...roleRights, ...result.data });
+            showToast('Rechte gespeichert.');
+        }
+
+        function renderRoleRights() {
+            const body = document.getElementById('roleRightsBody');
+            if (!body.children.length) {
+                body.replaceChildren(...ROLE_RIGHTS.map(right => {
+                    const tr = document.createElement('tr');
+                    const name = document.createElement('td');
+                    name.className = 'p-2 text-gray-700';
+                    const note = document.createElement('span');
+                    note.className = 'block text-xs text-gray-400';
+                    note.textContent = right.note;
+                    name.append(right.label, note);
+                    tr.append(name, ...ROLE_LEVELS.map((level, i) => {
+                        const td = document.createElement('td');
+                        td.className = 'p-2 text-center';
+                        const box = document.createElement('input');
+                        box.type = 'checkbox';
+                        box.className = 'w-4 h-4 accent-purple-600';
+                        box.setAttribute('aria-label', `${right.label}: ${ROLE_NAMES[i]}`);
+                        box.disabled = level === 'lead' || (level === 'read' && !right.readers);
+                        box.style.cursor = box.disabled ? 'not-allowed' : 'pointer';
+                        if (box.disabled) box.title = level === 'lead' ? 'Teamleitung und Admin dürfen immer alles' : 'Mit reinen Leserechten nicht möglich';
+                        // Aufsteigend: Haken weg heisst, erst die naechsthoehere Rolle darf es.
+                        box.onchange = () => setRoleRight(right.key, box.checked ? level : ROLE_LEVELS[i + 1]);
+                        td.append(box);
+                        return td;
+                    }));
+                    return tr;
+                }));
+            }
+            ROLE_RIGHTS.forEach((right, row) => {
+                const lowest = ROLE_LEVELS.indexOf(roleRights[right.key]);
+                body.children[row].querySelectorAll('input').forEach((box, i) => { box.checked = i >= lowest; });
+            });
         }
 
         // Umstellen auf das Netzlaufwerk nur nach Warnung: Die Mindestversion
@@ -6242,7 +6252,6 @@
             pageNumbers: 'admin_report_pagenumbers', creator: 'admin_report_creator',
             extraOptional: 'admin_report_extra_optional', textOptional: 'admin_report_text_optional',
             protocolEnabled: 'admin_protocol_enabled',
-            printWriteOnly: 'admin_report_write_only', centralWriteOnly: 'admin_central_write_only',
             centralEnabled: 'admin_central_enabled', centralButton: 'admin_central_button', centralTitle: 'admin_central_title',
             centralHistory: 'admin_central_history', centralExtra: 'admin_central_extra', centralText: 'admin_central_text',
             centralHideEmpty: 'admin_central_hide_empty', centralRoleMarks: 'admin_central_role_marks',
@@ -6252,7 +6261,7 @@
         const REPORT_DEFAULTS = {
             title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}',
             extraOptional: false, textOptional: false,
-            protocolEnabled: false, printWriteOnly: false, centralWriteOnly: false,
+            protocolEnabled: false,
             centralEnabled: false, centralButton: 'Protokoll', centralTitle: 'Protokoll', centralHistory: true, centralExtra: true, centralText: true,
             centralHideEmpty: false, centralRoleMarks: true, centralRoles: 'all', centralSign: 'name', centralNameLabel: 'Name'
         };
@@ -6295,17 +6304,11 @@
             if (!protocol && roles.value === 'protocol') roles.value = 'all';
         }
 
-        // Darf dieses Konto drucken? (main.js prueft es noch einmal)
-        function mayPrint(central) {
-            const report = savedReportSettings || REPORT_DEFAULTS;
-            return canWrite() || !(central ? report.centralWriteOnly : report.printWriteOnly);
-        }
-
         // Knoepfe auf der Startseite nach dem gespeicherten Stand, nicht nach der offenen Kachel
         function updatePrintButtons() {
             if (!savedReportSettings) return;
-            document.getElementById('exportBtn').classList.toggle('hidden', !mayPrint(false));
-            document.getElementById('centralPrintBtn').classList.toggle('hidden', !savedReportSettings.centralEnabled || !mayPrint(true));
+            document.getElementById('exportBtn').classList.toggle('hidden', !hasRight('print'));
+            document.getElementById('centralPrintBtn').classList.toggle('hidden', !savedReportSettings.centralEnabled || !hasRight('centralPrint'));
             document.getElementById('centralPrintText').textContent = savedReportSettings.centralButton;
         }
 
@@ -6323,7 +6326,9 @@
 
         async function refreshReportSettings() {
             try {
-                mergeReportSettings((await window.electronAPI.getConfig()).reportSettings);
+                const config = await window.electronAPI.getConfig();
+                applyRoleRights(config.roleRights);
+                mergeReportSettings(config.reportSettings);
             } catch (err) { /* gerade nicht lesbar - letzten Stand behalten */ }
         }
 
@@ -6667,13 +6672,9 @@
         let selectedEntryIds = new Set();
         let lastRangeAnchorId = null; // fuer Umschalt+Klick (Bereichsauswahl)
         let copiedEntriesBuffer = []; // [{ title, text }, ...] - Schnappschuss zum Zeitpunkt des Kopierens
-        let multiCopyRequiresAdmin = true; // aus config.json geladen, siehe syncConfigUI()
-        let masterStatusRequiresAdmin = false; // aus config.json; betrifft nur manuelle Master-Statusaenderungen
-
-        let hideMasterEntries = false; // zentral in der Datenbank: Master-Schritte nur mit Admin Level anzeigen
 
         function isEntryHidden(entry) {
-            return hideMasterEntries && !isAdminLevelActive && !!entry && entry.role === 'master';
+            return !!entry && entry.role === 'master' && !hasRight('masterEntries');
         }
 
         // Nur fuer die ANZEIGE. currentDataset.eintraege bleibt vollstaendig, sonst
@@ -6699,45 +6700,16 @@
             if (selectedEntryIds.size !== before) updateMultiSelectToolbar();
         }
 
-        function applyHideMasterEntries(value) {
-            if (typeof value !== 'boolean') return; // gerade nicht lesbar - Stand behalten
-            document.getElementById('admin_hide_master_entries').checked = value;
-            if (value === hideMasterEntries) return;
-            hideMasterEntries = value;
-            if (currentDataset) renderList();
-        }
-
-        async function refreshHideMasterEntries() {
-            const result = await window.electronAPI.getHideMasterEntries();
-            if (result && result.success) applyHideMasterEntries(result.hideMasterEntries);
-        }
-
-        let hideMasterHistory = false; // zentral in der Datenbank: Master Status Verlauf nur mit Admin Level / Teamleitung
-
         // Die Zeilen selbst laesst main.js weg (getHistoryFilter), hier geht es nur
         // um die Reiter: Ohne "Master Status Verlauf" bliebe ein einzelner uebrig.
         function syncGlobalActivityTabs() {
-            const hidden = hideMasterHistory && !isAdminLevelActive;
+            const hidden = !hasRight('masterHistory');
             document.getElementById('globalActivityTabs').classList.toggle('hidden', hidden);
             if (hidden && globalActivityTab === 'master') setGlobalActivityTab('all');
         }
 
-        function applyHideMasterHistory(value) {
-            if (typeof value !== 'boolean') return; // gerade nicht lesbar - Stand behalten
-            document.getElementById('admin_hide_master_history').checked = value;
-            if (value === hideMasterHistory) return;
-            hideMasterHistory = value;
-            syncGlobalActivityTabs();
-            loadLatestActivity();
-        }
-
-        async function refreshHideMasterHistory() {
-            const result = await window.electronAPI.getHideMasterHistory();
-            if (result && result.success) applyHideMasterHistory(result.hideMasterHistory);
-        }
-
         function isMasterStatusLocked(entry) {
-            return !!entry && entry.role === 'master' && masterStatusRequiresAdmin && !isAdminLevelActive;
+            return !!entry && entry.role === 'master' && roleRights.masterStatusChange === 'lead' && !isAdminLevelActive;
         }
 
         function canChangeEntryStatus(entry) {
@@ -6753,70 +6725,10 @@
                 : '';
         }
 
-        function applyMasterStatusPermissionUI() {
-            const checkbox = document.getElementById('admin_master_status_requires_admin');
-            if (checkbox) checkbox.checked = masterStatusRequiresAdmin;
-            const currentId = currentDataset ? parseInt(document.getElementById('currentEntryId').value) : NaN;
-            const currentEntry = currentDataset ? currentDataset.eintraege.find(entry => entry.id === currentId) : null;
-            applyStatusFieldLock(currentEntry);
-            lastEntriesListSignature = null;
-            lastKanbanSignature = null;
-            if (currentDataset) renderList();
-        }
-
         function canUseMultiSelect() {
             // Ohne Schreibrechte ist Kopieren/Einfuegen sinnlos (das Einfuegen
             // waere ohnehin gesperrt) - dann gar nicht erst markieren lassen.
-            if (!canWrite()) return false;
-            return !multiCopyRequiresAdmin || isAdminLevelActive;
-        }
-
-        // Laedt die Mehrfachauswahl/Kopieren-Berechtigung frisch aus der config.json
-        // (wird bei jedem 6s-Poll aufgerufen, siehe refreshEntriesList). Aendert sich
-        // dadurch etwas, wird das sofort beruecksichtigt:
-        // - wird die Berechtigung strenger (jetzt Admin Level noetig) und der eigene
-        //   Nutzer ist kein Admin, wird eine evtl. bestehende Auswahl sofort beendet
-        //   (sonst koennte man mit einer "alten" Auswahl trotzdem noch kopieren).
-        // - ist gerade der Admin Bereich geoeffnet, wird die dortige Checkbox live
-        //   mit nachgezogen, damit sie nicht den falschen Stand anzeigt.
-        async function refreshMultiCopyPermission() {
-            const result = await window.electronAPI.getMultiCopyRequiresAdmin();
-            if (!result || !result.success) return; // z.B. Netzlaufwerk kurz nicht erreichbar - bisherigen Stand behalten
-
-            const freshValue = result.multiCopyRequiresAdmin !== false;
-            if (freshValue === multiCopyRequiresAdmin) return; // keine Aenderung - nichts zu tun
-
-            multiCopyRequiresAdmin = freshValue;
-
-            const checkbox = document.getElementById('admin_multicopy_requires_admin');
-            if (checkbox) checkbox.checked = multiCopyRequiresAdmin;
-
-            if (!canUseMultiSelect() && selectedEntryIds.size > 0) {
-                clearEntrySelection();
-                showToast('Mehrfachauswahl/Kopieren erfordert jetzt Admin Level oder Teamleitung - Auswahl wurde beendet.');
-            }
-        }
-
-        // Wie refreshMasterStatusPermission: eine Aenderung im Admin Bereich
-        // kommt so auch bei bereits laufenden Sitzungen an.
-        async function refreshMasterStatusWindowEnabled() {
-            const result = await window.electronAPI.getMasterStatusWindowEnabled();
-            if (!result || !result.success) return;
-            const freshValue = result.masterStatusWindowEnabled !== false;
-            if (freshValue === masterStatusWindowEnabled) return;
-            masterStatusWindowEnabled = freshValue;
-            const checkbox = document.getElementById('admin_master_status_window_enabled');
-            if (checkbox) checkbox.checked = masterStatusWindowEnabled;
-            syncMasterStatusButton();
-        }
-
-        async function refreshMasterStatusPermission() {
-            const result = await window.electronAPI.getMasterStatusRequiresAdmin();
-            if (!result || !result.success) return;
-            const freshValue = result.masterStatusRequiresAdmin === true;
-            if (freshValue === masterStatusRequiresAdmin) return;
-            masterStatusRequiresAdmin = freshValue;
-            applyMasterStatusPermissionUI();
+            return canWrite() && hasRight('multiCopy');
         }
 
         // Gemeinsamer "Erfolgsteil" fuer confirmAdminLevel() (Kennwort eingegeben)
@@ -6842,14 +6754,9 @@
             isAdminLoggedIn = false;
             stopAdminAreaPolling();
             closeAdminTimeEntryModal();
-            closeMeasureExportModal();
-            document.getElementById('measureExportBtn').classList.add('hidden');
             updateAdminLevelUI();
-            applyWriteAccessUI();
+            applyWriteAccessUI(); // passt auch die Rechte an, siehe syncRoleRightsUI()
             loadLatestActivity();
-            if (multiCopyRequiresAdmin && selectedEntryIds.size > 0) {
-                clearEntrySelection();
-            }
             if (timeTrackingEnabled) refreshAdminTotalTimesCache().then(renderList);
         }
 
@@ -6934,8 +6841,7 @@
         function updateAdminLevelUI() {
             applyLeadAccountUI();
             syncMyTimesWithAdminLevel();
-            syncMasterStatusButton();
-            syncGlobalActivityTabs();
+            syncRoleRightsUI();
             // Welche Felder Admin Level benötigen, ist jetzt im Admin Bereich frei
             // konfigurierbar (siehe stammdatenFieldSettings) statt fest einprogrammiert.
             // Ist die Einstellung für ein Feld ausnahmsweise noch nicht geladen
@@ -7933,7 +7839,7 @@
             const allowed = canArchiveDatasets();
             const count = selectedDatasetBarcodes.size;
             document.getElementById('allDatasetsSelectHeader').classList.toggle('hidden', !allowed);
-            document.getElementById('measureExportBtn').classList.toggle('hidden', !isAdminLevelActive);
+            document.getElementById('measureExportBtn').classList.toggle('hidden', !hasRight('measureExport'));
             // Ohne Markierung nur unsichtbar: Der Platz bleibt, die Liste rutscht nicht.
             const archiveBtn = document.getElementById('allDatasetsArchiveBtn');
             archiveBtn.classList.toggle('hidden', !allowed);
@@ -8586,7 +8492,7 @@
         }
 
         async function openGlobalActivityModal() {
-            await refreshHideMasterHistory(); // auch ohne geladenen Datensatz aktuell
+            await refreshRoleRights(); // auch ohne geladenen Datensatz aktuell
             const result = await window.electronAPI.db.getGlobalActivity();
             if (!result.success) {
                 showToast(result.error);
@@ -8622,7 +8528,7 @@
                 stopGlobalActivityPolling(); // Sicherheitsnetz, falls doch mal ohne close() geschlossen
                 return;
             }
-            await refreshHideMasterHistory();
+            await refreshRoleRights();
 
             const result = await window.electronAPI.db.getGlobalActivity();
             if (!result.success) return; // stiller Fehlschlag - naechster Poll versucht's erneut
@@ -8673,7 +8579,7 @@
         }
 
         // ==========================================
-        // FENSTER "MASTER STATUS" (seit 3.45.0, nur Admin Level)
+        // FENSTER "MASTER STATUS" (seit 3.45.0), Recht masterStatusWindow
         // ==========================================
         // Listet alle Arbeitsschritte ueber ALLE Barcodes, die gerade im
         // Master-Ziel-Status stehen (von Hand oder automatisch gesetzt), im Stil
@@ -8684,15 +8590,9 @@
         let masterStatusPollingInterval = null;
         let lastMasterStatusSignature = null;
         let lastMasterStatusData = { statusName: null, entries: [] };
-        // Admin Bereich > Status-Optionen, gilt fuer alle Nutzer (config.json).
-        let masterStatusWindowEnabled = true;
-
-        function isMasterStatusWindowAvailable() {
-            return isAdminLevelActive && masterStatusWindowEnabled;
-        }
 
         function syncMasterStatusButton() {
-            const available = isMasterStatusWindowAvailable();
+            const available = hasRight('masterStatusWindow');
             document.getElementById('masterStatusBtn').classList.toggle('hidden', !available);
             if (!available && !document.getElementById('masterStatusModal').classList.contains('hidden')) {
                 closeMasterStatusModal();
@@ -8700,12 +8600,8 @@
         }
 
         async function openMasterStatusModal() {
-            if (!masterStatusWindowEnabled) {
-                showToast('Das Fenster "Master Status" ist in den Einstellungen deaktiviert.');
-                return;
-            }
-            if (!isAdminLevelActive) {
-                showToast('Für diese Ansicht ist Admin Level oder Teamleitung erforderlich.');
+            if (!hasRight('masterStatusWindow')) {
+                showToast(missingRightText('masterStatusWindow'));
                 return;
             }
             lastMasterStatusSignature = null;
@@ -8742,7 +8638,7 @@
             const data = result.data || { statusName: null, entries: [] };
             const signature = JSON.stringify(data)
                 + '|' + JSON.stringify(statusOptions.map(s => [s.name, s.color, s.visible_for_all, s.visible_for_master, s.visible_for_slave, s.visible_for_normal]))
-                + '|write:' + canWrite() + '|tt:' + timeTrackingEnabled + ':' + timeTrackingManualOnly
+                + '|write:' + canWrite() + '|admin:' + isAdminLevelActive + '|change:' + roleRights.masterStatusChange + '|tt:' + timeTrackingEnabled + ':' + timeTrackingManualOnly
                 + '|pa:' + getFieldLabel('feld9');
             if (signature === lastMasterStatusSignature) return true;
             lastMasterStatusSignature = signature;
@@ -8766,7 +8662,8 @@
         function masterStatusTimeHtml(entry) {
             if (!timeTrackingEnabled) return '';
             const parts = [];
-            if (isTimeTrackingVisibleForEntry(entry)) {
+            // Gesamtzeiten aller Nutzer nur mit Admin Level oder Teamleitung
+            if (isAdminLevelActive && isTimeTrackingVisibleForEntry(entry)) {
                 const total = Number(entry.total_minutes) || 0;
                 parts.push(`<button data-master-status-time="${entry.id}"
                         title="Zeiterfassung dieses Arbeitsschritts verwalten (Gesamtzeit aller Nutzer, alle Buchungszeiträume)"
@@ -8799,7 +8696,7 @@
             if (!statusName && historyStatusNames.length === 0) {
                 description.textContent = '';
                 badge.textContent = '';
-                emptyMsg.textContent = 'Es ist weder ein Master-Ziel-Status festgelegt noch ein Status mit „Im Master Status Verlauf anzeigen“ markiert (Einstellungen › Status-Optionen).';
+                emptyMsg.textContent = !hasRight('masterEntries') ? 'Master-Arbeitsschritte sind für dein Konto ausgeblendet.' : 'Es ist weder ein Master-Ziel-Status festgelegt noch ein Status mit „Im Master Status Verlauf anzeigen“ markiert (Einstellungen › Status-Optionen).';
                 emptyMsg.classList.remove('hidden');
                 return;
             }
@@ -8858,8 +8755,8 @@
                                 <select data-master-status-select="${entry.id}"
                                         class="text-[10px] uppercase font-bold py-1 border cursor-pointer outline-none ${escapeForAttribute(meta.color)}"
                                         style="appearance: auto; border-radius: 9999px; padding-left: 0.625rem; padding-right: 1.25rem;"
-                                        title="${canWrite() ? 'Status direkt ändern' : 'Nur Leserechte - Status kann nicht geändert werden'}"
-                                        ${canWrite() ? '' : 'disabled'}></select>
+                                        title="${isMasterStatusLocked(entry) ? 'Master-Status erfordert Admin Level oder Teamleitung' : 'Status direkt ändern'}"
+                                        ${canWrite() && !isMasterStatusLocked(entry) ? '' : 'disabled'}></select>
                             </div>
                         </div>
                         <div class="entry-preview-text text-xs text-gray-500 line-clamp-2">${escapeForDisplay(entry.text) || 'Kein Text...'}</div>
@@ -8903,8 +8800,8 @@
             const original = (lastMasterStatusData.entries.find(e => e.id === entryId) || {}).status;
             const resetSelect = () => { if (select && original) select.value = original; };
             if (!requireWriteAccess()) { resetSelect(); return; }
-            if (!isAdminLevelActive) {
-                showToast('Für diese Ansicht ist Admin Level oder Teamleitung erforderlich.');
+            if (!hasRight('masterStatusWindow')) {
+                showToast(missingRightText('masterStatusWindow'));
                 resetSelect();
                 return;
             }
@@ -9954,7 +9851,7 @@
                 updateBarcodeNavigationButtons();
             }
 
-            // Mehrfachauswahl/Kopieren-Berechtigung und die Stammdaten-Feld-
+            // Die Rechte (Tabelle in "Nutzerkonten") und die Stammdaten-Feld-
             // Einstellungen bei jedem Poll frisch nachladen, damit Aenderungen im
             // Admin Bereich bei ALLEN bereits laufenden Sitzungen innerhalb weniger
             // Sekunden greifen - ohne Neustart. Bewusst in try/catch: schlaegt eine
@@ -9962,11 +9859,7 @@
             // darf das NICHT verhindern, dass die Arbeitsschritte selbst aktualisiert
             // werden - der naechste Poll versucht es ohnehin erneut.
             try {
-                await refreshMultiCopyPermission();
-                await refreshMasterStatusPermission();
-                await refreshMasterStatusWindowEnabled();
-                await refreshHideMasterEntries();
-                await refreshHideMasterHistory();
+                await refreshRoleRights();
                 await refreshStammdatenFieldSettingsLive();
                 await refreshStatusOptionsLive();
             } catch (err) {
@@ -10308,9 +10201,10 @@
                 showToast('Dieser Ausdruck ist nicht mehr eingeschaltet.');
                 return;
             }
-            if (!mayPrint(central)) {
+            const right = central ? 'centralPrint' : 'print';
+            if (!hasRight(right)) {
                 exportOptionsOpen = null;
-                showToast('Dafür sind mindestens Schreibrechte nötig.');
+                showToast(missingRightText(right));
                 return;
             }
             document.getElementById('exportOptionsModal').classList.toggle('central', central);
@@ -10671,7 +10565,7 @@
 
             list.innerHTML = '';
             if (!displayEntries.length && currentDataset.eintraege.length) {
-                list.innerHTML = '<li class="text-sm text-gray-400 italic p-3">Hier gibt es nur Master-Arbeitsschritte. Sie sind nur mit Admin Level oder Teamleitung sichtbar.</li>';
+                list.innerHTML = '<li class="text-sm text-gray-400 italic p-3">Hier gibt es nur Master-Arbeitsschritte. Sie sind für dein Konto ausgeblendet.</li>';
             }
 
             displayEntries.forEach((entry) => {
@@ -11062,7 +10956,7 @@
                 })),
                 write: canWrite(),
                 admin: isAdminLevelActive,
-                masterStatusRequiresAdmin,
+                masterStatusChange: roleRights.masterStatusChange,
                 stepNumbers: showStepNumbers ? currentDataset.eintraege.map(e => e.id) : null,
                 open: isNaN(openEntryId) ? null : openEntryId
             });
@@ -11702,7 +11596,7 @@
         async function selectEntry(id, { scrollIntoList = false } = {}) {
             // z.B. Klick auf einen Master-Schritt im Aenderungsverlauf
             if (isEntryHidden(currentDataset.eintraege.find(e => e.id === id))) {
-                showToast('Master-Arbeitsschritte sind nur mit Admin Level oder Teamleitung sichtbar.');
+                showToast('Master-Arbeitsschritte sind für dein Konto ausgeblendet.');
                 return;
             }
             const selectionRequestId = ++entrySelectionRequestId;
@@ -11750,7 +11644,7 @@
             entry._isNew = currentDataset.eintraege[entryIndex]._isNew; // Sonderstatus-Markierung beibehalten
             currentDataset.eintraege[entryIndex] = entry;
             if (isEntryHidden(entry)) { // inzwischen zum Master geworden
-                showToast('Master-Arbeitsschritte sind nur mit Admin Level oder Teamleitung sichtbar.');
+                showToast('Master-Arbeitsschritte sind für dein Konto ausgeblendet.');
                 renderList();
                 return;
             }

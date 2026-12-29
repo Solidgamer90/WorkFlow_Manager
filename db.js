@@ -2782,36 +2782,6 @@ function setTitleMarker(db, { enabled, word } = {}) {
     }, 'setTitleMarker');
 }
 
-// "Master-Arbeitsschritte nur fuer Admins anzeigen" (seit 4.3.1), Standard aus.
-function getHideMasterEntries(db) {
-    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'hide_master_entries'").get();
-    return !!row && row.value === '1';
-}
-
-function setHideMasterEntries(db, hide) {
-    return withRetry(() => {
-        db.prepare(`
-            INSERT INTO app_settings (key, value) VALUES ('hide_master_entries', ?)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value
-        `).run(hide ? '1' : '0');
-    }, 'setHideMasterEntries');
-}
-
-// "Master Status Verlauf nur fuer Teamleitung / Admin Level anzeigen" (seit 4.5.4), Standard aus.
-function getHideMasterHistory(db) {
-    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'hide_master_history'").get();
-    return !!row && row.value === '1';
-}
-
-function setHideMasterHistory(db, hide) {
-    return withRetry(() => {
-        db.prepare(`
-            INSERT INTO app_settings (key, value) VALUES ('hide_master_history', ?)
-            ON CONFLICT(key) DO UPDATE SET value = excluded.value
-        `).run(hide ? '1' : '0');
-    }, 'setHideMasterHistory');
-}
-
 // ==========================================
 // VORLAGEN (seit 4.4.0)
 // ==========================================
@@ -3716,10 +3686,6 @@ module.exports = {
     getStammdatenFieldSettings,
     getReportSettings,
     setReportSettings,
-    getHideMasterEntries,
-    setHideMasterEntries,
-    getHideMasterHistory,
-    setHideMasterHistory,
     getDetailFields,
     parseMeasurements,
     normalizeMeasurements,

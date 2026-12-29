@@ -63,11 +63,11 @@ app.whenReady().then(async () => {
         const channel = name => main.match(new RegExp(`ipcMain\\.handle\\('${name}'[\\s\\S]*?\\n\\}\\)?;`))[0];
         for (const name of ['db:deleteDataset', 'db:deleteEntry', 'trash:restore', 'db:renameBarcode',
             'db:saveStammdaten', 'db:importEntries', 'db:replaceEntriesWithImport',
-            'db:getMeasurementTemplates', 'db:getMeasurementReport', 'db:exportMeasurementsCsv', 'config:setBarcodeMirrorField',
+            'config:setBarcodeMirrorField',
             'config:setTimeTrackingManualOnly', 'time:getSummary', 'time:closePeriod', 'time:deletePeriod', 'time:exportCsv']) {
             assert.ok(channel(name).includes('requireElevatedSession'), name);
         }
-        for (const name of ['db:setTitleMarker', 'db:updateStammdatenFieldSettings', 'accounts:setIsLead', 'config:setReportSettings', 'backup:runNow', 'config:setTimeTrackingMode', 'chat:clear']) {
+        for (const name of ['db:setTitleMarker', 'db:updateStammdatenFieldSettings', 'accounts:setIsLead', 'config:setReportSettings', 'config:setRoleRight', 'backup:runNow', 'config:setTimeTrackingMode', 'chat:clear']) {
             assert.ok(!channel(name).includes('requireElevatedSession'), name + ' bleibt Admins vorbehalten');
         }
         console.log('PASS: Startseite erlaubt, Einstellungen gesperrt, Entzug wirkt sofort');
@@ -117,7 +117,8 @@ app.whenReady().then(async () => {
             const master = { role: 'master' };
             const calls = [...window.leadCalls];
             await toggleLeadLevel(); await sleep(200);
-            hideMasterEntries = true; masterStatusRequiresAdmin = true;
+            const before = { ...roleRights };
+            applyRoleRights({ ...before, masterEntries: 'lead', masterStatusChange: 'lead' });
             if (!isEntryHidden(master) || !isMasterStatusLocked(master)) throw new Error('ohne Teamleitung nicht gesperrt');
             await toggleLeadLevel(); await sleep(200);
             if (isEntryHidden(master) || isMasterStatusLocked(master)) throw new Error('Master-Schritte fuer die Teamleitung gesperrt');
@@ -133,7 +134,7 @@ app.whenReady().then(async () => {
             const frame = $('leadLevelBtn').classList.contains('bg-slate-700');
             closeMyTimesModal();
             await toggleLeadLevel(); await sleep(200);
-            hideMasterEntries = false; masterStatusRequiresAdmin = false;
+            applyRoleRights(before);
             const time = [gear, manage, gearOff, frame];
             return { time, on, inSettings, empty, typed, off, modalWhenOff, asksPassword, asAdmin, back, calls };
         })()`);

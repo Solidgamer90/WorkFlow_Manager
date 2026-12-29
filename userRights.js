@@ -163,7 +163,77 @@ function startWithFirstAccount(db, account, legacyAdminHash) {
     }).immediate();
 }
 
+// Tabelle "Rechte" (seit 4.5.4, Einstellungen > Nutzerkonten): je Funktion die
+// niedrigste Rolle, die sie nutzen darf. 'read' = alle Konten, 'write' = ab
+// Schreibrechten, 'lead' = nur Teamleitung und Admin. Die beiden duerfen immer alles.
+// Liegt als JSON in app_settings der verschluesselten Hauptdatenbank.
+// Hier stehen die erlaubten Stufen je Funktion.
+const ROLE_RIGHTS = Object.freeze({
+    print: ['read', 'write', 'lead'],
+    centralPrint: ['read', 'write', 'lead'],
+    measureExport: ['read', 'write', 'lead'],
+    masterEntries: ['read', 'write', 'lead'],
+    masterHistory: ['write', 'lead'],
+    masterStatusWindow: ['write', 'lead'],
+    masterStatusChange: ['write', 'lead'],
+    multiCopy: ['write', 'lead']
+});
+
+function readAppSetting(db, key) {
+    const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key);
+    return row ? row.value : null;
+}
+
+function parseObject(json) {
+    try { return Object(JSON.parse(json)); } catch (err) { return {}; }
+}
+
+// Stand aus den Einstellungen vor 4.5.4 (Datenbank und config.json), solange
+// noch niemand die Tabelle geaendert hat.
+function getLegacyRoleRights(db, config) {
+    const report = parseObject(readAppSetting(db, 'report_settings'));
+    const cfg = config || {};
+    return {
+        print: report.printWriteOnly === true ? 'write' : 'read',
+        centralPrint: report.centralWriteOnly === true ? 'write' : 'read',
+        measureExport: 'lead',
+        masterEntries: readAppSetting(db, 'hide_master_entries') === '1' ? 'lead' : 'read',
+        masterHistory: 'write',
+        masterStatusWindow: 'lead',
+        masterStatusChange: cfg.masterStatusRequiresAdmin === true ? 'lead' : 'write',
+        multiCopy: cfg.multiCopyRequiresAdmin !== false ? 'lead' : 'write'
+    };
+}
+
+// readConfig wird nur aufgerufen, wenn etwas noch nicht gespeichert ist.
+function getRoleRights(db, readConfig) {
+    const stored = parseObject(readAppSetting(db, 'role_rights'));
+    const keys = Object.keys(ROLE_RIGHTS);
+    const known = key => ROLE_RIGHTS[key].includes(stored[key]);
+    const legacy = keys.every(known) ? null : getLegacyRoleRights(db, readConfig());
+    return Object.fromEntries(keys.map(key => [key, known(key) ? stored[key] : legacy[key]]));
+}
+
+// Speichert immer alle Stufen. Ohne changes wird nur der bisherige Stand
+// festgehalten, bevor die alten Einstellungen ueberschrieben werden.
+function saveRoleRights(db, readConfig, changes = {}) {
+    for (const [key, level] of Object.entries(changes)) {
+        if (!Object.hasOwn(ROLE_RIGHTS, key) || !ROLE_RIGHTS[key].includes(level)) throw new Error('Ungültige Angabe für die Rechte.');
+    }
+    return db.transaction(() => {
+        const rights = { ...getRoleRights(db, readConfig), ...changes };
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('role_rights', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(JSON.stringify(rights));
+        return rights;
+    }).immediate();
+}
+
 module.exports = {
+    ROLE_RIGHTS,
+    getRoleRights,
+    saveRoleRights,
     NO_RIGHTS,
     ensureSchema,
     accountFingerprint,

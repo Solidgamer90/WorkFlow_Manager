@@ -37,5 +37,6 @@ app.whenReady().then(async () => { try {
   await js(`emptyTemplateEditor(); document.getElementById('templateEditorModal').classList.add('hidden'); closeImportModal();`);
   await shot('chat', `document.getElementById('chatPanelContainer')`, `if(chatCollapsed) toggleChatCollapse();`, 900); await js(`if(!chatCollapsed) toggleChatCollapse();`);
   await shot('einstellungen', null, `isAdminLoggedIn=true; isAdminLevelActive=true; updateAdminLevelUI(); switchView('admin'); window.scrollTo(0,0);`, 700);
+  await shot('rechte', `document.getElementById('roleRightsBody').closest('table')`, `document.getElementById('userAccountsCardBody').classList.remove('hidden'); document.getElementById('roleRightsBody').closest('table').scrollIntoView({block:'center'});`, 700);
   console.log('Konsolenfehler', JSON.stringify(errors)); app.exit(0);
  } catch (e) { console.error(e.stack || e); app.exit(1); } });
