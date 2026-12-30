@@ -38,6 +38,15 @@
     #modalBody { padding: 14px 22px 18px; }
     #modalMessage { font-size: 14px; font-weight: 700; white-space: pre-wrap; }
     #modalDetail { font-size: 13px; color: #475569; margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+    /* Update-Notes: Kasten wie im Fenster "Update verfuegbar". Nur er scrollt,
+       Meldung, Fehlertext und Knoepfe bleiben sichtbar. */
+    #modalNotes { display: none; margin-top: 12px; padding: 11px 12px; overflow-y: auto; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 13px; line-height: 1.45; color: #475569; }
+    #modalNotes b { display: block; margin-bottom: 4px; }
+    #modalNotesText { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .withNotes#modalScroll { display: flex; flex-direction: column; }
+    .withNotes > * { flex-shrink: 0; }
+    .withNotes > #modalBody { flex-shrink: 1; min-height: 170px; display: flex; flex-direction: column; }
+    .withNotes #modalNotes { display: block; }
     #modalError { display: none; white-space: pre-line; overflow-wrap: anywhere; margin: 12px 22px 0; font-size: 13px; font-weight: 700; color: #dc2626; }
     #modalInputs { display: none; flex-direction: column; gap: 10px; padding: 4px 22px 0; }
     #modalInputs label { font-size: 12px; font-weight: 700; color: #475569; display: block; margin-bottom: 4px; }
@@ -65,6 +74,7 @@
     html.dark #modalError { color: #f87171; }
     html.dark #icon { background: #312e81; color: #c7d2fe; }
     html.dark #modalDetail, html.dark #modalInputs label { color: #cbd5e1; }
+    html.dark #modalNotes { background: #24324a; border-color: #3d4b61; color: #cbd5e1; }
     html.dark #modalInputs .checkboxRow label { color: #e2e8f0; }
     html.dark #modalInputs input { color-scheme: dark; background: #0f172a; color: #e2e8f0; border-color: #475569; caret-color: #e2e8f0; }
     html.dark #modalInputs input:focus { border-color: #818cf8; box-shadow: 0 0 0 2px rgba(129,140,248,.25); }
@@ -95,7 +105,7 @@
         <img class="modalLogo logo-dark" src="logo-header.png" alt="" aria-hidden="true">
         <div id="modalScroll">
             <div id="modalHeader"><div id="icon">i</div><div id="modalTitle"></div></div>
-            <div id="modalBody"><div id="modalMessage"></div><div id="modalDetail"></div></div>
+            <div id="modalBody"><div id="modalMessage"></div><div id="modalDetail"></div><div id="modalNotes"><b>Was ist neu:</b><div id="modalNotesText"></div></div></div>
             <div id="modalInputs"></div>
             <div id="modalError" role="alert"></div>
         </div>
@@ -136,6 +146,9 @@
         message.textContent = payload.message || '';
         detail.textContent = payload.detail || '';
         detail.style.display = payload.detail ? 'block' : 'none';
+        document.getElementById('modalNotesText').textContent = payload.notes || '';
+        document.getElementById('modalScroll').classList.toggle('withNotes', !!payload.notes);
+        document.getElementById('modalNotes').scrollTop = 0;
         error.textContent = payload.error || '';
         error.style.display = payload.error ? 'block' : 'none';
         icon.textContent = iconByType[payload.type] || 'i';

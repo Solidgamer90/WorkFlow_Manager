@@ -147,6 +147,7 @@ async function showStartupMessageBox(options = {}) {
             title: options.title || 'WorkFlow Manager',
             message: options.message || '',
             detail: options.detail || '',
+            notes: options.notes || '', // Update-Notes, eigener Kasten
             error: options.error || '',
             buttons,
             defaultId,
@@ -5785,7 +5786,8 @@ async function updateBeforeOpeningDatabases() {
             message: missing
                 ? `Mindestens Version ${status.newVersion} ist erforderlich (installiert: ${status.currentVersion}).`
                 : `Version ${status.newVersion} muss installiert werden, bevor du weiterarbeiten kannst (installiert: ${status.currentVersion}).`,
-            detail: missing ? 'Das Update kann gerade nicht abgerufen werden. Bitte später erneut versuchen oder den Admin fragen.' : status.changelog,
+            detail: missing ? 'Das Update kann gerade nicht abgerufen werden. Bitte später erneut versuchen oder den Admin fragen.' : '',
+            notes: missing ? '' : status.changelog,
             error: missing || error,
             buttons: [missing ? 'Erneut versuchen' : 'Jetzt installieren', 'Beenden'],
             defaultId: 0,

@@ -1,3 +1,10 @@
+Version 4.5.5
+
+Geändert:
+- Pflichtupdate beim Start: Die Update-Notes stehen jetzt in einem eigenen Rahmen.
+
+----------------------------------------
+
 Version 4.5.4
 
 Neu:

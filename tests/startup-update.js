@@ -4,7 +4,7 @@
  * Die Funktionen kommen aus main.js in eine vm, Datenbanken und Update-Ordner sind
  * echte Dateien in einem temporaeren Ordner. GitHub und Startfenster werden nachgestellt.
  */
-const { app } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -87,6 +87,7 @@ const live = async () => manifestFor('5.0.0', ['4.9.0']);
 let passed = 0;
 const test = async (name, fn) => { await fn(); passed++; console.log('PASS: ' + name); };
 
+app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
     let code = 0;
     try {
@@ -97,6 +98,7 @@ app.whenReady().then(async () => {
             assert.equal(await c.start(), false);
             assert.deepEqual([c.installs.length, c.prompts.length, c.prompts[0].buttons[0]], [1, 1, 'Jetzt installieren']);
             assert.match(c.prompts[0].message, /5\.0\.0.*4\.6\.0/);
+            assert.deepEqual([c.prompts[0].notes, c.prompts[0].detail], ['Neu 5.0.0', ''], 'Update-Notes gehen in den eigenen Kasten');
             assert.equal(folder.hash(), before);
             assert.deepEqual([c.context.db, c.context.usersDb], [null, null]);
         });
@@ -218,6 +220,33 @@ app.whenReady().then(async () => {
             const init = sliceFunction('initializeApp');
             const order = ['await updateBeforeOpeningDatabases()', 'initUsersDatabase(', 'await syncMinVersion(', 'initDatabase(DB_PATH', 'initializeAccountRights()', 'runBackupCheck'].map(s => init.indexOf(s));
             assert.ok(order.every((pos, i) => pos > (i ? order[i - 1] : 0)), order.join());
+        });
+        await test('Startfenster: Update-Notes im eigenen Rahmen, nur dieser scrollt, andere Meldungen ohne', async () => {
+            const root = path.join(__dirname, '..');
+            const options = main.match(/startupWindow = new BrowserWindow\(\{\s*width: (\d+),[\s\S]*?height: (\d+),/);
+            for (const theme of ['light', 'dark']) {
+                const win = new BrowserWindow({ width: Number(options[1]), height: Number(options[2]), show: false, autoHideMenuBar: true,
+                    webPreferences: { preload: path.join(root, 'startup-preload.js'), contextIsolation: true, offscreen: true } });
+                await win.loadFile(path.join(root, 'startup.html'), { query: { theme } });
+                const show = async (name, payload) => {
+                    win.webContents.send('startup:prompt', { id: 1, type: 'warning', title: 'Pflichtupdate', message: 'Version 5.0.0 muss installiert werden, bevor du weiterarbeiten kannst (installiert: 4.6.0).',
+                        buttons: ['Jetzt installieren', 'Beenden'], defaultId: 0, ...payload });
+                    await wait(250);
+                    if (process.env.STARTUP_TEST_OUT) fs.writeFileSync(path.join(process.env.STARTUP_TEST_OUT, `${theme}-${name}.png`), (await win.webContents.capturePage()).toPNG());
+                    return win.webContents.executeJavaScript(`(() => { const $ = id => document.getElementById(id), box = $('modalNotes'), r = box.getBoundingClientRect(), s = getComputedStyle(box);
+                        return { shown: box.offsetHeight > 0, text: $('modalNotesText').textContent, border: s.borderTopWidth, contrast: s.backgroundColor !== getComputedStyle($('modal')).backgroundColor,
+                            scrolls: box.scrollHeight > box.clientHeight, outer: $('modalScroll').scrollHeight > $('modalScroll').clientHeight,
+                            fits: r.bottom <= $('modalButtons').getBoundingClientRect().top, error: $('modalError').getBoundingClientRect().bottom <= $('modalButtons').getBoundingClientRect().top }; })()`);
+                };
+                const long = fs.readFileSync(path.join(root, 'update-notes.txt'), 'utf8').slice(0, updateShared.CHANGELOG_MAX_CHARS);
+                const framed = { shown: true, border: '1px', contrast: true, outer: false, fits: true, error: true };
+                assert.deepEqual(await show('kurz', { notes: 'Neu 5.0.0' }), { ...framed, text: 'Neu 5.0.0', scrolls: false });
+                assert.deepEqual(await show('lang', { notes: long }), { ...framed, text: long, scrolls: true });
+                assert.deepEqual(await show('fehler', { notes: long, error: 'Die Update-Datei ist beschädigt. Bitte später erneut versuchen.' }), { ...framed, text: long, scrolls: true });
+                const plain = await show('ohne', { detail: 'Das Update kann gerade nicht abgerufen werden.' });
+                assert.deepEqual([plain.shown, plain.text], [false, '']);
+                win.destroy();
+            }
         });
         console.log(`startup-update: alle ${passed} Tests bestanden`);
     } catch (err) {
