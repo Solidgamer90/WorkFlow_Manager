@@ -2741,6 +2741,27 @@ function setReportSettings(db, settings) {
     }, 'setReportSettings');
 }
 
+// Logo im Ausdruck (seit 4.5.4): null = Logo des Programms, 'none' = kein Logo,
+// sonst das eigene Bild als PNG in Base64. Eigener Eintrag, damit das Bild nicht
+// bei jedem Laden der uebrigen Einstellungen mitkommt.
+function getReportLogo(db) {
+    const row = db.prepare("SELECT value FROM app_settings WHERE key = 'report_logo'").get();
+    return row ? row.value : null;
+}
+
+function setReportLogo(db, value) {
+    return withRetry(() => {
+        if (value === null) {
+            db.prepare("DELETE FROM app_settings WHERE key = 'report_logo'").run();
+            return;
+        }
+        db.prepare(`
+            INSERT INTO app_settings (key, value) VALUES ('report_logo', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        `).run(value);
+    }, 'setReportLogo');
+}
+
 // Bezeichnungen und Regeln der Textfelder in der Detailansicht (seit 4.4.0) als
 // JSON in app_settings. null = noch nie gespeichert.
 function getDetailFields(db) {
@@ -3686,6 +3707,8 @@ module.exports = {
     getStammdatenFieldSettings,
     getReportSettings,
     setReportSettings,
+    getReportLogo,
+    setReportLogo,
     getDetailFields,
     parseMeasurements,
     normalizeMeasurements,

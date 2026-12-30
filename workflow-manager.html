@@ -1128,7 +1128,7 @@
                         <i data-lucide="file-text" class="w-5 h-5 text-indigo-500"></i> Ausdruck &amp; PDF
                     </span>
                     <span class="settings-dirty-hint">Ungespeicherte Änderungen</span>
-                    <button onclick="toggleAdminCard('report')" id="reportToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
+                    <button onclick="toggleAdminCard('report'); refreshReportLogo()" id="reportToggleBtn" title="Ein-/ausklappen" class="text-gray-400 hover:text-gray-600 transition">
                         <i data-lucide="chevron-down" class="w-5 h-5"></i>
                     </button>
                 </h3>
@@ -1147,6 +1147,19 @@
                                  ondragover="event.preventDefault()" ondrop="removeDraggedReportPart(event)"></div>
                             <div id="admin_report_filename_slots" class="grid grid-cols-2 gap-2"></div>
                             <p class="text-xs text-gray-400 mt-1">Vorschau: <span id="admin_report_filename_preview" class="font-mono break-all"></span></p>
+                        </div>
+                        <div>
+                            <span class="block text-xs font-medium text-gray-700 mb-1">Logo</span>
+                            <p class="text-xs text-gray-400 mb-2">Steht oben links, bei „Drucken / PDF“ und beim zentralen Ausdruck. Änderungen am Logo werden sofort gespeichert.</p>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <div class="border border-gray-200 rounded p-2 flex items-center justify-center" style="background: #fff; min-width: 9rem; min-height: 3.75rem">
+                                    <img id="admin_report_logo" alt="Logo im Ausdruck" class="hidden" style="height: 44px; max-width: 260px; object-fit: contain">
+                                    <span id="admin_report_logo_none" class="hidden text-xs" style="color: #6b7280">Kein Logo</span>
+                                </div>
+                                <button onclick="changeReportLogo('pick')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded flex items-center gap-2 transition text-xs"><i data-lucide="folder-open" class="w-3.5 h-3.5"></i> Logo auswählen</button>
+                                <button onclick="changeReportLogo('none')" id="admin_report_logo_off" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded flex items-center gap-2 transition text-xs">Kein Logo</button>
+                                <button onclick="changeReportLogo('default')" id="admin_report_logo_reset" title="Wieder das Logo des WorkFlow Managers verwenden" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-1.5 rounded flex items-center gap-2 transition text-xs">Zurücksetzen</button>
+                            </div>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-gray-700 mb-1">Fußzeile (unten auf jeder Seite)</label>
@@ -6481,6 +6494,33 @@
                 .slice(0, 180)
                 .replace(/[. ]+$/, '');
             document.getElementById('admin_report_filename_preview').textContent = (name || 'Export') + '.pdf';
+        }
+
+        // --- Logo im Ausdruck: eigener Eintrag in der Datenbank, wird sofort gespeichert ---
+        function showReportLogo({ mode, image }) {
+            const show = (id, on) => document.getElementById(id).classList.toggle('hidden', !on);
+            if (image) document.getElementById('admin_report_logo').src = 'data:image/png;base64,' + image;
+            show('admin_report_logo', !!image);
+            show('admin_report_logo_none', !image);
+            show('admin_report_logo_off', mode !== 'none');
+            show('admin_report_logo_reset', mode !== 'default');
+        }
+
+        async function refreshReportLogo() {
+            const result = await window.electronAPI.getReportLogo();
+            if (result.success) showReportLogo(result.data);
+        }
+
+        // action: 'pick' (Datei auswaehlen), 'none' (kein Logo) oder 'default' (Logo des Programms)
+        async function changeReportLogo(action) {
+            const result = action === 'pick' ? await window.electronAPI.pickReportLogo() : await window.electronAPI.setReportLogo(action);
+            if (!result.success) {
+                showToast(result.error || 'Das Logo konnte nicht gespeichert werden.');
+                return;
+            }
+            if (result.data.canceled) return;
+            showReportLogo(result.data);
+            showToast('Logo gespeichert.');
         }
 
         async function saveReportSettings() {

@@ -129,6 +129,49 @@ app.whenReady().then(async () => {
         console.log('PASS: Rechte werden vor jedem Ausdruck geprueft');
         }
 
+        {
+        // Eigenes Logo (seit 4.5.4): echte Funktionen und IPC aus main.js
+        const { nativeImage } = require('electron');
+        const logoDb = dbFunctions.initDatabase(path.join(tmp, 'logo.sqlite'), 'e'.repeat(64));
+        const handlers = {}; let admin = true, picked = null;
+        const userError = message => Object.assign(new Error(message), { isUserError: true });
+        const logoCode = main.slice(main.indexOf('// Logo fuer beide Druckarten'), main.indexOf("ipcMain.handle('export:preview'"));
+        const { loadReportLogo, shrinkReportLogo } = new Function('db', 'dbFunctions', 'fs', 'path', '__dirname', 'nativeImage', 'createUserError', 'ipcMain', 'dialog', 'BrowserWindow', 'requireAdminSession', 'safeDbCall',
+            logoCode + ';return { loadReportLogo, shrinkReportLogo }')(logoDb, dbFunctions, fs, path, root, nativeImage, userError, { handle: (name, fn) => { handlers[name] = fn; } },
+            { showOpenDialog: async () => picked ? { canceled: false, filePaths: [picked] } : { canceled: true, filePaths: [] } }, { getFocusedWindow: () => null },
+            async () => { if (!admin) throw userError('Admin'); }, async fn => { try { return { success: true, data: await fn() }; } catch (error) { return { success: false, error: error.message }; } });
+        const programLogo = fs.readFileSync(path.join(root, 'logo.png')).toString('base64');
+        const bitmap = (w, h) => nativeImage.createFromBitmap(require('node:crypto').randomBytes(w * h * 4), { width: w, height: h });
+        const file = (name, data) => { picked = path.join(tmp, name); fs.writeFileSync(picked, data); };
+        const pick = () => handlers['reportLogo:pick'](), set = mode => handlers['reportLogo:set']({}, mode);
+        const size = base64 => { const s = nativeImage.createFromBuffer(Buffer.from(base64, 'base64')).getSize(); return [s.width, s.height]; };
+        assert.deepEqual(loadReportLogo(), { mode: 'default', image: programLogo });
+        assert.deepEqual((await pick()).data, { canceled: true });
+        file('Größe @2x.png', bitmap(1600, 800).toPNG());
+        assert.deepEqual([(await pick()).data.mode, size(loadReportLogo().image)], ['own', [264, 132]], 'verkleinert, Seitenverhaeltnis bleibt');
+        file('breit.jpg', bitmap(3000, 100).toJPEG(90)); await pick();
+        assert.deepEqual(size(loadReportLogo().image), [780, 26]);
+        assert.deepEqual(size(shrinkReportLogo(bitmap(60, 30).toPNG())), [60, 30], 'kleine Bilder bleiben unveraendert');
+        const own = loadReportLogo().image;
+        file('kaputt.png', 'kein Bild'); assert.match((await pick()).error, /kein lesbares/);
+        file('riesig.png', Buffer.alloc(10 * 1024 * 1024 + 1)); assert.match((await pick()).error, /zu groß/);
+        picked = path.join(tmp, 'weg.png'); assert.match((await pick()).error, /nicht gelesen/);
+        assert.equal((await set('x')).success, false);
+        admin = false; file('ok.png', bitmap(50, 50).toPNG());
+        assert.deepEqual([(await pick()).success, (await set('none')).success], [false, false], 'nur der Admin'); admin = true;
+        assert.equal(loadReportLogo().image, own, 'nach Fehlern bleibt das bisherige Logo');
+        // Unguenstigster Fall: Rauschen in voller Groesse muss samt Bericht in die data:-URL passen
+        const worst = shrinkReportLogo(bitmap(780, 132).toPNG());
+        assert.ok(encodeURIComponent(worst).length < 700 * 1024, 'Laenge: ' + encodeURIComponent(worst).length);
+        const withLogo = image => buildReportHtml(dataset, {}, image, '1', '', undefined, {}, settings, 'max');
+        assert.ok(withLogo(own).includes('base64,' + own) && !withLogo(null).includes('<img'));
+        assert.deepEqual((await set('none')).data, { mode: 'none', image: null });
+        assert.equal((await set('default')).data.image, programLogo);
+        assert.equal(dbFunctions.getReportLogo(logoDb), null);
+        logoDb.close();
+        console.log('PASS: Eigenes Logo wird verkleinert gespeichert, ungueltige Dateien und Nicht-Admins abgelehnt');
+        }
+
         const pdfWin = new BrowserWindow({ show: false, webPreferences: { offscreen: true } });
         await pdfWin.loadURL('data:text/html;charset=UTF-8,' + encodeURIComponent(html));
         const pdf = await pdfWin.webContents.printToPDF({ printBackground: true, pageSize: 'A4', margins: { marginType: 'default' } });
@@ -185,6 +228,21 @@ app.whenReady().then(async () => {
         assert.equal(state.saved.length, 1);
         assert.equal(state.title, 'Arbeitsschrittprotokoll');
         assert.match(state.preview, /^Arbeitsschrittprotokoll_.+\.pdf$/);
+        const logo = await page(`
+            const $ = id => document.getElementById(id), seen = id => $(id).offsetHeight > 0, stub = window.electronAPI;
+            const look = () => ['admin_report_logo', 'admin_report_logo_none', 'admin_report_logo_off', 'admin_report_logo_reset'].map(id => seen(id) ? 1 : 0).join('');
+            const own = (await stub.getReportLogo()).data.image; let answer = { success: true, data: { mode: 'own', image: own } };
+            window.electronAPI = new Proxy({}, { get: (t, p) => p === 'pickReportLogo' ? async () => answer : stub[p] });
+            $('reportToggleBtn').click(); $('reportToggleBtn').click(); await new Promise(r => setTimeout(r, 200));
+            const out = [look()], dirty = getDirtySettingsSections().length;
+            for (const action of ['pick', 'none']) { await changeReportLogo(action); await new Promise(r => setTimeout(r, 50)); out.push(look()); }
+            answer = { success: true, data: { canceled: true } }; await changeReportLogo('pick'); out.push(look());
+            answer = { success: false, error: 'kaputt' }; await changeReportLogo('pick'); out.push(look(), $('toast').innerText.trim());
+            await changeReportLogo('default'); await new Promise(r => setTimeout(r, 50)); out.push(look(), getDirtySettingsSections().length - dirty);
+            window.electronAPI = stub;
+            return out;`);
+        assert.deepEqual(logo, ['1010', '1011', '0101', '0101', '0101', 'kaputt', '1010', 0], 'Bild, Kein-Logo-Text, Knopf Kein Logo, Knopf Zuruecksetzen');
+        console.log('PASS: Logo in der Kachel waehlen, abschalten und zuruecksetzen');
         const merged = await page(`
             const $ = id => document.getElementById(id);
             const base = { title: 'Alt', fileName: '{Titel}', footer: 'Alt', pageNumbers: true, creator: true };

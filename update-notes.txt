@@ -2,11 +2,13 @@ Version 4.5.4
 
 Neu:
 - Nutzerkonten: In der Tabelle „Rechte“ legst du für jede Funktion fest, welche Konten sie nutzen dürfen.
+- Ausdruck & PDF: Eigenes Logo für beide Druckarten, auf Wunsch auch ganz ohne Logo.
 - Messwerte-Export, Fenster „Master Status“ und Master Status Verlauf lassen sich einzeln für normale Nutzer freigeben oder sperren.
 
 Geändert:
 - Die einzelnen Haken dafür in „Status-Optionen“, „Textfelder“ und „Ausdruck & PDF“ entfallen, bisherige Einstellungen bleiben erhalten.
 - Wer Master Arbeitsschritte nicht sehen darf, bekommt sie auch bei „Drucken / PDF“ nicht mehr ausgegeben.
+- Ausdruck & PDF: Unter dem Titel stehen nur noch Programmname und Version, „Erstellt am …“ entfällt.
 
 ----------------------------------------
 

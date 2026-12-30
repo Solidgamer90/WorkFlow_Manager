@@ -134,7 +134,7 @@ app.whenReady().then(async () => {
         Object.assign(context, { fs, path, __dirname: root, loggedInUsername: 'eve', loggedInCanWrite: true, adminSessionUnlocked: false, loadReportSettings: () => ({}),
             resolveCentralReport: (settings, options) => ({ settings, options }), resolveStatusColorHex: () => '', loadStammdatenFieldLabels: async () => ({}),
             buildReportFileName: () => '', buildReportHtml: dataset => dataset.eintraege.map(e => e.title).join() });
-        for (const name of ['normalizeReportOptions', 'filterEntriesByRole', 'prepareReportHtml']) {
+        for (const name of ['normalizeReportOptions', 'filterEntriesByRole', 'loadReportLogo', 'prepareReportHtml']) {
             vm.runInContext(main.match(new RegExp(`(?:async )?function ${name}\\([^)]*\\) \\{[\\s\\S]*?\\n\\}`))[0], context);
         }
         const printed = (who, options) => as(who, async () => (await context.prepareReportHtml('V1', '', '', options)).html);

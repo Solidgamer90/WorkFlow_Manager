@@ -33,7 +33,7 @@ const labels = { feld1: 'Eins', feld2: 'Zwei', feld3: 'Drei', feld4: 'Vier', fel
 const build = (fn, options) => fn(dataset, {}, null, '3.50.0', '', labels, options).replace(/\s*<title>[^<]*<\/title>/, '').replace(' -webkit-print-color-adjust: exact; print-color-adjust: exact;', '').replace(/\d\d:\d\d Uhr(?! –)/g, 'HH:MM Uhr')
     .replace(/\s*table\.arbeitsschritte td\.role-cell-[^\n]*/g, '').replace(/\s*\.role-dot[^\n]*/g, '') // Master/Slave-Markierung (seit 3.50.11), nur CSS
     .replace(/\.report-logo \{[^}]*\}/, '') // Logo-Groesse gehoert zum neuen, breiteren Logo
-    .replace(/\s*\.footer \{[^\n]*/, '').replace(/\s*<p class="footer">[^\n]*?<\/p>/, '').replace(/ · WorkFlow Manager[^<]*(?=<\/p>)/, '') // Version steht seit 4.4.0 oben beim Titel
+    .replace(/\s*\.footer \{[^\n]*/, '').replace(/\s*<p class="footer">[^\n]*?<\/p>/, '').replace(/<p class="subtitle">[^<]*<\/p>/, '') // seit 4.5.4 nur Programmname und Version, siehe unten
     .replace('<h1>Arbeitsschrittprotokoll</h1>', '<h1>Workflow Manager - Datensatz-Export</h1>') // Titel seit 4.3.1
     .replace('<td class="label">Barcode</td>', '<td class="label">Kennung</td>') // seit 4.3.1
     .replace('<th>Zusatzfeld 2</th>', '<th>Detaillierter Text</th>'); // Name seit 4.4.0
@@ -45,7 +45,7 @@ assert.equal(build(current, { includeHistory: 'ja', hideEmptyFields: 1 }), build
 assert.match(current(dataset, {}, null, '', '', labels), /<title>Arbeitsschrittprotokoll_B1<\/title>/);
 assert.match(current({ ...dataset, barcode: 'a/b:c<d' }, {}, null, '', '', labels), /<title>Arbeitsschrittprotokoll_a_b_c&lt;d<\/title>|<title>Arbeitsschrittprotokoll_a_b_c_d<\/title>/);
 const withVersion = current(dataset, {}, null, '4.4.0', '', labels);
-assert.match(withVersion, /<p class="subtitle">Erstellt am [^<]* Uhr · WorkFlow Manager v4\.4\.0<\/p>/);
+assert.match(withVersion, /<p class="subtitle">WorkFlow Manager v4\.4\.0<\/p>/);
 assert.equal(withVersion.split(/WorkFlow Manager/i).length, 2, 'nur noch oben beim Titel');
 assert.ok(!withVersion.includes('automatisch generierter Export'));
 console.log('PASS: default output identical to 3.49.0 (plus document title)');

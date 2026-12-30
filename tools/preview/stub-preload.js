@@ -84,6 +84,8 @@ if (forcedTheme) writePrefs({ ...readPrefs(), darkMode: forcedTheme === '--previ
 
 const { applyRightDependencies } = require('../../userRights');
 let roleRights = { print: 'read', centralPrint: 'read', measureExport: 'lead', masterEntries: 'read', masterHistory: 'write', masterStatusWindow: 'lead', masterStatusChange: 'write', multiCopy: 'write' };
+const programLogo = require('fs').readFileSync(require('path').join(__dirname, '../../logo.png')).toString('base64');
+let reportLogo = { mode: 'default', image: programLogo };
 let titleMarker = { enabled: true, word: 'Reklamation' };
 const overrides = {
     getConfig: () => ({
@@ -92,6 +94,9 @@ const overrides = {
         roleRights: applyRightDependencies({ ...roleRights }), barcodeMirrorField: 'feld7',
         reportSettings: { title: 'Arbeitsschrittprotokoll', fileName: '{Titel}_{Kennung}', footer: '', pageNumbers: true, creator: true }
     }),
+    getReportLogo: () => ({ success: true, data: reportLogo }),
+    pickReportLogo: () => ({ success: true, data: { canceled: true } }),
+    setReportLogo: (mode) => { reportLogo = { mode, image: mode === 'none' ? null : programLogo }; return { success: true, data: reportLogo }; },
     getRoleRights: () => ({ success: true, data: applyRightDependencies({ ...roleRights }) }),
     setRoleRight: (key, level) => { roleRights = { ...roleRights, [key]: level }; return { success: true, data: applyRightDependencies({ ...roleRights }) }; },
     getUsername: () => ({ success: true, username: 'vorschau' }),

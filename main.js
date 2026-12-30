@@ -1,5 +1,5 @@
 // WorkFlow Manager – Copyright © 2026 Solidgamer90. MIT-Lizenz, siehe LICENSE.
-const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net, screen } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Menu, safeStorage, net, screen, nativeImage } = require('electron');
 const path = require('path');
 const { createChatNotice } = require('./chatNotice.js');
 const { attachCloseGuard } = require('./closeGuard.js');
@@ -5179,7 +5179,6 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
     // Stehen beide Felder in der Spalte, bekommt jeder Text seinen Namen davor
     const showBoth = showExtra && showText;
     const heute = new Date().toLocaleDateString('de-DE', { year: 'numeric', month: '2-digit', day: '2-digit' });
-    const uhrzeit = new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 
     const logoHtml = logoBase64
         ? `<img src="data:image/png;base64,${logoBase64}" class="report-logo" alt="Logo">`
@@ -5295,7 +5294,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
         table.arbeitsschritte td.empty { text-align: center; color: #9ca3af; font-style: italic; }
         table.arbeitsschritte tr:nth-child(even) { background: #f9fafb; }
         .report-header { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
-        .report-logo { width: auto; height: 44px; flex-shrink: 0; }
+        .report-logo { width: auto; height: 44px; max-width: 260px; object-fit: contain; object-position: left center; flex-shrink: 0; }
         .report-header-text h1 { margin: 0; }
         .report-header-text .subtitle { margin: 0; }
     </style>
@@ -5305,7 +5304,7 @@ function buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAut
             ${logoHtml}
             <div class="report-header-text">
                 <h1>${escapeHtml(report.title)}</h1>
-                <p class="subtitle">Erstellt am ${heute} um ${uhrzeit} Uhr · WorkFlow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''}</p>
+                <p class="subtitle">WorkFlow Manager${appVersion ? ' v' + escapeHtml(appVersion) : ''}</p>
             </div>
         </div>
 
@@ -5379,17 +5378,7 @@ async function prepareReportHtml(barcode, appVersion, appAuthor, options) {
         }
     }
 
-    // Logo als Base64 einlesen (falls vorhanden) - eine data:-URL kann keine
-    // relativen Dateipfade auflösen, daher muss das Bild eingebettet werden.
-    let logoBase64 = null;
-    try {
-        const logoPath = path.join(__dirname, 'logo.png');
-        if (fs.existsSync(logoPath)) {
-            logoBase64 = fs.readFileSync(logoPath).toString('base64');
-        }
-    } catch (err) {
-        console.error('[Report] Logo konnte nicht geladen werden:', err);
-    }
+    const logoBase64 = loadReportLogo().image;
 
     return {
         html: buildReportHtml(dataset, statusColorMap, logoBase64, appVersion, appAuthor, fieldLabels, options, settings, loggedInUsername, detailFields),
@@ -5421,6 +5410,66 @@ async function renderReportPdf(html) {
 }
 
 // Vorschau aus dem Optionsfenster (der Windows-Druckdialog hat keine eigene)
+// Logo fuer beide Druckarten: { mode: 'default'|'none'|'own', image: PNG in Base64 oder null }.
+// Base64, weil eine data:-URL keine relativen Dateipfade auflösen kann.
+function loadReportLogo() {
+    const stored = dbFunctions.getReportLogo(db);
+    if (stored === 'none') return { mode: 'none', image: null };
+    if (stored) return { mode: 'own', image: stored };
+    try {
+        return { mode: 'default', image: fs.readFileSync(path.join(__dirname, 'logo.png')).toString('base64') };
+    } catch (err) {
+        console.error('[Report] Logo konnte nicht geladen werden:', err);
+        return { mode: 'default', image: null };
+    }
+}
+
+// Verkleinert auf das Dreifache der Druckgroesse (.report-logo: 260 x 44 px). Der
+// Ausdruck wird samt Bild als data:-URL geladen, und deren Laenge ist auf 2 MB begrenzt.
+const REPORT_LOGO_MAX_BYTES = 10 * 1024 * 1024;
+function shrinkReportLogo(buffer) {
+    const image = nativeImage.createFromBuffer(buffer);
+    if (image.isEmpty()) throw createUserError('Die Datei ist kein lesbares PNG- oder JPG-Bild.');
+    const { width, height } = image.getSize();
+    const scale = Math.min(1, 780 / width, 132 / height);
+    const small = scale === 1 ? image : image.resize({
+        width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), quality: 'best'
+    });
+    return small.toPNG().toString('base64');
+}
+
+ipcMain.handle('reportLogo:get', () => safeDbCall(async () => loadReportLogo()));
+
+ipcMain.handle('reportLogo:pick', () => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        const { canceled, filePaths } = await dialog.showOpenDialog(BrowserWindow.getFocusedWindow() || undefined, {
+            title: 'Logo für den Ausdruck auswählen',
+            filters: [{ name: 'Bilder (PNG, JPG)', extensions: ['png', 'jpg', 'jpeg'] }],
+            properties: ['openFile']
+        });
+        if (canceled || !filePaths.length) return { canceled: true };
+        let buffer;
+        try {
+            if (fs.statSync(filePaths[0]).size > REPORT_LOGO_MAX_BYTES) throw createUserError('Das Bild ist zu groß (höchstens 10 MB).');
+            buffer = fs.readFileSync(filePaths[0]);
+        } catch (err) {
+            throw err.isUserError ? err : createUserError('Die Datei konnte nicht gelesen werden.');
+        }
+        await dbFunctions.setReportLogo(db, shrinkReportLogo(buffer));
+        return loadReportLogo();
+    });
+});
+
+ipcMain.handle('reportLogo:set', (event, mode) => {
+    return safeDbCall(async () => {
+        await requireAdminSession();
+        if (!['default', 'none'].includes(mode)) throw createUserError('Ungültige Angabe für das Logo.');
+        await dbFunctions.setReportLogo(db, mode === 'none' ? 'none' : null);
+        return loadReportLogo();
+    });
+});
+
 ipcMain.handle('export:preview', async (event, { barcode, appVersion, appAuthor, options } = {}) => {
     try {
         const { html } = await prepareReportHtml(barcode, appVersion, appAuthor, options);
