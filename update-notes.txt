@@ -1,3 +1,10 @@
+Version 4.5.6
+
+Geändert:
+- Pflichtupdate: Laufende veraltete Programme werden jetzt nach wenigen Sekunden gesperrt statt nach bis zu einer Minute.
+
+----------------------------------------
+
 Version 4.5.5
 
 Geändert:

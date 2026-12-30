@@ -5640,7 +5640,7 @@ let updateInstallInProgress = false;
 // neuesten Release geholt und im Speicher gehalten. update:checkStatus (vom
 // Renderer jede Minute aufgerufen) liest nur diesen Stand - kein Netzzugriff
 // pro Minute. Eine Pflichtsperre ueber die Datenbank (min_app_version) greift
-// dadurch trotzdem binnen einer Minute (siehe checkUpdateStatus).
+// trotzdem binnen Sekunden (siehe getVersionLock).
 const GITHUB_UPDATE_CHECK_INTERVAL_MS = 60 * 60 * 1000;
 const GITHUB_FIRST_CHECK_WAIT_MS = 10 * 1000;
 // Kuerzer vor dem Oeffnen der Datenbanken: Ohne Internet soll der Start nicht haengen.
@@ -6033,6 +6033,17 @@ function getLastUpdateFailure() {
     return lastUpdateFailure;
 }
 ipcMain.handle('update:getLastFailure', () => getLastUpdateFailure());
+
+// Liest nur die Mindestversion aus der Datenbank, ohne Update-Ordner und GitHub.
+// Der Renderer fragt das alle 5 Sekunden ab, damit ein veraltetes Programm nach
+// einem Pflichtupdate nicht noch lange in die Datenbank schreibt. null = nicht gesperrt.
+function getVersionLock() {
+    if (!app.isPackaged) return null;
+    const minVersion = readMinAppVersion();
+    if (!updateShared.isBelowMinVersion(app.getVersion(), minVersion)) return null;
+    return { newVersion: minVersion, currentVersion: app.getVersion() };
+}
+ipcMain.handle('update:getVersionLock', () => getVersionLock());
 
 ipcMain.handle('update:checkStatus', async () => {
     // Auto-Update ergibt nur im gepackten Zustand Sinn (im Entwicklungsmodus

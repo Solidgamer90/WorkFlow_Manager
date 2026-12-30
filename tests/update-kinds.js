@@ -32,7 +32,7 @@ const source = [
     main.match(/\nconst githubUpdate = \{[\s\S]*?\n\};/)[0].replace('const', 'var'),
     'var knownMinVersion = null;',
     ...['refreshGithubManifest', 'syncMinVersion', 'readMinAppVersion', 'readUpdatePlan', 'readGithubPlan', 'evaluateGithubManifest',
-        'checkUpdateStatus', 'installGithubUpdate'].map(sliceFunction)
+        'checkUpdateStatus', 'getVersionLock', 'installGithubUpdate'].map(sliceFunction)
 ].join('\n');
 
 const RUNTIME = updateShared.makeRuntimeKey({ electron: '43.2.0', sqlite: '12.11.1', revision: 5 });
@@ -67,6 +67,7 @@ function createWorld(name) {
                 const s = await context.checkUpdateStatus();
                 return s.available ? [s.newVersion, s.mandatory] : null;
             },
+            locked: () => { const lock = context.getVersionLock(); return lock && [lock.newVersion, lock.currentVersion]; },
             install: () => context.installGithubUpdate() };
     };
     world.min = () => dbFunctions.getMinAppVersion(usersDb);
@@ -81,8 +82,12 @@ async function testFlow() {
 
     w.release('4.4.0', 'pflicht');
     assert.deepEqual([await w.client('4.3.0').status(), w.min()], [['4.4.0', true], null], 'noch auf keinem PC gestartet');
+    // Laufendes altes Programm: merkt die Mindestversion ohne neue Abfrage bei GitHub
+    const running = w.client('4.3.0');
+    assert.equal(running.locked(), null);
     await w.client('4.4.0').status();
     assert.equal(w.min(), '4.4.0');
+    assert.deepEqual([running.locked(), w.client('4.4.0').locked()], [['4.4.0', '4.3.0'], null]);
 
     // Normales Update danach: Pflicht nur fuer Programme unter der Pflichtversion
     w.release('4.5.0', 'normal');
@@ -138,6 +143,25 @@ async function testUi() {
         upd = { ...upd, unavailableReason: '' }; $('installUpdateBtn').click(); await new Promise(r => setTimeout(r, 200));
         o.wiederDa = [calls.length, state().knoepfe, texts(), vis('updateRestartHint')];
         upd = { available: false }; await checkForUpdate(); o.weg = state().pille;
+        // Mindestversion: laeuft von selbst alle 5 Sekunden, Update-Suche erst bei einer Sperre
+        $('updateAvailableModal').classList.add('hidden');
+        let locked = null, asked = 0, searched = 0, answer = null;
+        const before = window.electronAPI, sleep = ms => new Promise(r => setTimeout(r, ms));
+        window.electronAPI = new Proxy(before, { get: (t, k) => ({ getVersionLock: async () => { asked++; return locked; },
+            checkUpdateStatus: async () => { searched++; await new Promise(r => { answer = r; }); return structuredClone(upd); } })[k] || t[k] });
+        startUpdatePolling();
+        await sleep(5400); o.frei = [asked, searched, state().fenster];
+        dbReachable = false; await checkMinVersion(); dbReachable = true; o.offline = asked;
+        locked = { newVersion: '4.6.0', currentVersion: '4.4.0' }; upd = { available: true, kind: 'asar', source: 'github', newVersion: '4.6.0', currentVersion: '4.4.0', changelog: '', mandatory: true, forced: true, unavailableReason: '' };
+        // GitHub antwortet noch nicht: trotzdem schon gesperrt, Ergebnis kommt nach
+        await sleep(5000); o.sucht = [asked, searched, state().fenster, state().knoepfe, $('installUpdateBtn').disabled, texts()];
+        refreshUpdateUnsavedState(); o.suchtWeiter = [state().knoepfe, $('installUpdateBtn').disabled];
+        answer(); await sleep(50); o.gesperrt = [state().fenster, state().knoepfe, $('installUpdateBtn').disabled, texts()];
+        await checkMinVersion(); o.danach = asked;
+        // Suche ohne Ergebnis (Datenordner gerade weg): bleibt gesperrt, "Erneut versuchen"
+        pendingUpdateInfo = null; $('updateAvailableModal').classList.add('hidden');
+        const lost = checkMinVersion(); dbReachable = false; await lost; dbReachable = true;
+        o.unterbrochen = [searched, state().fenster, state().knoepfe, $('installUpdateBtn').disabled, texts()];
         return o;
     })()`);
     assert.deepEqual(r.normal, { fenster: true, pille: false, knoepfe: ['Später', 'Jetzt installieren'] });
@@ -150,8 +174,16 @@ async function testUi() {
     assert.deepEqual([r.wiederDa[0], r.wiederDa[1], r.wiederDa[3]], [1, ['Jetzt installieren'], true]);
     assert.match(r.wiederDa[2], /^Update verfügbar\|Version 4\.5\.0 ist verfügbar/);
     assert.equal(r.weg, false);
+    assert.deepEqual([r.frei, r.offline], [[1, 0, false], 1], 'frei: nur die Mindestversion lesen');
+    assert.deepEqual(r.sucht.slice(0, 5), [2, 1, true, ['Es wird gesucht …'], true], 'gesperrt nach der naechsten Abfrage, ohne auf GitHub zu warten');
+    assert.match(r.sucht[5], /^Update erforderlich\|Mindestens Version 4\.6\.0 .*4\.4\.0.*\|Pflichtupdate: Es wird gerade gesucht/);
+    assert.deepEqual(r.suchtWeiter, [['Es wird gesucht …'], true], 'Knopf bleibt waehrend der Suche gesperrt');
+    assert.deepEqual([r.gesperrt.slice(0, 3), r.danach], [[true, ['Jetzt installieren'], false], 2]);
+    assert.match(r.gesperrt[3], /^Update verfügbar\|Version 4\.6\.0 ist verfügbar/);
+    assert.deepEqual(r.unterbrochen.slice(0, 4), [1, true, ['Erneut versuchen'], false]);
+    assert.match(r.unterbrochen[4], /nicht abgerufen[^]*Die Suche wurde unterbrochen\.$/);
     assert.deepEqual(errors, []);
-    console.log('PASS: Update-Fenster für Normal und Pflicht');
+    console.log('PASS: Update-Fenster für Normal und Pflicht, Sperre nach 5 Sekunden');
 }
 
 app.on('window-all-closed', () => {});

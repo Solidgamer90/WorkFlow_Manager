@@ -110,6 +110,7 @@ const overrides = {
     openManual: () => ({ success: true }),
     getLastUpdateFailure: () => '',
     checkUpdateStatus: () => ({ success: true, data: { available: false } }),
+    getVersionLock: () => null,
     'db.ping': () => ({ success: true }),
     // Ein Pflichtfeld als Beispiel (neu eingerichtet ist keines Pflicht)
     'db.getStammdatenFieldSettings': () => ({ success: true, data: [{ field_key: 'feld1', required: 1 }] }),

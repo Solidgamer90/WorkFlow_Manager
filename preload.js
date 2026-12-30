@@ -75,6 +75,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
     openSourceRepository: () => ipcRenderer.invoke('app:openSourceRepository'),
     openManual: () => ipcRenderer.invoke('app:openManual'),
     checkUpdateStatus:() => ipcRenderer.invoke('update:checkStatus'),
+    getVersionLock: () => ipcRenderer.invoke('update:getVersionLock'),
     installUpdate: () => ipcRenderer.invoke('update:install'),
     getLastUpdateFailure: () => ipcRenderer.invoke('update:getLastFailure'),
     exportDatabaseCsv: (includeAttachments) => ipcRenderer.invoke('db:exportAllCsv', { includeAttachments: !!includeAttachments }),

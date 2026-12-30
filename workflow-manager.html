@@ -5639,6 +5639,12 @@
         // reduziert die Zugriffe aufs Netzlaufwerk um den Faktor 10.
         const UPDATE_CHECK_INTERVAL_MS = 60000;
         let updatePollingInterval = null;
+        // Die Mindestversion steht dagegen in der Datenbank (eine Zeile, wie der Chat
+        // alle 5 Sekunden gelesen): Ein veraltetes Programm soll nach einem
+        // Pflichtupdate moeglichst nichts mehr schreiben.
+        const MIN_VERSION_CHECK_INTERVAL_MS = 5000;
+        let minVersionPollingInterval = null;
+        let minVersionCheckRunning = false;
         // Hat der Nutzer einmal auf "Später" geklickt, wird das Fenster in DIESER
         // App-Sitzung nicht erneut von selbst geoeffnet (sonst wuerde es beim
         // naechsten Check wieder aufspringen). Stattdessen erscheint der
@@ -5650,6 +5656,37 @@
         function startUpdatePolling() {
             if (updatePollingInterval) clearInterval(updatePollingInterval);
             updatePollingInterval = setInterval(checkForUpdate, UPDATE_CHECK_INTERVAL_MS);
+            if (minVersionPollingInterval) clearInterval(minVersionPollingInterval);
+            minVersionPollingInterval = setInterval(checkMinVersion, MIN_VERSION_CHECK_INTERVAL_MS);
+        }
+
+        async function checkMinVersion() {
+            if (!dbReachable || minVersionCheckRunning) return;
+            if (pendingUpdateInfo && pendingUpdateInfo.forced) return; // schon gesperrt
+            minVersionCheckRunning = true;
+            try {
+                const lock = await window.electronAPI.getVersionLock();
+                if (!lock || updateInstallRunning) return;
+                pendingUpdateInfo = { ...lock, mandatory: true, forced: true, unavailableReason: 'Die Suche wurde unterbrochen.' };
+                await searchRequiredUpdate();
+            } finally {
+                minVersionCheckRunning = false;
+            }
+        }
+
+        // Erst sperren, dann suchen: Antwortet GitHub nicht, dauert die Suche bis zu
+        // 10 Sekunden, und so lange soll niemand mehr weiterarbeiten.
+        async function searchRequiredUpdate() {
+            const info = pendingUpdateInfo;
+            info.searching = true;
+            showUpdateAvailableModal();
+            try {
+                await checkForUpdate();
+            } finally {
+                info.searching = false;
+                if (pendingUpdateInfo === info) showUpdateAvailableModal(); // ohne Ergebnis
+                else refreshUpdateUnsavedState();
+            }
         }
 
         async function checkForUpdate() {
@@ -5722,7 +5759,9 @@
             const mandatoryText = document.getElementById('updateMandatoryText');
             if (mandatory) {
                 laterBtn.classList.add('hidden');
-                mandatoryText.textContent = missing
+                mandatoryText.textContent = pendingUpdateInfo.searching
+                    ? 'Pflichtupdate: Es wird gerade gesucht und muss installiert werden, bevor du weiterarbeiten kannst.'
+                    : missing
                     ? `Das Update kann gerade nicht abgerufen werden. Bitte später erneut versuchen oder den Admin fragen.\n\n${missing}`
                     : pendingUpdateInfo.forced
                     ? `Pflichtupdate: Mindestens Version ${pendingUpdateInfo.newVersion} ist erforderlich. Das Update muss installiert werden, bevor du weiterarbeiten kannst.`
@@ -5778,7 +5817,9 @@
             document.getElementById('updateUnsavedText').textContent = unsaved.length
                 ? `Nicht gespeichert: ${unsaved.join(', ')}. Ohne Speichern gehen diese Änderungen beim Update verloren.` : '';
             const missing = !!(pendingUpdateInfo && pendingUpdateInfo.unavailableReason);
-            installBtn.textContent = missing ? 'Erneut versuchen' : unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren';
+            const searching = !!(pendingUpdateInfo && pendingUpdateInfo.searching);
+            installBtn.disabled = searching;
+            installBtn.textContent = searching ? 'Es wird gesucht …' : missing ? 'Erneut versuchen' : unsaved.length ? 'Ohne Speichern installieren' : 'Jetzt installieren';
             installBtn.className = 'flex-1 py-2 rounded transition font-medium ' + (unsaved.length && !missing
                 ? 'bg-gray-100 text-gray-700 hover:bg-gray-200' : 'bg-indigo-600 text-white hover:bg-indigo-700');
         }
@@ -5924,9 +5965,7 @@
             const btn = document.getElementById('installUpdateBtn');
             if (pendingUpdateInfo && pendingUpdateInfo.unavailableReason) {
                 showUpdateError('');
-                btn.disabled = true;
-                btn.textContent = 'Es wird gesucht …';
-                try { await checkForUpdate(); } finally { btn.disabled = false; refreshUpdateUnsavedState(); }
+                await searchRequiredUpdate();
                 return;
             }
             // Seit dem Oeffnen des Fensters kam Ungespeichertes dazu: erst darauf hinweisen.

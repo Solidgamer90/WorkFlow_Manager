@@ -90,8 +90,8 @@ Nutzer auf Installieren klickt.
 
 **Mindestversion (GitHub und Netzlaufwerk):** Jedes Pflichtupdate ist die neue Mindestversion.
 Läuft eine App auf dieser oder einer neueren Version, trägt sie die Mindestversion in die
-Datenbank ein. Alle älteren Instanzen mit demselben Konfigurationsordner sperren sich dann und
-müssen ebenfalls aktualisieren. Ab 4.5.2 prüft die App das direkt nach der Anmeldung: Bis zum
+Datenbank ein. Alle älteren Instanzen mit demselben Konfigurationsordner sperren sich dann
+(laufende prüfen das ab 4.5.6 alle 5 Sekunden) und müssen ebenfalls aktualisieren. Ab 4.5.2 prüft die App das direkt nach der Anmeldung: Bis zum
 Update wird keine Datenbank angepasst, nichts gesichert und nichts aufgeräumt.
 
 Die letzten drei Pflichtversionen stehen in `update-kinds.json` (gesetzt mit
