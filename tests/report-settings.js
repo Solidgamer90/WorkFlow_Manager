@@ -152,6 +152,42 @@ app.whenReady().then(async () => {
         file('breit.jpg', bitmap(3000, 100).toJPEG(90)); await pick();
         assert.deepEqual(size(loadReportLogo().image), [780, 26]);
         assert.deepEqual(size(shrinkReportLogo(bitmap(60, 30).toPNG())), [60, 30], 'kleine Bilder bleiben unveraendert');
+        // Drehhinweis im JPG: Ergebnis muss so aussehen, wie der Browser das Original zeigt
+        {
+        const [w, h] = [600, 300], raw = Buffer.alloc(w * h * 4, 255); // vier verschiedene Ecken: rot, gruen, blau, weiss
+        for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+            const corner = (y < h / 2 ? 0 : 2) + (x < w / 2 ? 0 : 1);
+            if (corner < 3) [2, 1, 0].forEach((channel, i) => { raw[(y * w + x) * 4 + channel] = i === corner ? 255 : 0; });
+        }
+        const jpeg = nativeImage.createFromBitmap(raw, { width: w, height: h }).toJPEG(95);
+        const withExif = (value, little) => {
+            const exif = Buffer.alloc(36); exif.write('Exif\0\0' + (little ? 'II' : 'MM'), 0, 'latin1');
+            const u16 = (v, at) => little ? exif.writeUInt16LE(v, at) : exif.writeUInt16BE(v, at), u32 = (v, at) => little ? exif.writeUInt32LE(v, at) : exif.writeUInt32BE(v, at);
+            u16(42, 8); u32(8, 10); u16(1, 14); u16(0x0112, 16); u16(3, 18); u32(1, 20); u16(value, 24);
+            const head = Buffer.from([0xFF, 0xE1, 0, exif.length + 2]);
+            return Buffer.concat([jpeg.subarray(0, 2), head, exif, jpeg.subarray(2)]);
+        };
+        const view = new BrowserWindow({ show: false });
+        await view.loadURL('data:text/html,<p></p>');
+        const corners = (type, base64) => view.webContents.executeJavaScript(`(async () => {
+            const img = new Image(); img.src = 'data:image/${type};base64,${base64}'; await img.decode();
+            const c = document.createElement('canvas'); [c.width, c.height] = [40, 40]; const ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, 40, 40);
+            const at = (x, y) => [...ctx.getImageData(x, y, 1, 1).data].map(v => v > 127 ? 1 : 0).join('');
+            return [img.naturalWidth > img.naturalHeight ? 'quer' : 'hoch', at(8, 8), at(32, 8), at(8, 32), at(32, 32)]; })()`);
+        const seen = new Set();
+        for (let value = 1; value <= 8; value++) for (const little of [true, false]) {
+            const file = withExif(value, little), expected = await corners('jpeg', file.toString('base64')), result = shrinkReportLogo(file);
+            assert.deepEqual(await corners('png', result), expected, 'Drehhinweis ' + value);
+            assert.deepEqual(size(result), value >= 5 ? [66, 132] : [264, 132]);
+            seen.add(expected.join());
+        }
+        assert.equal(seen.size, 8, 'jeder Hinweis ergibt ein anderes Bild');
+        for (const broken of [withExif(9, true), withExif(0, false), Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xFF, 0xE1, 0, 10]), Buffer.from('Exif\0\0II'), jpeg.subarray(2)])]) {
+            assert.deepEqual(size(shrinkReportLogo(broken)), [264, 132], 'unbrauchbarer Hinweis wird ignoriert');
+        }
+        view.destroy();
+        console.log('PASS: Gedrehte JPGs stehen richtig herum');
+        }
         const own = loadReportLogo().image;
         file('kaputt.png', 'kein Bild'); assert.match((await pick()).error, /kein lesbares/);
         file('riesig.png', Buffer.alloc(10 * 1024 * 1024 + 1)); assert.match((await pick()).error, /zu groß/);

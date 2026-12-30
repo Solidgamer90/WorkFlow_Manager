@@ -5409,7 +5409,6 @@ async function renderReportPdf(html) {
     }
 }
 
-// Vorschau aus dem Optionsfenster (der Windows-Druckdialog hat keine eigene)
 // Logo fuer beide Druckarten: { mode: 'default'|'none'|'own', image: PNG in Base64 oder null }.
 // Base64, weil eine data:-URL keine relativen Dateipfade auflösen kann.
 function loadReportLogo() {
@@ -5424,6 +5423,54 @@ function loadReportLogo() {
     }
 }
 
+// Drehhinweis eines JPG (EXIF "Orientation", 1 bis 8; 1 = keiner). Windows und Browser
+// beachten ihn beim Anzeigen, nativeImage nicht.
+function readJpegOrientation(buffer) {
+    try {
+        if (buffer.readUInt16BE(0) !== 0xFFD8) return 1;
+        let pos = 2;
+        while (buffer[pos] === 0xFF && buffer[pos + 1] !== 0xDA) { // 0xDA: ab hier Bilddaten
+            const start = pos + 4;
+            if (buffer[pos + 1] === 0xE1 && buffer.toString('latin1', start, start + 6) === 'Exif\0\0') {
+                const tiff = start + 6;
+                const little = buffer.toString('latin1', tiff, tiff + 2) === 'II';
+                const u16 = at => little ? buffer.readUInt16LE(tiff + at) : buffer.readUInt16BE(tiff + at);
+                const list = little ? buffer.readUInt32LE(tiff + 4) : buffer.readUInt32BE(tiff + 4);
+                for (let i = 0; i < u16(list); i++) {
+                    const entry = list + 2 + i * 12;
+                    if (u16(entry) !== 0x0112) continue;
+                    const value = u16(entry + 8);
+                    return value >= 1 && value <= 8 ? value : 1;
+                }
+                return 1;
+            }
+            pos += 2 + buffer.readUInt16BE(pos + 2);
+        }
+    } catch (err) { /* unvollstaendige Angaben: Bild so lassen, wie es ist */ }
+    return 1;
+}
+
+// Dreht bzw. spiegelt das Bild so, wie es der Drehhinweis verlangt (5 bis 8: Seiten getauscht).
+function applyOrientation(image, orientation) {
+    if (orientation === 1) return image;
+    const { width: w, height: h } = image.getSize();
+    const [outW, outH] = orientation >= 5 ? [h, w] : [w, h];
+    // Zu jedem Zielpunkt x, y der Punkt im gespeicherten Bild
+    const source = {
+        2: (x, y) => [w - 1 - x, y], 3: (x, y) => [w - 1 - x, h - 1 - y], 4: (x, y) => [x, h - 1 - y],
+        5: (x, y) => [y, x], 6: (x, y) => [y, h - 1 - x], 7: (x, y) => [w - 1 - y, h - 1 - x], 8: (x, y) => [w - 1 - y, x]
+    }[orientation];
+    const from = image.toBitmap();
+    const to = Buffer.alloc(from.length);
+    for (let y = 0; y < outH; y++) {
+        for (let x = 0; x < outW; x++) {
+            const [sx, sy] = source(x, y);
+            from.copy(to, (y * outW + x) * 4, (sy * w + sx) * 4, (sy * w + sx) * 4 + 4);
+        }
+    }
+    return nativeImage.createFromBitmap(to, { width: outW, height: outH });
+}
+
 // Verkleinert auf das Dreifache der Druckgroesse (.report-logo: 260 x 44 px). Der
 // Ausdruck wird samt Bild als data:-URL geladen, und deren Laenge ist auf 2 MB begrenzt.
 const REPORT_LOGO_MAX_BYTES = 10 * 1024 * 1024;
@@ -5431,11 +5478,13 @@ function shrinkReportLogo(buffer) {
     const image = nativeImage.createFromBuffer(buffer);
     if (image.isEmpty()) throw createUserError('Die Datei ist kein lesbares PNG- oder JPG-Bild.');
     const { width, height } = image.getSize();
-    const scale = Math.min(1, 780 / width, 132 / height);
+    const orientation = readJpegOrientation(buffer);
+    const [maxWidth, maxHeight] = orientation >= 5 ? [132, 780] : [780, 132]; // wird danach gedreht
+    const scale = Math.min(1, maxWidth / width, maxHeight / height);
     const small = scale === 1 ? image : image.resize({
         width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)), quality: 'best'
     });
-    return small.toPNG().toString('base64');
+    return applyOrientation(small, orientation).toPNG().toString('base64');
 }
 
 ipcMain.handle('reportLogo:get', () => safeDbCall(async () => loadReportLogo()));
@@ -5470,6 +5519,7 @@ ipcMain.handle('reportLogo:set', (event, mode) => {
     });
 });
 
+// Vorschau aus dem Optionsfenster (der Windows-Druckdialog hat keine eigene)
 ipcMain.handle('export:preview', async (event, { barcode, appVersion, appAuthor, options } = {}) => {
     try {
         const { html } = await prepareReportHtml(barcode, appVersion, appAuthor, options);
