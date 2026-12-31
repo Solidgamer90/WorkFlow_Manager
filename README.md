@@ -1,5 +1,9 @@
 # WorkFlow Manager
 
+> **Hinweis:** Der WorkFlow Manager wird seit dem 31.12.2026 nicht mehr
+> weiterentwickelt. Es gibt keine neuen Funktionen und keine Fehlerbehebungen.
+> Die letzte Version ist 4.5.6.
+
 Desktop-App zum Abarbeiten und Dokumentieren von Arbeitsschritten pro Datensatz,
 gedacht für kleine Teams, die sich einen gemeinsamen Datenordner (z. B. ein
 Netzlaufwerk) teilen. Gebaut mit Electron und einer mit SQLCipher
